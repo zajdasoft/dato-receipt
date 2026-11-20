@@ -20,6 +20,7 @@ This repository is worked under `FLE-J3`.
 - `crates/scanner-escl2` — the Epson ESC/I-2 scanner protocol (messages, session, page image).
 - `apps/ios` — the iOS app (SwiftUI, Xcode; not in the Cargo workspace).
 - `apps/android` — the Android app (Kotlin, Jetpack Compose, Gradle; not in the Cargo workspace).
+- `apps/desktop` — planned: macOS and Windows tray apps for connecting and setting up the scanner.
 - `apps/scan-cli` — command-line tool that drives the scanner over its Wi-Fi.
 - `docs/design.md` — product and architecture design; read it before writing code.
 - `docs/workflow.md` — workflow parameters: commands, test conventions, project notes.

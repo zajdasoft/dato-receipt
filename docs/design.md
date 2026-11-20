@@ -95,6 +95,11 @@ phase.
   shared Rust crates exposed through UniFFI. Native UI because scanning, camera
   and the verification screen are where the comfort is; shared Rust because the
   rules and the scanner protocol must be identical on both platforms.
+- **Desktop apps (macOS, Windows):** a small app in the menu bar / system tray
+  for connecting the scanner: find it over USB or Wi-Fi, set the network it
+  joins (offering the computer's current Wi-Fi; on macOS the password comes from
+  the Keychain with the user's approval), and show whether it is reachable. Same
+  Rust crates; the tray shell is chosen when the ticket is written.
 - **`receipt-core` (Rust):** receipt model, checks, ISDOC/ISDOCX generation,
   receipt lifecycle, fingerprints. Pure: no network, no storage, no platform API.
 - **`scanner-escl2` (Rust):** the Epson ESC/I-2 protocol, our own implementation
@@ -108,6 +113,12 @@ phase.
 - **Scanner connection:** the scanner runs its own Wi-Fi (Wi-Fi Direct). The app
   joins it for the scan (iOS `NEHotspotConfiguration`, Android
   `WifiNetworkSpecifier`) and leaves it; mobile data keeps working meanwhile.
+- **Scanner network setup:** our code sets the network the scanner joins, with no
+  Epson software, along two paths: over USB (desktop apps, `scan-cli`, Android —
+  never iPhone, which gives apps no USB access) and over the scanner's Wi-Fi
+  Direct (every platform). The app offers the current network name; the
+  password comes from the macOS Keychain with approval, otherwise the user types
+  it once. How the scanner accepts it is researched in issue #4.
 - **Camera scan:** the platform document scanners (VisionKit on iOS, ML Kit
   document scanner on Android).
 - **Extraction, on the phone only:** platform text recognition (Apple Vision,
@@ -174,6 +185,9 @@ beyond video, games and browsers: adaptive layout for wide car screens, usable
 only while parked, Google Play feature requirements met. Google selects apps for
 the program itself; there is no application.
 
+**Phase 4b: desktop apps.** macOS and Windows tray apps for connecting and
+setting up the scanner, once issue #4 has found how.
+
 **Phase 5: qualified timestamp.** Batch manifests timestamped; verification tool.
 
 **Later:** receipts longer than the scanner's 1.83 m in several parts, joined
@@ -207,7 +221,7 @@ monthly: export for the accountant (Pohoda, Money, ABRA, later Dato) + timestamp
 
 Decisions behind it:
 
-1. **Identity follows the vehicle, not the driver.** The box belongs to a plate;
+1. **Identity follows the vehicle, not the driver.** The scanner belongs to a plate;
    the driver comes from the vehicle schedule, optionally an NFC tap. The driver
    never logs in.
 2. **Payment method read from the receipt.** Company card: done. Cash or a

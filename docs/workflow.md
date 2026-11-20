@@ -11,7 +11,7 @@ declaration (`FLE-J3//t3/75`).
   - full suite: `cargo test --workspace`
   - single package/module: `cargo test -p <crate>`
   - affected-only: `n/a`
-- **BUILD_COMMANDS:** `cargo build --workspace`; cross-build for the box: `cargo build -p receipt-box --target aarch64-unknown-linux-gnu --release` (once the toolchain is set up)
+- **BUILD_COMMANDS:** `cargo build --workspace`; the scanner tool alone: `cargo build --release -p scan-cli`
 - **LINT_COMMANDS:** `cargo fmt --all --check`; `cargo clippy --workspace --all-targets -- -D warnings`
 - **FOUNDATIONAL_PATHS:** a change here means run everything and treat UAT as live:
   - `crates/receipt-core/**` — every app depends on it
@@ -28,5 +28,5 @@ declaration (`FLE-J3//t3/75`).
   - Typed errors (`thiserror` in libraries); no `unwrap`/`expect` outside tests.
   - Minimal comments; doc comments on public items only; no section divider comments.
   - Commit messages: Conventional Commits, `type(scope): subject` (`FLE-2J//6p/uc` asks for a one-line summary).
-  - User-facing text is Czech. The people using the box are not technical: messages are kind, specific, and never say "error".
+  - User-facing text is Czech. The people using the apps are not technical: messages are kind, specific, and never say "error".
   - Things that only show on the hardware (scanner, speaker, power cut) are verified in UAT in the car, not claimed from tests.
