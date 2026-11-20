@@ -91,7 +91,7 @@ fn run_wifi_setup_command(
 ) -> Result<(), CommandError> {
   validate_ssid(ssid)?;
   let security = if wpa2 {
-    let entered = rpassword::prompt_password(format!("Heslo k síti {ssid}: "))
+    let entered = rpassword::prompt_password(format!("Passphrase for {ssid}: "))
       .map_err(scan_cli::WifiSetupError::Prompt)?;
     Security::Wpa2(Passphrase::new(entered)?)
   } else {

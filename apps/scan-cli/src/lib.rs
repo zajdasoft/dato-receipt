@@ -329,8 +329,8 @@ pub fn describe_failure(error: &CommandError) -> String {
     CommandError::Output(problem) => format!("Výpis se nepodařilo zapsat ({problem})."),
     CommandError::WifiSetup(problem) => describe_wifi_setup(problem),
     CommandError::RecordingNotForWifiSetup => {
-      "U příkazu wifi-setup se záznam dělat nedá, aby heslo nikdy neskončilo v souboru. \
-       Spusťte wifi-setup bez --record."
+      "--record is not available for wifi-setup, so the passphrase can never reach a file. \
+       Run wifi-setup without --record."
         .to_string()
     }
   }
@@ -338,37 +338,38 @@ pub fn describe_failure(error: &CommandError) -> String {
 
 fn describe_wifi_setup(error: &WifiSetupError) -> String {
   match error {
-    WifiSetupError::SsidEmpty => "Zadejte název sítě (--ssid).".to_string(),
-    WifiSetupError::SsidTooLong { bytes } => format!(
-      "Název sítě je moc dlouhý ({bytes} bajtů). Wi-Fi název smí mít nejvýš 32 bajtů."
-    ),
+    WifiSetupError::SsidEmpty => "Give a network name (--ssid).".to_string(),
+    WifiSetupError::SsidTooLong { bytes } => {
+      format!("The network name is {bytes} bytes long. A Wi-Fi name may be at most 32 bytes.")
+    }
     WifiSetupError::PassphraseLength { length } => format!(
-      "Heslo má {length} znaků. Heslo k Wi-Fi WPA2 musí mít 8 až 63 znaků."
+      "The passphrase is {length} characters long. A WPA2 Wi-Fi passphrase must be 8 to 63 characters."
     ),
     WifiSetupError::PassphraseCharacters => {
-      "Heslo smí mít jen běžné znaky (písmena, číslice a znaménka bez diakritiky).".to_string()
+      "The passphrase may use only plain printable characters (letters, digits and punctuation)."
+        .to_string()
     }
     WifiSetupError::NotReachable => {
-      "Skener se neozval. Připojte počítač k Wi-Fi skeneru (DIRECT-…) a spusťte příkaz znovu."
+      "The scanner did not answer. Connect this computer to the scanner's Wi-Fi (DIRECT-…) and run the command again."
         .to_string()
     }
     WifiSetupError::Refused { step } => format!(
-      "Skener odmítl krok „{step}“. Vypněte a zapněte skener, připojte se k jeho Wi-Fi a zkuste to znovu."
+      "The scanner refused the {step} step. Turn the scanner off and on, connect to its Wi-Fi and try again."
     ),
     WifiSetupError::NoReply { step } => format!(
-      "Skener nepotvrdil krok „{step}“. Zůstaňte na Wi-Fi skeneru a spusťte příkaz znovu."
+      "The scanner did not confirm the {step} step. Stay on the scanner's Wi-Fi and run the command again."
     ),
     WifiSetupError::DidNotLeave => {
-      "Skener nastavení přijal, ale ze své Wi-Fi zatím neodešel. Zkontrolujte, že síť existuje a heslo sedí, a zkuste to znovu."
+      "The scanner accepted the setup but has not left its Wi-Fi yet. Check that the network exists and the passphrase is right, then try again."
         .to_string()
     }
     WifiSetupError::Datagram(problem) => format!(
-      "Se skenerem se nepodařilo spojit ({problem}). Připojte počítač k Wi-Fi skeneru a spusťte příkaz znovu."
+      "Could not reach the scanner ({problem}). Connect this computer to the scanner's Wi-Fi and run the command again."
     ),
     WifiSetupError::Prompt(problem) => {
-      format!("Heslo se nepodařilo načíst ({problem}). Spusťte příkaz znovu v terminálu.")
+      format!("Could not read the passphrase ({problem}). Run the command again in a terminal.")
     }
-    WifiSetupError::Progress(problem) => format!("Výpis se nepodařilo zapsat ({problem})."),
+    WifiSetupError::Progress(problem) => format!("Could not write the output ({problem})."),
   }
 }
 

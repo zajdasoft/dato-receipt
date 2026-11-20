@@ -166,10 +166,10 @@ pub fn run_wifi_setup<D: Datagram>(
 ) -> Result<(), WifiSetupError> {
   validate_ssid(ssid)?;
 
-  writeln!(progress, "Hledám skener na jeho Wi-Fi…")?;
+  writeln!(progress, "Looking for the scanner on its Wi-Fi…")?;
   let mac = discover_mac(datagram, pause)?;
 
-  writeln!(progress, "Otevírám nastavení skeneru…")?;
+  writeln!(progress, "Opening the scanner's setup…")?;
   match send_until(
     datagram,
     &enpc::unlock(&mac),
@@ -178,11 +178,11 @@ pub fn run_wifi_setup<D: Datagram>(
     pause,
   )? {
     StepOutcome::Confirmed(_) => {}
-    StepOutcome::Refused => return Err(WifiSetupError::Refused { step: "otevření" }),
-    StepOutcome::Silent => return Err(WifiSetupError::NoReply { step: "otevření" }),
+    StepOutcome::Refused => return Err(WifiSetupError::Refused { step: "unlock" }),
+    StepOutcome::Silent => return Err(WifiSetupError::NoReply { step: "unlock" }),
   }
 
-  writeln!(progress, "Posílám skeneru síť {ssid}…")?;
+  writeln!(progress, "Sending the scanner the network {ssid}…")?;
   let write = write_frame(ssid, security);
   match send_until(
     datagram,
@@ -196,12 +196,12 @@ pub fn run_wifi_setup<D: Datagram>(
     // clears on the lock timeout, so nothing is left behind.
     StepOutcome::Refused => {
       return Err(WifiSetupError::Refused {
-        step: "zápis sítě"
+        step: "network write",
       });
     }
     StepOutcome::Silent => {
       return Err(WifiSetupError::NoReply {
-        step: "zápis sítě"
+        step: "network write",
       });
     }
   }
@@ -209,14 +209,14 @@ pub fn run_wifi_setup<D: Datagram>(
   // From here the write is staged. A commit that takes makes the scanner leave
   // Wi-Fi Direct, so every later send can time out or fail at the socket — both
   // are expected, not errors. Only an explicit refusal is still a failure.
-  writeln!(progress, "Potvrzuji nastavení…")?;
+  writeln!(progress, "Committing the setup…")?;
   send_commit(datagram, &mac, pause)?;
 
-  writeln!(progress, "Čekám, až skener opustí svou Wi-Fi…")?;
+  writeln!(progress, "Waiting for the scanner to leave its Wi-Fi…")?;
   if scanner_left(datagram, pause) {
     writeln!(
       progress,
-      "Hotovo. Skener opustil svou Wi-Fi a připojuje se k síti {ssid}."
+      "Done. The scanner left its Wi-Fi and is joining {ssid}."
     )?;
     Ok(())
   } else {
@@ -369,18 +369,18 @@ pub fn preview_wifi_setup<D: Datagram>(
     Security::Open => None,
     Security::Wpa2(passphrase) => Some(passphrase.as_bytes()),
   };
-  writeln!(output, "Skener odpověděl, MAC {}.", hexadecimal(&mac))?;
+  writeln!(output, "Scanner answered, MAC {}.", hexadecimal(&mac))?;
   writeln!(
     output,
-    "Naživo by se odeslaly tyto tři pakety (heslo skryté):"
+    "A live run would send these three packets (passphrase hidden):"
   )?;
-  writeln!(output, "  odemknout: {}", hexadecimal(&enpc::unlock(&mac)))?;
+  writeln!(output, "  unlock: {}", hexadecimal(&enpc::unlock(&mac)))?;
   writeln!(
     output,
-    "  zápis:     {}",
+    "  write:  {}",
     masked(&write_frame(ssid, security), secret)
   )?;
-  writeln!(output, "  potvrdit:  {}", hexadecimal(&enpc::commit(&mac)))?;
+  writeln!(output, "  commit: {}", hexadecimal(&enpc::commit(&mac)))?;
   Ok(())
 }
 

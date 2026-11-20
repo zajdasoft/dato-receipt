@@ -209,7 +209,7 @@ fn an_open_network_runs_reachability_unlock_write_commit_then_leaves() {
   );
   assert!(fake.committed, "the write was committed");
   let text = String::from_utf8(progress).expect("utf-8");
-  assert!(text.contains("Hotovo"), "{text}");
+  assert!(text.contains("Done"), "{text}");
 }
 
 #[test]
@@ -300,7 +300,7 @@ fn a_socket_error_after_the_commit_is_read_as_the_scanner_leaving() {
 
   assert!(fake.committed);
   let text = String::from_utf8(progress).expect("utf-8");
-  assert!(text.contains("Hotovo"), "{text}");
+  assert!(text.contains("Done"), "{text}");
 }
 
 #[test]
@@ -365,7 +365,7 @@ fn a_dry_run_sends_only_the_read_only_query_and_masks_the_passphrase() {
   );
   assert!(!fake.committed, "nothing was committed");
   let text = String::from_utf8(output).expect("utf-8");
-  assert!(text.contains("zápis:"), "shows the write packet: {text}");
+  assert!(text.contains("write:"), "shows the write packet: {text}");
   assert!(
     !text.contains(&hex("swordfish".as_bytes())),
     "the passphrase bytes must be masked: {text}"

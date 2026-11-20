@@ -6,6 +6,35 @@
 **Started:** 2026-11-20
 **Status:** completed — awaiting review, then UAT
 
+> **Rule change (operator, 2026-11-20):** user-facing strings are **English in
+> code**; localization lives in a separate layer, not inline. This reverses the
+> old `docs/workflow.md` / review-rules R6 ("user-facing text is Czech"). This
+> PR's new `wifi-setup` strings are English. Pre-existing Czech strings
+> (`describe_failure`, `describe_scan`, capabilities output in `apps/scan-cli`,
+> and the box/app text) are **not** converted here — follow-ups below. The
+> reviewer should read #7's English as intended, not an R6 violation.
+>
+> **UAT progress (2026-11-20, live):** scanner reachable on DIRECT-, MAC read
+> (`5cf370b0c883`); the full cableless flow ran live for an open throwaway SSID
+> (unlock accepted, write accepted/staged, commit sent); `--dry-run` for the real
+> `Zajdasoft_sklad` WPA2 target produced correct bytes (SSID literal, `04` WPA2,
+> 16-byte passphrase masked). The final live leave+join was **deferred** — it
+> kept dropping the operator's production deploy (DIRECT- has no internet, macOS
+> roams off). Finish when DIRECT- can be held. The earlier (pre-#7) session
+> already proved an end-to-end join of a real hotspot.
+
+## Follow-ups (operator to confirm)
+
+- Record the English-strings rule in `docs/workflow.md` (PROJECT_NOTES) and
+  review-rules R6; decide the localization layer.
+- Sweep the remaining Czech strings in `apps/scan-cli` (`describe_failure`,
+  `describe_scan`, capabilities output) to English.
+- Localization mechanism (so strings are not hardcoded English).
+- Read the WPA2 passphrase from the macOS Keychain in the tool itself
+  (`security find-generic-password -wa <SSID>`, as Epson's installer does), so it
+  need not be entered by hand.
+- USB transport for provisioning (avoids the Wi-Fi Direct roaming problem).
+
 ## Scope (from the issue)
 
 A `scan-cli wifi-setup --ssid <name> [--open|--wpa2]` subcommand that joins the
