@@ -351,3 +351,89 @@ Full suite green after the fixes: `cargo test --workspace` 91 passed, `fmt` and
   feature `b4805be`; English strings `dd2bc80`; reviewer fixes (B1, SF2, SF5, MAC
   scrub, response) in the follow-up commit this section is committed with.
 - Status/PR link `5f74410`. Reviewer ledger `737571d`, `227d6a7`.
+
+## Review (2026-11-20, round 2)
+
+**Verdict: CLEAN PASS — no blockers, no open security finding.** Re-review of the
+rework (branch tip `2eeb3b9`) against round 1. PR #8 **stays a draft** — a live
+hardware UAT with the operator is still pending and the operator un-drafts and
+merges (merge #6 before #8). Label moved `status:reviewer-blocked` →
+`status:ready-for-uat`. Focused on confirming round 1's items landed; not a
+re-derivation.
+
+### Round-1 blockers — both cleared
+- **B1 (injectable reader + acceptance-#2 coverage) — RESOLVED.** The passphrase
+  now comes through an injected seam `wifi_setup::resolve_security(wpa2,
+  read_passphrase: impl FnOnce() -> io::Result<String>)`; the binary passes
+  `rpassword::prompt_password`, tests pass a fake. The `--record` refusal moved
+  into the library as `lib.rs::check_record_allowed` and is called from
+  `main.rs::run`. `main.rs` carries no untested logic. Tests added and green:
+  `open_mode_builds_without_calling_the_reader`,
+  `wpa2_mode_reads_and_validates_the_passphrase_through_the_reader` (incl.
+  reader-error → `Prompt`), `record_is_refused_only_for_wifi_setup`, and the clap
+  tests `wifi_setup_requires_exactly_one_of_open_or_wpa2` and
+  `wifi_setup_has_no_passphrase_argument` (proves no `--password` argument exists).
+  *Cite: B1 / acceptance #2.*
+- **B2 (scope creep via `109e9b5`) — DISMISSED as a false positive.** Confirmed by
+  the hub: `109e9b5` is already an ancestor on `origin/main`, not introduced by
+  this PR. The PR delta `origin/main...feat/7-wifi-setup` touches only
+  `Cargo.lock`, `apps/scan-cli/Cargo.toml`, `apps/scan-cli/src/{enpc,lib,main,wifi_setup}.rs`,
+  `apps/scan-cli/tests/{commands,wifi_setup}.rs` and this handoff — no
+  `docs/design.md`, `docs/workflow.md`, `AGENTS.md`, `README.md` or
+  `crates/receipt-core`. The design/workflow changes round 1 saw are inherited
+  from main. No action in #8.
+
+### Round-1 should-fix / gate items — verified
+- **SF2 (write confirms on `0x0000` only) — FIXED.** `send_until` for the
+  `07/0x0010` write uses `Accept::Staged`, which confirms only on
+  `result == RESULT_STAGED` (`0x0000`); unlock/commit/reachability use
+  `Accept::AnyOk`. A non-staged OK reply (`0x2000`/`0xe000`) no longer triggers a
+  commit — it retries to `Silent` → `NoReply`, no commit fires. *Cite: focus (a).*
+- **SF5 (`masked()` offset masking) — FIXED.** `masked()` now masks the trailing
+  `secret.len()` bytes by offset. Confirmed `enpc::write_wireless` appends
+  `[length][passphrase]` as the final payload bytes, so the passphrase is exactly
+  the frame tail; the length byte (not secret) stays visible. Covered by
+  `masking_covers_a_passphrase_whose_hex_matches_a_preceding_field`. *Cite:
+  acceptance #2 / focus (b).*
+- **SF1 (real MAC scrubbed) — FIXED.** The handoff now carries only the `<MAC>`
+  placeholder (×3). Scanned the whole current tree for the real MAC (colon and
+  no-separator forms, extracted from history without quoting it): not found in the
+  handoff, source, tests or fixtures. It survives only in the branch's git history
+  (`b4805be`) — relevant only if #8 lands without a squash; non-blocking. *Cite:
+  issue #4 acceptance #3.*
+- **SF4 / R6 (interpolated `io::Error`) — moot under the operator's rule #1
+  ("all source code is English"); `scan-cli` is the developer CLI, not the
+  box/app runtime, so its English strings are correct, not an R6 violation.** The
+  interpolated `io::Error` now sits inside an English message. *Cite: operator
+  rule / R6 scope.*
+
+### Gates (re-run; diff touches FOUNDATIONAL_PATHS — `Cargo.lock`)
+- `cargo test --workspace`: **91 passed** (13 suites), 0 failed.
+- `cargo fmt --all --check`: clean.
+- `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+*Cite: B1.*
+
+### Residual (non-blocking)
+- **Leftover Czech step name.** `wifi_setup.rs` `send_commit` returns
+  `Refused { step: "potvrzení" }`; every other step is English ("unlock",
+  "network write"), so the operator could see "The scanner refused the potvrzení
+  step." `dd2bc80` missed this one. Should fix (follow-up). *Cite: operator rule #1.*
+- **Stale doc/comment wording.** `run_wifi_setup`'s doc comment still says
+  "receives the Czech lines", and this handoff's Design section still says "Czech
+  progress + error text" — both describe the pre-English code. Nit.
+- **No regression test for the ambiguous-OK write path.** `tests/wifi_setup.rs`
+  covers staged-success and refused-abort, but not a write reply of `0x2000`
+  asserting no commit fires. The code is correct (SF2); a test would lock it in.
+  Nit.
+- **PR body Evidence is stale** (reports 85 passed and a Czech `--record` demo;
+  now 91 and English). The `## What changed` append carries the current facts;
+  the implementer may refresh the body.
+- **R5 abbreviations** (`mac`/`ssid`/`udp`/`enpc`/`wpa2`) left as-is, proposed as
+  a `docs/workflow.md` allow-list extension (operator-owned). Tracked, not blocked.
+
+### Looks good
+The rework answers every round-1 item cleanly. The passphrase seam is now testable
+and tested end to end (injected reader, library-side `--record` refusal, no
+`--password` argument), the write confirms strictly on `0x0000` before any commit,
+and the dry-run mask covers the passphrase by offset. Gates green. The wire format
+is unchanged, so the live UAT in progress stays valid.
