@@ -94,6 +94,35 @@ To find out during UAT and record here (not blocking): whether the scanner can j
 
 (reviewer appends a dated entry per run)
 
+## Review (2026-11-20) — head `350dbec`
+
+**Verdict: clean pass.** No blockers, no open security finding. Hardware acceptance (1–5) still has to be checked in UAT. Nothing here claims a hardware result.
+
+**Gate (B2).** Status is `completed`. Ticked Tasks match commits: `f30caa7` messages, `58443e5` capabilities, `ead030d` transport/fake/recording, `2a92476` session, `0114051` cut/crop, `4f279ed` scan-cli, `672ea98` box retired, `3cce1fc` integration tests. The test edits inside `f30caa7` are only rustfmt reflow; the assertions match `3cce1fc` exactly, so no test was weakened. Handoff Scope matches the issue #2 Scope. Task 8 (fixtures from a real exchange) is open by design because it needs the DS-80W. `--record` and `ScriptedTransport::from_recording` are in place. Acceptance 6 does not depend on Task 8, so it is not a blocker. It has to be closed in UAT or moved to a follow-up ticket before merge (operator decides).
+
+**B1 — pass.** `cargo test --workspace`: 65 passed, 0 failed. Integration tests cover acceptance 1–6 against the fake transport (`tests/scan.rs`, `tests/capabilities.rs`, `tests/network.rs`, `tests/recording.rs`, `apps/scan-cli/tests/commands.rs`). The full suite ran because the diff touches `Cargo.toml`/`Cargo.lock` (FOUNDATIONAL_PATHS).
+**B3 — pass.** No credentials, keys or `.env` files in the diff.
+**B4 — pass.** One branch, one PR (#3), and `main` has no direct commits for this ticket.
+**R3 — pass.** `crates/receipt-core` is untouched.
+**R4 — pass.** All scanner I/O goes through the `Transport` trait. `NetworkTransport` is generic over `Read + Write`, and the network tests use an in-memory stream. No test reaches a real scanner or network.
+**R5 — pass.** `cargo fmt --all --check` is clean. `cargo clippy --workspace --all-targets -- -D warnings` is clean (exit 0, re-run after touching sources). No `unwrap`/`expect` outside tests. No abbreviated identifiers found.
+**R6 — pass (CLI texts Czech, kind, say what to do; test asserts no "chyba"/"error").**
+**R9 copying — pass.** Compared against SANE `epsonds-net.c`, `epsonds-cmd.c` and `epsonds.c`. The shared items are wire-protocol facts: port 1865, the `IS` frame and 8-byte data header, lock/unlock kinds `0x2100`/`0x2101` with the 7-byte lock payload, the four-letter command codes, the `#`-token value typing, and the `PARA` tag order. These are expected. Nothing copies SANE's structure. SANE uses callback parsing (`esci2_parse_block` + `*_cb`), `netbuf` buffering and `sprintf`/`strcat` assembly. This crate builds typed `Token`/`Reply`/`Capabilities` values, uses a generic `h`-length binary value instead of SANE's `GMT` special case, and returns `Result` errors. No SANE comments, debug strings or identifiers were found (grep for `passthru`, `data offset`, `esci2`, `epsonds`, `netbuf`). The new dependencies carry no GPL license (`cargo metadata`).
+**R9 limits — pass.** Area comes from `AMAX` (falling back to `AREA`). Resolution, JPEG quality, JPEG format and 8-bit gray are each checked against `CAPA` before waiting for paper. `#BSZi0262144` is acceptable. It is a transfer-chunk setting we send, no capability token reports it, it can be configured in `ScanSettings::transfer_buffer_size`, and it is the conservative value known for the DS-80W family. Gamma `UG18` is acceptable. It is an image-tone choice, not a scanner limit, and `gamma: None` turns it off (Q2). `JPEG_DIMENSION_LIMIT` is a JPEG format limit, not a scanner limit.
+
+**Should fix**
+- R7: the PR description's Evidence links only the spike and shows no result from this implementation. Before merge, add the UAT result: `scan-cli capabilities` output, a scan run log, and a redacted receipt image. Paste the emulator run output now if it helps.
+- B2: `3cce1fc` adds `[profile.dev.package."*"] opt-level = 2` to the root `Cargo.toml`, a FOUNDATIONAL path that no Task describes. It supports test speed and is harmless, but it should be recorded in this handoff's Notes.
+- Debt with no ticket: `docs/workflow.md` BUILD_COMMANDS still names the deleted `receipt-box` cross-build, and its PROJECT_NOTES mention "the box". The `crates/receipt-core/src/lib.rs` doc comment says "the scanner box". Both files belong to cowork or are out of scope here, so cowork should file or fix them (implementer flagged this already).
+
+**Nits**
+- R6: some failure messages put the English `Display` of the inner error in parentheses, e.g. `({other})`, `({problem})` in `apps/scan-cli/src/lib.rs` `describe_failure`. An I/O detail such as "os error 111" can then reach the Czech text. Acceptable for an operator tool (see Q4).
+
+**For UAT (watchpoints)**
+- `NetworkTransport::exchange` reads exactly one frame per reply. If the DS-80W splits a 256 KiB `IMG` chunk across frames, the session reports a "data bytes instead of the announced" protocol failure. `--record` will show it.
+- `wait_for_paper` polls with no upper bound while the scanner is locked. Check whether the scanner drops the lock or the connection during a long wait (the lock payload may carry a timeout).
+- Q1: polling `STAT` for `ADF PE` instead of auto scan. Q2: exposure with `UG18`. The reference backend also uploads a tone table for scanners without a hardware lookup table, and this implementation does not, so judge exposure on the image.
+
 ## UAT
 
 (after review)
