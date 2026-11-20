@@ -4,164 +4,174 @@ Status: draft for review. Open questions are at the end.
 
 ## Goal
 
-No receipt is ever lost. A receipt is scanned the moment it lands in your hand,
-in the car, without touching the phone. The box tells you what it read, you
-compare it with the paper and confirm, and from then on the scan is the archive:
-thermal paper fades, so the paper is worthless after a few months anyway.
+No receipt is ever lost, and every receipt becomes correct accounting data. A
+receipt is scanned the moment it lands in your hand, read by an LLM, checked by
+the user on a proper screen, and turned into an ISDOC document the accountant
+can import. From then on the scan and the ISDOC are the archive: thermal paper
+fades, so the paper is worthless after a few months anyway.
 
-The box cannot guarantee that the scan matches the paper. It can only check that
-the scan is readable and complete and say what it read. Whether that matches the
-paper is the user's judgement, and the user confirms it. Nothing in the product
-claims otherwise.
+The mobile apps are the centre. They are the first piece of mobile Dato: the
+receipt flow is built so that the rest of Dato can move into the same apps
+later. No side channels — no chat bots, no voice assistants. One app, a
+comfortable scan, a clear verification screen.
+
+The software cannot guarantee that the data matches the paper. It reads, checks
+what can be checked, and shows the user exactly what it read next to the scan.
+Whether that matches the paper is the user's judgement, and the user confirms
+it. Nothing in the product claims otherwise.
 
 ## The experience
 
-Verča parks at the hardware store, comes back with a metre-long receipt and slides
-it into the scanner slot on the dashboard. The scanner pulls it through. Two
-seconds later the box says, in Czech: *"Hornbach, dvacátého listopadu, dva
-tisíce sto dvacet korun. Sedí?"* Verča glances at the bottom of the receipt and
-presses the big button on the box. *"Díky, můžeš zahodit."* A Telegram message
-with the same summary and a thumbnail of the scan arrives; CarPlay reads it aloud
-if the phone is connected. The receipt goes in the bin.
+Verča comes back from the hardware store with a metre-long receipt. She opens
+the app and scans it with the phone, several shots for a long one, stitched into
+one image. In the car she can slide it into the scanner box instead, and the
+scan appears in the app on its own.
 
-If it does not match, she slides the receipt in again; the new scan replaces the
-unconfirmed one.
+A short wait while the receipt is read — a few seconds, with a calm progress
+state rather than a spinner. Then the verification screen: the scan on one side,
+the extracted data on the other (merchant with `IČO` and `DIČ`, date, items, VAT
+breakdown by rate, total, payment method). Tapping a field highlights where on
+the scan it came from. Fields the checks are unsure about are marked; she fixes
+one with a tap, glances at the total, and presses **Potvrdit**.
 
-If something is wrong, the box says so kindly and specifically: *"Tahle se mi
-nepovedla přečíst, zkus ji prosím ještě jednou."* It never says "error".
+*"Uloženo. Papír můžeš vyhodit."* The ISDOC and the scan are stored. If the phone
+is offline: *"Uloženo v telefonu, nahraju, až bude signál. Papír si zatím nech."*
 
-Rules that keep it fun:
+Rules that keep it pleasant:
 
-- Nothing to set up, nothing to switch on. The box starts with the car.
-- Two actions: insert the receipt, press the button once it matches. No phone.
-- "You can throw it away" is only said after the user confirmed the scan and it
-  is stored in two places.
-- Monthly summary in Telegram: *"Listopad: 47 účtenek, nula ztracených."*
+- Scanning starts in one tap from wherever the app is.
+- The wait for the LLM is honest and short; the user can scan the next receipt
+  while the previous one is being read, and verify them one after another.
+- Kind, specific Czech messages. Never "error" without telling what to do.
+- "Throw it away" is only said after the user confirmed the data and it is
+  stored in two places.
 
-## Signals
+## Verification
 
-| Situation | Sound / voice | Telegram |
-|-----------|---------------|----------|
-| Scan verified, waiting for confirmation | Merchant, date, total + "Sedí?" | Summary + thumbnail with "Sedí" / "Nesedí" buttons |
-| Confirmed and stored in two places | "Díky, můžeš zahodit." | Marked confirmed |
-| Confirmed, stored locally only (no signal) | "Díky, nahraju později. Ještě nezahazuj." | Sent when online |
-| Upload completed later | Short chime | "Nahráno, účtenky z garáže můžeš zahodit." |
-| Not confirmed (no press within a minute, or "Nesedí") | "Tuhle si nech, zkusíme ji znovu." | Listed as unconfirmed |
-| Scan unreadable or incomplete | "Zkus ji prosím ještě jednou." + reason | none |
-| Box problem (scanner disconnected, disk full) | Specific sentence | Alert |
+The extracted data is checked before the user sees it, and every finding is
+shown on the field it concerns:
 
-Confirmation is the user's: the box reads out the fields that matter for
-accounting (merchant, date, total) and the user compares them with the paper.
-The press is recorded with the receipt (when, which box, which channel), so the
-archive says who vouched for each scan. Confirmation can come from the button on
-the box or from the Telegram buttons; voice ("ano") is a later option.
+- **Arithmetic:** items add up to the total; VAT base times rate gives the VAT
+  for each rate; rounding is within what a cash register produces.
+- **Identity:** `IČO` passes its checksum and exists in ARES (the Czech business
+  register); the merchant name and address are taken from ARES, not only from
+  the paper. `DIČ` has a valid format and matches the `IČO`.
+- **Plausibility:** date not in the future and not too old; currency; a receipt
+  that looks like an invoice is flagged as such.
+- **Image:** not blank, not cut off, sharp enough; a long receipt is complete
+  from header to footer.
 
-The "stored locally only" case needs care: the user must not throw the paper away
-before the second copy exists. Phase 2 UAT decides whether the box waits, or
-whether a pending-receipts tray in the car is the better habit.
+A field the checks confirm is shown as such; a field they doubt is highlighted
+and must be looked at before confirming. The user's confirmation is recorded
+with the receipt: who, when, which fields were edited.
 
-## Hardware
+## ISDOC
 
-Prototype built around the scanner we already have.
+The confirmed receipt is turned into an ISDOC document (the Czech e-invoice
+standard, current 6.0.x) and packed with the scan as ISDOCX, so the image and
+the data travel together. The accountant imports it into Pohoda, Money or ABRA
+without retyping. ISDOC generation lives in `receipt-core`, is pure, and is
+tested against the official schema.
 
-| Part | Choice | Why |
-|------|--------|-----|
-| Scanner | Epson DS-80W (owned) | USB powered, sheet-fed, paper up to 1,828 mm |
-| Computer | Raspberry Pi 5, 4 GB | OCR of a long receipt is heavy for a Pi Zero; built-in real-time clock (needed for honest timestamps offline) |
-| Power | Hard-wired 12 V to 5 V / 5 A buck converter on an ignition-switched fuse tap | Pi 5 limits USB current on weaker supplies; the scanner draws from the Pi's USB |
-| Power loss | Supercapacitor or small UPS HAT | Clean shutdown when the engine stops mid-scan |
-| Storage | High-endurance microSD or USB SSD | Constant small writes, car temperatures |
-| Speaker | I2S amplifier (MAX98357A) + small speaker | Voice and chimes |
-| Button | One large illuminated push button on the box | Confirming a scan without the phone; the light shows "waiting for you" |
-| Connectivity | USB LTE modem with data SIM, or phone hotspot | Phase 0 decides |
-| RTC battery | Pi 5 RTC backup cell | Correct time before network is available |
-
-Estimated cost without scanner: 3,000 to 4,500 CZK.
+To check in Phase 0: which ISDOC document type and fields represent a
+simplified tax document (`zjednodušený daňový doklad`), and what the accounting
+systems we target actually import.
 
 ## Architecture
 
-All logic is Rust. Every piece of hardware and every external service sits
-behind a trait so it can be faked in tests and swapped later (another scanner,
-Dato instead of OneDrive).
-
 ```
-insert ─▶ Scanner ─▶ Verifier ─▶ Fingerprint ─▶ Journal (local, durable)
-                        │                            │
-                        ▼                            ▼
-                    Notifier ◀──────────────── Upload queue ─▶ OneDrive / Dato
-                                                     │
-                                                     ▼
-                                           Timestamp authority (RFC 3161)
+          phone camera ─┐
+                        ├─▶ scan ─▶ extraction (LLM) ─▶ checks ─▶ verification screen ─▶ confirmed
+  scanner box (car) ────┘                                                          │
+                                                                                   ▼
+                                                      ISDOC + scan (ISDOCX) ─▶ local store ─▶ upload ─▶ OneDrive / Dato
+                                                                                                │
+                                                                                                ▼
+                                                                                   qualified timestamp (RFC 3161)
 ```
 
-- **Scanner** (`apps/box`): drives the DS-80W through SANE (`scanimage`). Detects
-  an inserted receipt; how depends on what the driver exposes (paper sensor,
-  button). Phase 0 finds out.
-- **Verifier** (`receipt-core`): image checks (not blank, not cut off, sharp
-  enough, plausible length) and OCR field checks (total amount, date, company id
-  `IČO`/`DIČ`). OCR runs on the box with Tesseract and the Czech language model.
-  The verdict and extracted fields are part of the receipt record.
-- **Fingerprint** (`receipt-core`): SHA-256 of the stored image, recorded at
-  scan time.
-- **Journal** (`apps/box`): append-only, fsync'd record of every receipt and
-  its state. The root filesystem is read-only; only the data partition is
-  written, so a power cut never corrupts the system.
-- **Upload queue**: retries until the receipt is confirmed stored remotely.
-  OneDrive via Microsoft Graph first; Dato later.
-- **Timestamp**: qualified eIDAS timestamp (RFC 3161) from a Czech trust
-  service provider (PostSignum, I.CA or eIdentity). Requested as soon as the box
-  is online. To keep cost down, one timestamp per batch: the box timestamps a
-  manifest of fingerprints. The fingerprint is recorded at scan time, so the gap
-  between scan and timestamp is visible and explainable.
-- **Notifier**: offline Czech text-to-speech (Piper) through the speaker, plus
-  a Telegram bot.
-- **Confirmation** (`apps/box`): the button and the Telegram buttons; records
-  who confirmed, when and through which channel.
+- **Apps:** native UI, SwiftUI on iOS and Jetpack Compose on Android, on top of
+  one shared Rust core exposed through UniFFI. Native UI because scanning,
+  camera and the verification screen are where the comfort is; shared core
+  because the rules must be identical on both platforms.
+- **`receipt-core` (Rust):** receipt model, checks, ISDOC/ISDOCX generation,
+  receipt lifecycle, fingerprints. Pure: no network, no storage, no platform API.
+- **Camera scan:** the platform document scanners (VisionKit on iOS, ML Kit
+  document scanner on Android): edge detection, perspective correction,
+  multi-shot for long receipts.
+- **Extraction:** a vision-capable LLM reads the image and returns structured
+  data with the position of each field on the image. Behind a trait. The target
+  is Dato's own LLM service (self-hosted, `infra-llm`); for the prototype, an
+  LLM API. On-device text recognition gives an instant preview while the LLM
+  works, and is cross-checked against the LLM's result.
+- **ARES:** public register lookup for `IČO`, cached.
+- **Store and upload:** local, durable store on the phone; upload queue to
+  OneDrive (Microsoft Graph) first, Dato later. Nothing is deleted before it is
+  stored remotely.
+- **Timestamp:** qualified eIDAS timestamp from a Czech trust service provider
+  (PostSignum, I.CA or eIdentity), one per batch over a manifest of
+  fingerprints. The fingerprint is recorded at scan time.
+- **Scanner box (`apps/box`):** Raspberry Pi with the Epson DS-80W, powered by
+  the car. It only scans: a light and a short sound tell the scan worked, and
+  the image goes to the phone. Pairing and transport (phone hotspot with local
+  discovery, or through the backend) are decided in the box phase.
 
 Receipt lifecycle, owned by `receipt-core`:
 
 ```
-scanned ─▶ verified ─▶ stored locally ─▶ awaiting confirmation ─▶ confirmed ─▶ uploaded ─▶ timestamped
-   │                                            │
-   └─▶ rejected (unreadable: rescan)            └─▶ unconfirmed (no press, or "Nesedí": keep the paper)
+scanned ─▶ extracted ─▶ checked ─▶ confirmed ─▶ stored ─▶ uploaded ─▶ timestamped
+   │           │                       │
+   │           └─▶ extraction failed (retry, or fill in by hand)
+   └─▶ rejected (unreadable: rescan)   └─▶ unconfirmed scans stay in the inbox, never deleted
 ```
 
-Upload and timestamping run in the background from `stored locally` on; an
-unconfirmed scan is kept, marked as such, never deleted.
+"Throw it away" requires `confirmed` and `uploaded`. Timestamping does not
+block it.
 
-"You can throw it away" requires both `confirmed` and `uploaded`. Timestamping
-does not block it.
+## Hardware (scanner box)
+
+| Part | Choice | Why |
+|------|--------|-----|
+| Scanner | Epson DS-80W (owned) | USB powered, sheet-fed, paper up to 1,828 mm |
+| Computer | Raspberry Pi 5, 4 GB | Built-in real-time clock; headroom for image processing |
+| Power | Hard-wired 12 V to 5 V / 5 A buck converter on an ignition-switched fuse tap | The scanner draws from the Pi's USB |
+| Power loss | Supercapacitor or small UPS HAT | Clean shutdown when the engine stops mid-scan |
+| Storage | High-endurance microSD or USB SSD | Constant small writes, car temperatures |
+| Feedback | Status LED + buzzer | Scan worked or not; everything else is on the phone |
+
+Estimated cost without scanner: 2,500 to 4,000 CZK.
 
 ## Phases
 
-Each phase ends with something to try in the car.
+Each phase ends with something to try with real receipts.
 
-**Phase 0: hardware spike.** DS-80W on Linux: does `scanimage -L` see it, which
-driver (open `epsonds` or Epson Scan 2 for ARM), does long paper work, can a
-paper insert be detected. Pi powered from the car, survives ignition off.
-*UAT:* in the parked car, insert a receipt, get a scan file over SSH.
+**Phase 0: spikes.**
+(a) Extraction: 30 real receipts (normal, metre-long, crumpled, faded, foreign),
+two or three LLMs, measured against hand-typed truth; ISDOC document type for a
+simplified tax document. Doable entirely in the cloud.
+(b) Scanner: DS-80W on Linux and ARM (`scanimage -L`, long paper, paper-insert
+detection).
+*UAT:* the extraction table for the 30 receipts; a scan file from the DS-80W.
 
-**Phase 1: box MVP.** Insert, scan, verify, store locally, read out merchant,
-date and total, confirm with the button, or ask for a rescan.
-*UAT:* normal receipt, metre-long supermarket receipt, crumpled receipt from a
-pocket, faded receipt, blank paper, engine off mid-scan.
+**Phase 1: core.** `receipt-core`: model, checks (arithmetic, `IČO` checksum,
+plausibility), ISDOC/ISDOCX generation validated against the schema, lifecycle.
+*UAT:* ISDOC files from the Phase 0 receipts imported into the accountant's
+system.
 
-**Phase 2: upload and "throw it away".** OneDrive upload, offline queue, the
-rule that "throw it away" needs both confirmation and upload. *UAT:* scan in a garage without signal, drive out,
-get the delayed confirmation; pull the power during upload.
+**Phase 2: iOS app.** Camera scan, extraction, verification screen, ISDOCX,
+local store, OneDrive upload. Built and signed on a Mac or through a macOS CI
+runner, distributed through TestFlight.
+*UAT:* a week of Verča's real receipts.
 
-**Phase 3: voice and Telegram.** Czech voice summaries, Telegram messages with
-thumbnails, monthly summary. *UAT:* Verča uses it for a week and rates it.
+**Phase 3: Android app.** The same flow on the same core.
 
-**Phase 4: qualified timestamp.** Batch manifests timestamped by a trust
-service provider, verification tool. *UAT:* verify a month of receipts against
-their timestamps.
+**Phase 4: scanner box.** The box scans in the car; the scan appears in the app.
+*UAT:* engine off mid-scan, garage without signal, metre-long receipt.
 
-**Phase 5: Android app.** Phone-camera capture for receipts outside the car,
-box status, history.
+**Phase 5: qualified timestamp.** Batch manifests timestamped; verification tool.
 
-**Later:** Dato as the upload target, CarPlay app (needs Apple approval),
-OEM scanner module (Plustek, Avision) for a sellable product.
+**Later:** Dato's server as extraction and storage backend; the rest of Dato in
+the same apps; OEM scanner module for a sellable box.
 
 ## Fleet (product direction)
 
@@ -174,7 +184,7 @@ see only what does not fit.
 
 ```
 driver inserts receipt
-  └─▶ box: scan + OCR + verification + timestamp + GPS + vehicle (plate)
+  └─▶ box or phone: scan + extraction + confirmation + timestamp + GPS + vehicle (plate)
         └─▶ automatic classification
               ├─ paid by: company card (last 4 digits on the receipt) / own money
               ├─ category: fuel, parking, toll, material, food, other
@@ -192,7 +202,7 @@ Decisions behind it:
    the driver comes from the vehicle schedule, optionally an NFC tap. The driver
    never logs in.
 2. **Payment method read from the receipt.** Company card: done. Cash or a
-   private card starts reimbursement, and the box says so ("proplatí se ti s
+   private card starts reimbursement, and the app says so ("proplatí se ti s
    výplatou"), which gives the driver a reason to scan.
 3. **Matching against statements** finds lost receipts (a transaction with no
    receipt becomes a reminder) and fraud.
@@ -205,25 +215,25 @@ Decisions behind it:
 Fleet MVP: vehicle by plate, company-card recognition, statement matching,
 exception queue, monthly export. GPS checks, logbook and NFC later.
 
-Matching, exceptions and the accountant export are Dato's domain. The box stays
+Matching, exceptions and the accountant export are Dato's domain. The apps stay
 a smart input; the fleet logic lives in Dato.
 
 ## Risks
 
 | Risk | Mitigation |
 |------|-----------|
-| DS-80W not supported on Linux / ARM | Phase 0 first; fallback scanner with known SANE support |
-| No way to detect an inserted receipt | Poll scanner in a loop; worst case a single big button |
-| Car heat (70 °C+ in summer) | Industrial microSD, ventilated case, thermal throttling tested |
-| Power cut corrupts data | Read-only root, fsync'd journal, supercap shutdown |
-| OCR misreads amount | The user compares the read-out fields with the paper before confirming; an unconfirmed scan never gets "throw it away" |
-| User confirms by reflex without looking | Read out the total last, right before "Sedí?"; the confirmation is recorded as the user's; UAT watches for it |
-| Timestamp cost | Daily batch manifests |
+| LLM misreads a field | Checks on every field, position highlighted on the scan, the user confirms; never "throw it away" without confirmation |
+| User confirms by reflex | Doubtful fields must be looked at before Potvrdit is enabled; edits and confirmation recorded |
+| Receipts sent to a third-party LLM | Prototype only, with the operator's consent; target is Dato's self-hosted LLM |
+| ISDOC does not fit simplified tax documents well | Phase 0 checks the document type and a real import before any app work |
+| iOS build needs macOS | Mac with Xcode, or a macOS CI runner and TestFlight |
+| DS-80W not supported on Linux / ARM | Box is Phase 4; the apps do not depend on it |
+| Power cut in the car corrupts data | Read-only root, synced writes, supercap shutdown |
 
 ## Open questions
 
-1. Who scans in the car: mainly Verča, or both? (Do we need to know who scanned?)
-2. Voice from the box, Telegram, or both?
+1. Who uses the apps: Verča, you, the accountant (read-only)?
+2. LLM for the prototype: which provider is acceptable for real receipts?
 3. OneDrive: whose account, which folder structure (`Účtenky/2026/11/`?).
-4. Connectivity: LTE modem with its own SIM, or phone hotspot?
+4. Which accounting system does the accountant use, to target the ISDOC import?
 5. Trust service provider and its price per timestamp.
