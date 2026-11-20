@@ -120,3 +120,129 @@ client cannot reach the scanner; the phone's own apps can.
 - SecurityMode `0x04` (WPA2-PSK) and `0x00` (open) are live-confirmed; WEP/mixed
   are out of scope (read the scanner's own stored byte if ever needed).
 - Password framing `[1-byte len][ASCII]` is live-confirmed.
+
+## Review (2026-11-20)
+
+**Verdict: BLOCKED** (one blocker, B2). PR #8 left a draft; UAT with the operator
+is live and the operator un-drafts after it. Round 1.
+
+### Gate
+- Handoff `Status: completed` ✓. Worktree clean at review time (HEAD `5f74410`).
+- Issue #7 Scope (explicit In/Out of scope) and Acceptance cover only the
+  `wifi-setup` subcommand. The feat commit `b4805be` is in scope and faithful to
+  that contract. The handoff Tasks are all ticked, but carry no commit hashes.
+- Commit `109e9b5` does work no Task describes (see B2).
+
+### Core rules
+- **B1** — `cargo test --workspace`: **85 passed** (13 suites); `cargo fmt --all
+  --check` clean; `cargo clippy --workspace --all-targets -D warnings` clean. Full
+  suite run because the diff touches FOUNDATIONAL_PATHS (`crates/receipt-core`,
+  `Cargo.lock`). One acceptance-criterion coverage gap — see Should-fix 3.
+- **B2** — **BLOCKER.** Commit `109e9b5` is unstated scope (details below).
+- **B3** — clean. No committed credentials/tokens/keys. (The real scanner MAC
+  appears in the handoff — not a secret, see Should-fix 1.)
+- **B4** — clean. One branch (`feat/7-wifi-setup`), one PR (#8), based on `main`
+  (not stacked on #6), no commits on the default branch.
+
+### Project rules (docs/review-rules.md)
+- **R1 / R2 / R8** — not triggered (no receipt lifecycle, journal, upload queue
+  or confirmation change).
+- **R3** — triggered (`crates/receipt-core/src/lib.rs` touched); passes — the
+  change is a doc-comment wording only, no hardware/network/filesystem/platform
+  dependency. (The touch itself is part of the B2 scope-creep commit.)
+- **R4** — pass. The ENPC flow runs behind the `Datagram` seam trait; `UdpDatagram`
+  is the real transport, a stateful `FakeScanner` drives the suite — no real
+  scanner or socket in tests.
+- **R5** — pass on the hard checks: no `unwrap`/`expect` outside tests
+  (`unwrap_or` only, no panic), fmt and clippy clean. Abbreviation nit below.
+- **R6** — Czech user-facing text; `describe_failure` / `describe_wifi_setup` say
+  no "chyba"/"error". One interpolation caveat — see Should-fix 4.
+- **R7** — pass. PR body `## Evidence (R7)` shows the test run, `--help`, and a
+  live demonstration of the `--record` refusal (Czech message).
+- **R9** — not triggered (`crates/scanner-escl2` untouched). The ENPC code lives
+  in `scan-cli`, written from observed behaviour / our own RE record, not SANE.
+
+### Focus checks
+- **(a) ENPC framing + 07/0x0010 layout vs spec + ground truth** — correct. The
+  14-byte header (`encode`/`parse`) matches the spec byte-for-byte. The cableless
+  write omits the MAC and lays out `STAMode|Channel=0x0b|SSID(32 zero-pad)|
+  SecurityMode|[1-byte len][ASCII]`; unlock/commit carry `MAC|mode|timeout(0x003c)`.
+  Verified byte-for-byte against the ground-truth `scratch/scanner-wifi/cless_write.py`
+  (`build_write` omits the MAC; `build_unlock` prepends it) — a match. The spec
+  doc's general sentence "every set/command payload begins with the MAC" is
+  over-broad for devtype-07; the implementer correctly flagged this in the handoff
+  (see Should-fix 2 for the doc). Lock window: unlock→write→commit is well inside
+  the 60 s LockTimeout.
+- **(b) password handling** — strong. Prompt-only (`rpassword`, no echo); no
+  passphrase CLI argument exists; `Passphrase` has no `Debug`/`Display`, never
+  enters an error variant, never in progress text, masked in `--dry-run`;
+  `--record` refused for `wifi-setup` (and the UDP path never routes through the
+  recording transport anyway). No passphrase in the diff.
+- **(c) typed errors / Czech / 2-space / no abbreviations** — thiserror typed
+  errors throughout; no panics outside tests; 2-space, edition 2024. Minor
+  abbreviation + R6 interpolation items below.
+- **(d) ENPC framing unit-tested against fakes** — yes. `enpc.rs` unit tests cover
+  frame encode/parse, SSID 32 zero-pad, apostrophe `0x27`, 1-byte password prefix,
+  security bytes; `tests/wifi_setup.rs` asserts the exact packet sequence,
+  retry-on-drop, abort-before-commit on refusal, DidNotLeave, NotReachable, and
+  passphrase-not-in-progress — all against a stateful fake, no real scanner/socket.
+
+### Blockers (must fix before merge)
+- **B2 — unstated scope in commit `109e9b5` ("docs(design): desktop tray apps and
+  scanner network setup").** No Task in the handoff and nothing in issue #7's Scope
+  describes this commit. It touches `docs/design.md` (new "Desktop apps" bullet,
+  "Scanner network setup", a new "Phase 4b: desktop apps"), `AGENTS.md` (+`apps/desktop`),
+  `README.md` (+`apps/desktop` row), `crates/receipt-core/src/lib.rs` (doc comment
+  "scanner box" → "desktop"), and **the parameter file `docs/workflow.md`**
+  (BUILD_COMMANDS: drops the `receipt-box` cross-build, substitutes `scan-cli`).
+  This is design/analysis work — a new planned component and a config-parameter
+  change — folded into an implementation PR, and it touches a FOUNDATIONAL_PATH.
+  *Fix:* lift `109e9b5` out of PR #8 into its own docs/analysis change (its own
+  ticket, or operator sign-off), and keep #8 to the #7 contract (`b4805be` + the
+  handoff). *Cite: B2.*
+
+### Should fix (not blockers but real)
+1. **Real scanner MAC committed in the handoff** — `5c f3 70 b0 c8 83` (line 28)
+   and `5cf370b0c883` (Design section). The protocol doc's own policy forbids it
+   ("No ... MAC address or scanner-specific identifier appears in this file",
+   issue #4 acceptance #3). Not B3 (the MAC is readable unauthenticated via
+   `Q 07/0x0000` on DIRECT-), but scrub it to the fake MAC used in the tests.
+   *Cite: issue #4 acceptance #3 / protocol-doc header.*
+2. **Write step accepts any OK code, not strictly `0x0000`.** `send_until` for the
+   `07/0x0010` write uses `is_accepted()` (`0x0000`|`0xe000`|`0x2000`), but the
+   proven flow (issue #7 Protocol step 3; `cless_write.py` waits for `0x0000`
+   before locking) confirms the staged write on `0x0000` specifically. Require
+   `RESULT_STAGED` for the write so a commit never fires on an ambiguous OK reply.
+   *Cite: focus (a) / ground-truth flow.*
+3. **No test for the `--record` refusal** (acceptance #2, "never written to a
+   recording"). The refusal lives in `main.rs::run` (binary, untested). Mitigated
+   because `wifi-setup` never routes through `RecordingTransport`, but the invariant
+   is security-relevant — move the refusal into the library and cover it. *Cite: B1
+   / acceptance #2.*
+4. **R6 interpolated `io::Error`.** `describe_wifi_setup` embeds `{problem}` for
+   `Datagram`/`Prompt`/`Progress`; a std `io::Error` renders English like
+   "…(os error 51)" inside an otherwise-Czech message, and can contain "error".
+   The `failures_say_what_to_do_and_never_error` test covers no `WifiSetup` variant.
+   Pre-existing pattern (`Image`/`Save` do the same) — track with a ticket rather
+   than block. *Cite: R6.*
+5. **`masked()` can leave a trailing passphrase byte visible** (`wifi_setup.rs:393`).
+   It hex-substring-replaces over the whole frame; a passphrase whose hex coincides
+   with the preceding length byte (e.g. 49×`'1'` → length `0x31`, hex `"31"`×50)
+   masks the length byte plus the first 48 bytes and prints the last. Mask by offset
+   (the passphrase starts at frame byte 50). Dry-run only and operator-facing, but
+   it is the "never printed" invariant. *Cite: acceptance #2 / focus (b).*
+
+### Nits (optional)
+- **R5 abbreviations** against the closed allow-list in `workflow.md`
+  (id,url,vat,ocr,pdf,api,usb,crn): `mac` (the spec's "hardware address"),
+  `secret_hex` (the file elsewhere spells `hexadecimal`), and the acronyms
+  `ssid`/`udp`/`enpc`/`wpa2`. The codebase already uses `jpeg`/`escl2`; propose
+  extending the allow-list rather than renaming. *Cite: R5.*
+
+### Looks good
+Faithful, well-tested implementation of the proven cableless flow: framing matches
+the spec and the live RE record byte-for-byte, the passphrase is handled with real
+care (own type, no `Debug`/`Display`, masked, prompt-only, `--record` refused), and
+the `Datagram` seam lets a stateful fake assert the exact packet sequence, the UDP
+retry/reply-matching, and every abort path with no hardware in the suite. The one
+blocker is process, not wire format — the live UAT in progress stays valid.
