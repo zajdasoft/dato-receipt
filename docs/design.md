@@ -163,7 +163,13 @@ local store, OneDrive upload. Built and signed on a Mac or through a macOS CI
 runner, distributed through TestFlight.
 *UAT:* a week of Verča's real receipts.
 
-**Phase 3: Android app.** The same flow on the same core.
+**Phase 3: Android app.** The same flow on the same core, built from the start
+to Google's car-ready rules, so it can reach the screen of cars with Google
+built-in (Renault openR link) once Google opens the Car ready mobile apps program
+beyond video, games and browsers: adaptive layout for wide car screens, usable
+only while parked (verification happens parked anyway), Google Play feature
+requirements met. Google selects apps for the program itself; there is no
+application.
 
 **Phase 4: scanner box.** The box scans in the car; the scan appears in the app.
 *UAT:* engine off mid-scan, garage without signal, metre-long receipt.
