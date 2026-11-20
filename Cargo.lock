@@ -279,13 +279,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "receipt-box"
-version = "0.1.0"
-dependencies = [
- "receipt-core",
-]
-
-[[package]]
 name = "receipt-core"
 version = "0.1.0"
 

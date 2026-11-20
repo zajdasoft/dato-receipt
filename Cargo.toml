@@ -3,7 +3,6 @@ resolver = "3"
 members = [
   "crates/receipt-core",
   "crates/scanner-escl2",
-  "apps/box",
   "apps/scan-cli",
 ]
 
