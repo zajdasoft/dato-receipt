@@ -169,7 +169,7 @@ fn arguments_name_the_command_the_address_and_the_recording() {
       assert_eq!(quality, 80);
       assert_eq!(resolution, 300);
     }
-    Command::Capabilities { .. } => panic!("expected the scan command"),
+    Command::Capabilities { .. } | Command::WifiSetup { .. } => panic!("expected the scan command"),
   }
 }
 

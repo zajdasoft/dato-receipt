@@ -1,0 +1,121 @@
+# Handoff: scan-cli wifi-setup — join the DS-80W to a Wi-Fi network from our own code (#7)
+
+**Branch:** `feat/7-wifi-setup` (worktree off `origin/main`)
+**Issue:** #7 — https://github.com/zajdasoft/dato-receipt/issues/7
+**Started:** 2026-11-20
+**Status:** in progress
+
+## Scope (from the issue)
+
+A `scan-cli wifi-setup --ssid <name> [--open|--wpa2]` subcommand that joins the
+Epson DS-80W to a station-mode network over the scanner's Wi-Fi Direct AP, using
+the proven plaintext cableless ENPC flow (UDP 3289) — no Epson installer, no
+cryptography. The WPA2 passphrase comes from an interactive no-echo prompt and is
+never a CLI argument, never logged, never written to disk.
+
+SPEC: `docs/ds80w-enpc-protocol.md` (landed in PR #6 — not in this branch's tree
+yet; read it on the #6 branch or at `scratch/scanner-wifi/results/path-a-wire-format.md`
++ `scratch/scanner-wifi/HANDOFF.md`, which hold the end-to-end success record).
+
+## The proven flow (ground truth — `cless_write.py` joined the hotspot live)
+
+Host on `DIRECT-…`, scanner `192.168.223.1`, ENPC UDP 3289. ENPC frame:
+`"EPSON"(5) | type(1) | devtype(1) | devnum(1)=0 | function(2 BE) | result(2 BE) | length(2 BE) | payload`.
+
+1. `Q 07/0x0000` → reply `result=0x0000`, **payload[0..6] = scanner MAC** (read
+   it here; doubles as the reachability check). Live reply payload began
+   `5c f3 70 b0 c8 83 …`.
+2. `S 00/0x0100` unlock — payload `MAC(6) | 0xf0 | 0x00 0x3c` → `result=0x2000`.
+3. `C 07/0x0010` write — payload
+   `0x01 (STAMode) | 0x0b (Channel) | SSID(32, zero-padded) | SecurityMode(1) |
+   [1-byte len][ASCII passphrase]`; SecurityMode `0x00` open / `0x04` WPA2-PSK;
+   passphrase omitted when open → `result=0x0000` (staged).
+4. `S 00/0x0100` lock/commit — payload `MAC(6) | 0x01 | 0x00 0x3c` → `result=0x2000`.
+   Scanner applies the staged config, restarts its radio, leaves `DIRECT-`. No
+   reboot packet.
+
+**The write payload does NOT start with the MAC** — only the devtype-00 0x0100
+unlock/lock carry it. (The doc's general "every set/command payload begins with
+the MAC" does not hold for the devtype-07 cableless write; the live success record
+and `cless_write.py` build_write both omit it.)
+
+Rules: UDP replies are flaky → retry each send until its result code comes back;
+**match the reply's type (lower-cased) / devtype / function** so a late reply to a
+retry is not counted as the next step's confirmation; confirm the write
+(`0x0000`) **before** the lock; `0xffff` = definite refusal (stop, do not lock); a
+**lost lock reply is not failure** (if the commit took, the scanner has already
+left and every retry times out — fall through to the DIRECT- poll). All packets
+inside the 60 s LockTimeout.
+
+### Deviations from the original brief (per the landed doc)
+
+- No `CablelessSetupProbe`, no reboot packet (`Q 07/0x0000` is the reachability +
+  MAC source; unlock → write → lock is the whole sequence).
+- No `Q 0x0094` read-back: `07/0x0010` is write-only and a good commit makes the
+  scanner leave `DIRECT-`. Success in the tool = the reachability poll stops
+  answering; the join is confirmed in UAT.
+
+## Design
+
+- `apps/scan-cli/src/enpc.rs` — pure ENPC frame encode/parse + the cableless
+  payload builders. Unit-tested against fixtures with a **fake MAC/SSID** (never
+  the real `5cf370b0c883` or the operator's hotspot name). Apostrophe asserted to
+  go out as byte `0x27`.
+- `apps/scan-cli/src/wifi_setup.rs` — the flow behind a `Datagram` seam trait
+  (R4): one send / one reply, `Ok(None)` on timeout; the flow does the retry,
+  reply matching and step logic. `UdpDatagram` wraps `UdpSocket`; tests use a fake.
+  `Passphrase` is its own type with **no `Debug`/`Display`**, validated 8–63
+  printable ASCII, never placed in an error variant. `Security::{Open, Wpa2}`.
+  Czech progress + error text, never says "chyba".
+- `main.rs` routes `wifi-setup` to the UDP path (NOT the TCP scan session); the
+  no-echo prompt (`rpassword`) lives in the binary, so `run_wifi_setup` takes an
+  already-built `Security` and tests need no TTY.
+- `--record` is **refused** for `wifi-setup` (the write packet carries the
+  passphrase; refusing guarantees it never reaches disk).
+
+Placement note: ENPC lives inside `scan-cli` for this ticket (one subcommand, UDP
+only). Extract to `crates/scanner-enpc` if the deferred USB path or app-side
+provisioning later needs the same frames.
+
+## Tasks
+
+- [x] `enpc.rs`: frame encode/parse + payload builders, unit tests (fake MAC/SSID,
+      apostrophe 0x27, SSID 32 zero-pad, 1-byte password prefix, secmode bytes)
+- [x] `wifi_setup.rs`: `Datagram` trait + `UdpDatagram`; `Passphrase`/`Security`;
+      `run_wifi_setup` (reachability+MAC → unlock → write → commit → DIRECT- poll)
+- [x] Integration test `tests/wifi_setup.rs`: stateful fake scanner — asserts the
+      exact packet sequence, retry on dropped reply, abort-before-commit on refusal,
+      DidNotLeave when the scanner stays, NotReachable when silent, passphrase never
+      in the progress text
+- [x] `main.rs`/`lib.rs`: subcommand, SSID validation (non-empty, ≤32 bytes),
+      WPA2 8–63 ASCII, no-echo prompt (`rpassword`), refuse `--record`, Czech
+      `describe` for the new errors
+- [x] `cargo fmt --check`, `cargo clippy -D warnings`, full `cargo test --workspace`
+      (82 pass; `rpassword` added libc + rtoolbox to `Cargo.lock`, a
+      FOUNDATIONAL_PATH — whole suite run)
+
+## Acceptance (issue)
+
+1. `wifi-setup --ssid <name> --open|--wpa2` builds the exact proven ENPC sequence
+   and, in UAT on the DS-80W, joins the scanner (tool reports it left DIRECT-).
+2. Passphrase from the prompt only — never an argument, printed, recorded or committed.
+3. SSID goes out as literal UTF-8 (real apostrophe) — unit-proven.
+4. Tests pass with no scanner/network (fake datagram); fmt + clippy clean.
+
+## UAT (operator-gated, live write to real hardware)
+
+Verified by the operator on the DS-80W, Mac joined to the scanner's `DIRECT-` AP.
+No live write runs from the build session; the live run is the UAT itself, and
+the exact bytes are shown to the operator before any live packet. Steps: `--open`
+throwaway SSID first (harmless if wrong), then the real `--wpa2` hotspot join;
+success = scanner leaves DIRECT- and appears on the target network (Epson
+DocumentScan finds it). The operator runs `wifi-setup` from a terminal (the
+passphrase prompt needs a TTY).
+Note: iOS Personal Hotspot isolates client↔client — a box as a second hotspot
+client cannot reach the scanner; the phone's own apps can.
+
+## Open / notes
+
+- SecurityMode `0x04` (WPA2-PSK) and `0x00` (open) are live-confirmed; WEP/mixed
+  are out of scope (read the scanner's own stored byte if ever needed).
+- Password framing `[1-byte len][ASCII]` is live-confirmed.

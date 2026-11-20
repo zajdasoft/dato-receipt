@@ -12,6 +12,7 @@ scanner-escl2 = { path = "../../crates/scanner-escl2" }
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 thiserror = "2"
+rpassword = "7"
 
 [dev-dependencies]
 jpeg-encoder = "0.7"

@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use clap::{Parser, Subcommand};
+use clap::{ArgGroup, Parser, Subcommand};
 use image::ImageEncoder;
 use scanner_escl2::{
   Alignment, Capabilities, DEFAULT_PORT, ImageError, Resolutions, ScanError, ScanSettings, Scanner,
@@ -14,6 +14,14 @@ use scanner_escl2::{
   scan_parameters,
 };
 use thiserror::Error;
+
+pub mod enpc;
+pub mod wifi_setup;
+
+pub use wifi_setup::{
+  DIRECT_ADDRESS, Datagram, Passphrase, Security, UdpDatagram, WifiSetupError, preview_wifi_setup,
+  run_wifi_setup, validate_ssid,
+};
 
 /// How often the feeder is asked whether paper is in.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
@@ -51,6 +59,26 @@ pub enum Command {
     #[arg(long, default_value_t = 90)]
     quality: u32,
   },
+  /// Join the scanner to a Wi-Fi network, over its own Wi-Fi Direct AP.
+  #[command(group(ArgGroup::new("security").required(true).multiple(false)))]
+  WifiSetup {
+    /// The network the scanner should join.
+    #[arg(long)]
+    ssid: String,
+    /// The network has no password.
+    #[arg(long, group = "security")]
+    open: bool,
+    /// The network is WPA2-PSK; the passphrase is asked for interactively.
+    #[arg(long, group = "security")]
+    wpa2: bool,
+    /// Show the exact packets that would be sent and send nothing (besides the
+    /// read-only query that reads the scanner's address).
+    #[arg(long)]
+    dry_run: bool,
+    /// The scanner's address on its Wi-Fi Direct network.
+    #[arg(long, default_value = DIRECT_ADDRESS)]
+    scanner: String,
+  },
 }
 
 /// Why a command did not finish.
@@ -64,6 +92,10 @@ pub enum CommandError {
   Save { path: PathBuf, problem: String },
   #[error("writing output: {0}")]
   Output(#[from] std::io::Error),
+  #[error(transparent)]
+  WifiSetup(#[from] WifiSetupError),
+  #[error("--record is not available for wifi-setup")]
+  RecordingNotForWifiSetup,
 }
 
 /// The size of the saved receipt image.
@@ -295,6 +327,48 @@ pub fn describe_failure(error: &CommandError) -> String {
       path.display()
     ),
     CommandError::Output(problem) => format!("Výpis se nepodařilo zapsat ({problem})."),
+    CommandError::WifiSetup(problem) => describe_wifi_setup(problem),
+    CommandError::RecordingNotForWifiSetup => {
+      "U příkazu wifi-setup se záznam dělat nedá, aby heslo nikdy neskončilo v souboru. \
+       Spusťte wifi-setup bez --record."
+        .to_string()
+    }
+  }
+}
+
+fn describe_wifi_setup(error: &WifiSetupError) -> String {
+  match error {
+    WifiSetupError::SsidEmpty => "Zadejte název sítě (--ssid).".to_string(),
+    WifiSetupError::SsidTooLong { bytes } => format!(
+      "Název sítě je moc dlouhý ({bytes} bajtů). Wi-Fi název smí mít nejvýš 32 bajtů."
+    ),
+    WifiSetupError::PassphraseLength { length } => format!(
+      "Heslo má {length} znaků. Heslo k Wi-Fi WPA2 musí mít 8 až 63 znaků."
+    ),
+    WifiSetupError::PassphraseCharacters => {
+      "Heslo smí mít jen běžné znaky (písmena, číslice a znaménka bez diakritiky).".to_string()
+    }
+    WifiSetupError::NotReachable => {
+      "Skener se neozval. Připojte počítač k Wi-Fi skeneru (DIRECT-…) a spusťte příkaz znovu."
+        .to_string()
+    }
+    WifiSetupError::Refused { step } => format!(
+      "Skener odmítl krok „{step}“. Vypněte a zapněte skener, připojte se k jeho Wi-Fi a zkuste to znovu."
+    ),
+    WifiSetupError::NoReply { step } => format!(
+      "Skener nepotvrdil krok „{step}“. Zůstaňte na Wi-Fi skeneru a spusťte příkaz znovu."
+    ),
+    WifiSetupError::DidNotLeave => {
+      "Skener nastavení přijal, ale ze své Wi-Fi zatím neodešel. Zkontrolujte, že síť existuje a heslo sedí, a zkuste to znovu."
+        .to_string()
+    }
+    WifiSetupError::Datagram(problem) => format!(
+      "Se skenerem se nepodařilo spojit ({problem}). Připojte počítač k Wi-Fi skeneru a spusťte příkaz znovu."
+    ),
+    WifiSetupError::Prompt(problem) => {
+      format!("Heslo se nepodařilo načíst ({problem}). Spusťte příkaz znovu v terminálu.")
+    }
+    WifiSetupError::Progress(problem) => format!("Výpis se nepodařilo zapsat ({problem})."),
   }
 }
 
