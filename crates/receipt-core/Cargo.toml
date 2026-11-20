@@ -1,0 +1,10 @@
+[package]
+name = "receipt-core"
+version = "0.1.0"
+description = "Shared receipt domain: scan model, verification rules, fingerprints."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

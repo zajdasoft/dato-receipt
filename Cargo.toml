@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/receipt-core",
+  "apps/box",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "UNLICENSED"
+publish = false
