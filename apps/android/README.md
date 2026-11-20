@@ -1,7 +1,7 @@
 # Android app
 
-Placeholder. The Android app (Kotlin) will live here: scanning with the phone
-camera or a connected scanner, and showing the status of the in-car box.
+Placeholder. The Android app (Kotlin, Jetpack Compose) will live here: scan,
+verify, ISDOC — the same flow as iOS, the first piece of mobile Dato.
 
 Shared logic comes from `crates/receipt-core`, exposed to Kotlin through
 UniFFI bindings once the app exists.

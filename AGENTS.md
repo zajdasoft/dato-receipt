@@ -1,0 +1,27 @@
+# Dato Receipt
+
+Receipts are scanned the moment they land in your hand, read by an LLM,
+confirmed by the user and turned into ISDOC. The apps are the first piece of
+mobile Dato. Monorepo for every related app.
+This file is a map and states no rule of its own (`FLE-QS//rf/y7`).
+
+## Workflow
+
+This repository is worked under `FLE-J3`.
+
+- **Trunk:** `main`
+- **Environment branches:** `n/a`
+- **Direct paths:** `n/a`
+- **Parameters:** `docs/workflow.md`
+
+## Where things are
+
+- `crates/receipt-core` — shared, platform-independent receipt domain.
+- `apps/ios` — the iOS app (SwiftUI, Xcode; not in the Cargo workspace).
+- `apps/android` — the Android app (Kotlin, Jetpack Compose, Gradle; not in the Cargo workspace).
+- `apps/box` — the in-car scanner box (Rust, Raspberry Pi).
+- `docs/design.md` — product and architecture design; read it before writing code.
+- `docs/workflow.md` — workflow parameters: commands, test conventions, project notes.
+- `docs/review-rules.md` — this project's review rules, walked after the canon's core rules.
+- `docs/handoffs/` — handover protocols, one per ticket branch.
+- `docs/carplay-entitlement-request.md` — draft of the CarPlay entitlement request to Apple.
