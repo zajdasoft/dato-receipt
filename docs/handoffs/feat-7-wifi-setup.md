@@ -2,8 +2,9 @@
 
 **Branch:** `feat/7-wifi-setup` (worktree off `origin/main`)
 **Issue:** #7 — https://github.com/zajdasoft/dato-receipt/issues/7
+**Pull request:** #8 (draft) — https://github.com/zajdasoft/dato-receipt/pull/8 (depends on #6)
 **Started:** 2026-11-20
-**Status:** in progress
+**Status:** completed — awaiting review, then UAT
 
 ## Scope (from the issue)
 
