@@ -6,6 +6,7 @@ pub mod fake;
 pub mod message;
 pub mod network;
 pub mod recording;
+pub mod session;
 pub mod transport;
 
 pub use capabilities::{
@@ -13,4 +14,7 @@ pub use capabilities::{
 };
 pub use network::{DEFAULT_PORT, NetworkTransport};
 pub use recording::{Exchange, RecordingError, RecordingTransport, ScriptedTransport};
+pub use session::{
+  FeederState, Gamma, ScanError, ScanSettings, ScannedPage, Scanner, SessionError, scan_parameters,
+};
 pub use transport::{Transport, TransportError};
