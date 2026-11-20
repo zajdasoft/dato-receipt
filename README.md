@@ -1,18 +1,20 @@
 # Dato Receipt
 
-Receipts get scanned the moment they land in your hand, are checked that the
-scan is complete and readable, timestamped, and stored, so the paper can go
-straight to the bin.
+Receipts get scanned the moment they land in your hand, read by an LLM,
+confirmed by the user and turned into ISDOC for the accountant, so the paper can
+go straight to the bin.
 
-Part of the Dato family. Receipts flow to OneDrive first and into Dato later.
+The apps are the first piece of mobile Dato. Receipts flow to OneDrive first and
+into Dato later.
 
 ## Apps
 
 | Path | What | Status |
 |------|------|--------|
-| `apps/box` | In-car box: Raspberry Pi + USB document scanner, powered by the car. Insert a receipt, hear "got it, you can throw it away". | Planned |
-| `apps/android` | Android app (Kotlin): camera or scanner capture, box status. | Planned |
-| `crates/receipt-core` | Shared domain: receipt model, scan verification rules, fingerprints. | Skeleton |
+| `apps/ios` | iOS app (SwiftUI): scan, verify, ISDOC. | Planned |
+| `apps/android` | Android app (Jetpack Compose): the same flow. | Planned |
+| `apps/box` | In-car scanner box: Raspberry Pi + USB document scanner, powered by the car; scans go to the app. | Planned |
+| `crates/receipt-core` | Shared domain: receipt model, checks, ISDOC, lifecycle. Exposed to the apps through UniFFI. | Skeleton |
 
 ## Build
 

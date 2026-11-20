@@ -7,12 +7,12 @@ citation.
 ## Trust: the paper goes in the bin
 
 - **R1** — *Trigger:* any change to the receipt lifecycle, the journal, the upload
-  queue, the confirmation or the notifier. *Flag:* any path on which the user is
-  told the receipt can be thrown away before the user confirmed the scan and it
-  is stored in two places (local journal and remote); any text or code that
-  claims the box itself guarantees the scan matches the paper. This is a
+  queue or the confirmation. *Flag:* any path on which the user is told the
+  receipt can be thrown away before the user confirmed the data and it is
+  stored in two places (local store and remote); any text or code that claims
+  the software itself guarantees the data matches the paper. This is a
   blocker: the paper fades, the scan is the only copy, and only the user can
-  vouch for it. *Cite:* R1, `docs/design.md` (Goal, Signals, Receipt lifecycle).
+  vouch for it. *Cite:* R1, `docs/design.md` (Goal, Verification, Architecture).
 - **R2** — *Trigger:* a change that writes receipt data or lifecycle state.
   *Flag:* a write that a power cut can leave half-done — not written through the
   journal, not synced to disk before the state is reported. *Cite:* R2.
@@ -22,10 +22,15 @@ citation.
 - **R3** — *Trigger:* any change to `crates/receipt-core/Cargo.toml` or its
   sources. *Flag:* a dependency on hardware, network, filesystem or a platform
   API. The core is shared with Android and must stay pure. *Cite:* R3.
-- **R4** — *Trigger:* new code that talks to a scanner, OCR engine, upload
-  target, timestamp authority, speaker or messaging service. *Flag:* it is not
+- **R4** — *Trigger:* new code that talks to a scanner, camera, LLM, ARES,
+  upload target or timestamp authority. *Flag:* it is not
   behind a trait, or the test suite reaches the real thing instead of a fake.
   *Cite:* R4.
+
+- **R8** — *Trigger:* a change to extraction, checks or confirmation. *Flag:*
+  a doubtful field that the user can confirm past without it being shown, or
+  a confirmation recorded without who, when and which fields were edited.
+  *Cite:* R8, `docs/design.md` (Verification).
 
 ## Code
 
@@ -35,9 +40,9 @@ citation.
 
 ## Experience
 
-- **R6** — *Trigger:* new or changed user-facing text (voice, Telegram, app UI).
+- **R6** — *Trigger:* new or changed user-facing text (app UI, box feedback).
   *Flag:* text that is not Czech, says "error"/"chyba" without telling the user
   what to do, or blames the user. *Cite:* R6.
-- **R7** — *Trigger:* a pull request that changes what the user sees, hears or
-  does. *Flag:* the description shows no result — a scan, OCR output, a log of a
-  box run, a recording. *Cite:* R7.
+- **R7** — *Trigger:* a pull request that changes what the user sees or does.
+  *Flag:* the description shows no result — a screenshot, an extraction
+  result, a generated ISDOC, a log of a box run. *Cite:* R7.
