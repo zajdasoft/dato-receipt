@@ -3,7 +3,7 @@
 **Branch:** `feat/2-scanner-escl2`
 **Issue:** #2 — https://github.com/zajdasoft/dato-receipt/issues/2
 **Started:** 2026-11-20
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -49,26 +49,46 @@ To find out during UAT and record here (not blocking): whether the scanner can j
 
 ## Tasks
 
-- [ ] `crates/scanner-escl2`: message encoding/decoding with unit tests
-- [ ] Capability parsing (ADF area, min, max, formats, JPEG quality range, auto scan, alignment)
-- [ ] Scan session: start on insert (auto scan or polling), scan up to `AMAX`, JPEG stream, page end with real size
-- [ ] Cut to page size and crop to the receipt
-- [ ] TCP transport behind a transport trait; fake transport for tests
-- [ ] `apps/scan-cli`: `capabilities` and `scan` (waits for paper, writes PNG/JPEG), `--record <file>`
-- [ ] Remove `apps/box`; update `README.md`, `AGENTS.md` map and the Cargo workspace
-- [ ] Test fixtures from a real exchange (captured in UAT with `--record`)
+- [x] `crates/scanner-escl2`: message encoding/decoding with unit tests — `f30caa7`
+- [x] Capability parsing (ADF area, min, max, formats, JPEG quality range, auto scan, alignment) — `58443e5`
+- [x] Scan session: start on insert (auto scan or polling), scan up to `AMAX`, JPEG stream, page end with real size — `2a92476` (polling only; see Q1)
+- [x] Cut to page size and crop to the receipt — `0114051`
+- [x] TCP transport behind a transport trait; fake transport for tests — `ead030d`
+- [x] `apps/scan-cli`: `capabilities` and `scan` (waits for paper, writes PNG/JPEG), `--record <file>` — `4f279ed`
+- [x] Remove `apps/box`; update `README.md`, `AGENTS.md` map and the Cargo workspace — `672ea98`
+- [ ] Test fixtures from a real exchange (captured in UAT with `--record`) — open by design (2026-11-20): needs the DS-80W. `--record` and `ScriptedTransport::from_recording` are in place; a capture becomes a fixture by replacing the image bytes in the `IMG` data lines and adding a replay test next to `crates/scanner-escl2/tests/recording.rs`.
+- [x] (added by implementer 2026-11-20) Integration tests for acceptance 1–6, committed failing — `3cce1fc`
 
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
+- Q1 (2026-11-20): How is "auto scan" (`ADFASCN`) started in ESC/I-2? Neither the spike nor the reference backend's behaviour shows a request that turns it on, so nothing was invented. The session always polls `STAT` every 500 ms until the feeder stops reporting `ERR ADF PE`; `ASCN` is only read and printed. UAT: does polling start on insert reliably? If an auto-scan request turns up, it is a follow-up.
+- Q2 (2026-11-20): Gamma. By default the scan sends `#GMMUG18` (`ScanSettings::gamma`), as the reference backend does for scanners without a hardware lookup table. No token we read says whether the DS-80W has one. UAT: is the gray image well exposed? If it is too light, `gamma: None` is the switch.
+- Q3 (2026-11-20): The transfer chunk size `#BSZi0262144` is our own setting (`ScanSettings::transfer_buffer_size`), not a scanner limit: no capability token reports it. 262144 is the value seen to work for the DS-80W family.
+- Q4 (2026-11-20): `scan-cli` texts are in Czech (R6), although it is an operator tool. Say if the CLI should be in English.
+
 ## Commit log
 
-- (none yet)
+- `3cce1fc` test(scanner-escl2): integration tests for #2 (all failing)
+- `f30caa7` feat(scanner-escl2): encode requests and decode replies and tokens
+- `58443e5` feat(scanner-escl2): read capabilities from INFO and CAPA tokens
+- `ead030d` feat(scanner-escl2): transport trait, TCP transport, recording and fake scanner
+- `2a92476` feat(scanner-escl2): scan session with feeder polling and AMAX-length JPEG scan
+- `0114051` feat(scanner-escl2): decode the page, cut it to pen, crop the receipt
+- `4f279ed` feat(scan-cli): capabilities and scan commands with --record
+- `672ea98` chore: retire apps/box, map scanner-escl2 and scan-cli
 
 ## Notes back to analysis
 
-(none yet)
+- **Verification (2026-11-20, cloud, no scanner):** `cargo test --workspace` passes all 65 tests. `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` are clean. The binary was also run against a throwaway TCP emulator of the frame protocol (not committed). `capabilities` printed the DS-80W values, the recording was written, and an unreachable address gave the kind Czech message. No hardware result is claimed; acceptance 1–5 are for UAT.
+- **Protocol as implemented (from observed behaviour, R9):** TCP port 1865. Every message travels in a 12-byte `IS` frame (kind, header length 12, payload length). Passthrough frames carry an 8-byte data header (request length, expected reply length). After the welcome frame a lock frame (`0x2100`) is sent and the scanner answers ACK; an unlock frame (`0x2101`) is sent on drop. ESC/I-2 sequence: `FS X` lock, `INFO`, `CAPA`, `STAT`, `PARA`, `TRDT`, an `IMG ` loop until `pen`, then `FIN `.
+- **Scan request:** `#ADF#COLM008#FMTJPG #JPGd<quality>#GMMUG18#RSM…#RSS…#BSZi0262144#ACQi0000000i0000000i<AMAX width px>i<AMAX height px>`, e.g. 2550 × 21600 px at 300 dpi. Resolution, quality, JPEG and 8-bit gray are checked against the capabilities before waiting for paper.
+- **Crop:** Otsu threshold, then 4-connected bright regions. Specks smaller than 1/50 of the largest region are dropped, and the image is cut to the bounding box of the rest. A crooked sheet keeps its corners: dark triangles stay at the corners, since deskew is not in scope.
+- **Debt / follow-ups:** `docs/workflow.md` BUILD_COMMANDS still names the `receipt-box` cross-build. That file holds project-owned parameters, so it is left for analysis to edit. The `crates/receipt-core/src/lib.rs` doc comment still mentions "the scanner box"; it was left untouched (R3 trigger, out of scope). The CLI sends `FIN` after its single scan. Scanning several receipts in one session may need `FIN` + lock + `RESA` between pages, as the reference backend does for ADF scanners. Phase 1's one-shot CLI does not need that.
+- **Memory:** before the cut, a full `AMAX` page decodes to 5100 × 43200 gray at 600 dpi (≈220 MB), or ≈55 MB at 300 dpi. That is fine on a Mac and worth knowing for the phone apps.
+- **Checkpoint after the integration tests** was not held interactively because this ran as a subagent. The tests are in commit `3cce1fc` for review.
+- **For UAT:** run every case with `--record exchange.txt`. The recordings contain receipt image bytes; replace the `IMG` data lines before committing any of them (card data).
 
 ## Review
 
