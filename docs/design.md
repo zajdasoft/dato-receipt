@@ -5,18 +5,27 @@ Status: draft for review. Open questions are at the end.
 ## Goal
 
 No receipt is ever lost. A receipt is scanned the moment it lands in your hand,
-in the car, without touching the phone. The box tells you when it is safe to
-throw the paper away, and from then on the scan is the archive: thermal paper
-fades, so the paper is worthless after a few months anyway.
+in the car, without touching the phone. The box tells you what it read, you
+compare it with the paper and confirm, and from then on the scan is the archive:
+thermal paper fades, so the paper is worthless after a few months anyway.
+
+The box cannot guarantee that the scan matches the paper. It can only check that
+the scan is readable and complete and say what it read. Whether that matches the
+paper is the user's judgement, and the user confirms it. Nothing in the product
+claims otherwise.
 
 ## The experience
 
 Verča parks at the hardware store, comes back with a metre-long receipt and slides
 it into the scanner slot on the dashboard. The scanner pulls it through. Two
-seconds later the box says, in Czech: *"Hornbach, dva tisíce sto dvacet korun.
-Mám to, můžeš zahodit."* A Telegram message with the same summary and a
-thumbnail arrives; CarPlay reads it aloud if the phone is connected. The receipt
-goes in the bin.
+seconds later the box says, in Czech: *"Hornbach, dvacátého listopadu, dva
+tisíce sto dvacet korun. Sedí?"* Verča glances at the bottom of the receipt and
+presses the big button on the box. *"Díky, můžeš zahodit."* A Telegram message
+with the same summary and a thumbnail of the scan arrives; CarPlay reads it aloud
+if the phone is connected. The receipt goes in the bin.
+
+If it does not match, she slides the receipt in again; the new scan replaces the
+unconfirmed one.
 
 If something is wrong, the box says so kindly and specifically: *"Tahle se mi
 nepovedla přečíst, zkus ji prosím ještě jednou."* It never says "error".
@@ -24,19 +33,28 @@ nepovedla přečíst, zkus ji prosím ještě jednou."* It never says "error".
 Rules that keep it fun:
 
 - Nothing to set up, nothing to switch on. The box starts with the car.
-- One action: insert the receipt. No buttons, no phone.
-- The "safe to throw away" signal is never given unless it is true.
+- Two actions: insert the receipt, press the button once it matches. No phone.
+- "You can throw it away" is only said after the user confirmed the scan and it
+  is stored in two places.
 - Monthly summary in Telegram: *"Listopad: 47 účtenek, nula ztracených."*
 
 ## Signals
 
 | Situation | Sound / voice | Telegram |
 |-----------|---------------|----------|
-| Scan verified and stored in two places | "Mám to, můžeš zahodit." + summary | Summary + thumbnail |
-| Scan verified, stored locally only (no signal) | "Mám to, nahraju později. Ještě nezahazuj." | Sent when online |
+| Scan verified, waiting for confirmation | Merchant, date, total + "Sedí?" | Summary + thumbnail with "Sedí" / "Nesedí" buttons |
+| Confirmed and stored in two places | "Díky, můžeš zahodit." | Marked confirmed |
+| Confirmed, stored locally only (no signal) | "Díky, nahraju později. Ještě nezahazuj." | Sent when online |
 | Upload completed later | Short chime | "Nahráno, účtenky z garáže můžeš zahodit." |
+| Not confirmed (no press within a minute, or "Nesedí") | "Tuhle si nech, zkusíme ji znovu." | Listed as unconfirmed |
 | Scan unreadable or incomplete | "Zkus ji prosím ještě jednou." + reason | none |
 | Box problem (scanner disconnected, disk full) | Specific sentence | Alert |
+
+Confirmation is the user's: the box reads out the fields that matter for
+accounting (merchant, date, total) and the user compares them with the paper.
+The press is recorded with the receipt (when, which box, which channel), so the
+archive says who vouched for each scan. Confirmation can come from the button on
+the box or from the Telegram buttons; voice ("ano") is a later option.
 
 The "stored locally only" case needs care: the user must not throw the paper away
 before the second copy exists. Phase 2 UAT decides whether the box waits, or
@@ -54,6 +72,7 @@ Prototype built around the scanner we already have.
 | Power loss | Supercapacitor or small UPS HAT | Clean shutdown when the engine stops mid-scan |
 | Storage | High-endurance microSD or USB SSD | Constant small writes, car temperatures |
 | Speaker | I2S amplifier (MAX98357A) + small speaker | Voice and chimes |
+| Button | One large illuminated push button on the box | Confirming a scan without the phone; the light shows "waiting for you" |
 | Connectivity | USB LTE modem with data SIM, or phone hotspot | Phase 0 decides |
 | RTC battery | Pi 5 RTC backup cell | Correct time before network is available |
 
@@ -96,16 +115,22 @@ insert ─▶ Scanner ─▶ Verifier ─▶ Fingerprint ─▶ Journal (local, 
   between scan and timestamp is visible and explainable.
 - **Notifier**: offline Czech text-to-speech (Piper) through the speaker, plus
   a Telegram bot.
+- **Confirmation** (`apps/box`): the button and the Telegram buttons; records
+  who confirmed, when and through which channel.
 
 Receipt lifecycle, owned by `receipt-core`:
 
 ```
-scanned ─▶ verified ─▶ stored locally ─▶ uploaded ─▶ timestamped
-   │
-   └─▶ rejected (user asked to rescan)
+scanned ─▶ verified ─▶ stored locally ─▶ awaiting confirmation ─▶ confirmed ─▶ uploaded ─▶ timestamped
+   │                                            │
+   └─▶ rejected (unreadable: rescan)            └─▶ unconfirmed (no press, or "Nesedí": keep the paper)
 ```
 
-"Safe to throw away" is `uploaded`. Timestamping does not block it.
+Upload and timestamping run in the background from `stored locally` on; an
+unconfirmed scan is kept, marked as such, never deleted.
+
+"You can throw it away" requires both `confirmed` and `uploaded`. Timestamping
+does not block it.
 
 ## Phases
 
@@ -116,12 +141,13 @@ driver (open `epsonds` or Epson Scan 2 for ARM), does long paper work, can a
 paper insert be detected. Pi powered from the car, survives ignition off.
 *UAT:* in the parked car, insert a receipt, get a scan file over SSH.
 
-**Phase 1: box MVP.** Insert, scan, verify, store locally, chime OK or rescan.
+**Phase 1: box MVP.** Insert, scan, verify, store locally, read out merchant,
+date and total, confirm with the button, or ask for a rescan.
 *UAT:* normal receipt, metre-long supermarket receipt, crumpled receipt from a
 pocket, faded receipt, blank paper, engine off mid-scan.
 
-**Phase 2: upload and the safe signal.** OneDrive upload, offline queue, the
-"safe to throw away" rule. *UAT:* scan in a garage without signal, drive out,
+**Phase 2: upload and "throw it away".** OneDrive upload, offline queue, the
+rule that "throw it away" needs both confirmation and upload. *UAT:* scan in a garage without signal, drive out,
 get the delayed confirmation; pull the power during upload.
 
 **Phase 3: voice and Telegram.** Czech voice summaries, Telegram messages with
@@ -190,7 +216,8 @@ a smart input; the fleet logic lives in Dato.
 | No way to detect an inserted receipt | Poll scanner in a loop; worst case a single big button |
 | Car heat (70 °C+ in summer) | Industrial microSD, ventilated case, thermal throttling tested |
 | Power cut corrupts data | Read-only root, fsync'd journal, supercap shutdown |
-| OCR misreads amount | Image checks plus field plausibility; never "safe" without both copies |
+| OCR misreads amount | The user compares the read-out fields with the paper before confirming; an unconfirmed scan never gets "throw it away" |
+| User confirms by reflex without looking | Read out the total last, right before "Sedí?"; the confirmation is recorded as the user's; UAT watches for it |
 | Timestamp cost | Daily batch manifests |
 
 ## Open questions

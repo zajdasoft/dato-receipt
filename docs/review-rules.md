@@ -7,10 +7,12 @@ citation.
 ## Trust: the paper goes in the bin
 
 - **R1** — *Trigger:* any change to the receipt lifecycle, the journal, the upload
-  queue or the notifier. *Flag:* any path on which the user is told it is safe to
-  throw the receipt away before the scan is verified and stored in two places
-  (local journal and remote). This is a blocker: the paper fades, the scan is the
-  only copy. *Cite:* R1, `docs/design.md` (Signals, Receipt lifecycle).
+  queue, the confirmation or the notifier. *Flag:* any path on which the user is
+  told the receipt can be thrown away before the user confirmed the scan and it
+  is stored in two places (local journal and remote); any text or code that
+  claims the box itself guarantees the scan matches the paper. This is a
+  blocker: the paper fades, the scan is the only copy, and only the user can
+  vouch for it. *Cite:* R1, `docs/design.md` (Goal, Signals, Receipt lifecycle).
 - **R2** — *Trigger:* a change that writes receipt data or lifecycle state.
   *Flag:* a write that a power cut can leave half-done — not written through the
   journal, not synced to disk before the state is reported. *Cite:* R2.

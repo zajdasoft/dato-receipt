@@ -22,7 +22,7 @@ declaration (`FLE-J3//t3/75`).
 - **INTEGRATION_TEST_DIR:** `<crate>/tests/` per crate
 - **UNIT_TEST_CONVENTIONS:** a `#[cfg(test)] mod tests` at the bottom of the file under test; integration tests in the crate's `tests/` directory. Hardware and external services are replaced by fakes of their traits, never by a real scanner or network in the test suite.
 - **PROJECT_NOTES:**
-  - Read `docs/design.md` before writing code; the receipt lifecycle and the "safe to throw away" rule live there.
+  - Read `docs/design.md` before writing code; the receipt lifecycle and the user-confirmation rule live there.
   - Rust edition 2024, 2-space indentation (`rustfmt.toml`).
   - No abbreviations in identifiers (`document`, not `doc`; `configuration`, not `config`; `error`, not `err`). Allowed: `id`, `url`, `vat`, `ocr`, `pdf`, `api`, `usb`, `crn`.
   - Typed errors (`thiserror` in libraries); no `unwrap`/`expect` outside tests.
