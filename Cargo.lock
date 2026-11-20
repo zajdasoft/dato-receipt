@@ -297,6 +297,7 @@ dependencies = [
  "image",
  "jpeg-encoder",
  "scanner-escl2",
+ "thiserror",
 ]
 
 [[package]]
