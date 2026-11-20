@@ -236,9 +236,9 @@ so a later infrastructure-provisioning need does not start from zero.
 `PacketList`. Function **inventory** is HIGH confidence (verbatim from ENCM
 property-group ids); packetType / R-W is HIGH where the ENCM lists it inline, MED
 where inferred; semantics from field names. Nothing here except `07/0x0010` and
-`00/0x0100` was exercised live — read a function with `Q` before any `S`.
-(`path-a` RE is refining the per-field layouts; this map is the current snapshot
-and may gain field detail.)
+`00/0x0100` was exercised live — read a function with `Q` before any `S`. The
+inventory and the field layouts below are final (HIGH from the binary); items
+marked MED are functions the ENCM details sparsely, to confirm with a live `Q`.
 
 **deviceType legend:** `00` NIC / network interface · `01` print server · `02`
 storage · `03` printer · `04` POS printer · `05` scanner / scan server · `07`
@@ -396,7 +396,7 @@ libraries are reference only, not a source to copy (`docs/review-rules.md` R9).
   exercised end to end on the device. (Framing itself is settled.)
 - SecurityMode values other than WPA2-PSK (`0x04`) and open (`0x00`) — read the
   scanner's own stored value for WEP or mixed targets.
-- Per-field layouts for functions marked MED in the map (confirm with a live `Q`
-  before any `S`); `path-a` RE is refining these.
+- Functions marked MED in the map are detailed sparsely by the ENCM; confirm
+  their fields with a live `Q` before any `S`.
 - The Unlock103 request's exact function number and a verified admin password —
   only if infrastructure provisioning is ever built.
