@@ -24,3 +24,4 @@ This repository is worked under `FLE-J3`.
 - `docs/workflow.md` — workflow parameters: commands, test conventions, project notes.
 - `docs/review-rules.md` — this project's review rules, walked after the canon's core rules.
 - `docs/handoffs/` — handover protocols, one per ticket branch.
+- `docs/carplay-entitlement-request.md` — draft of the CarPlay entitlement request to Apple.

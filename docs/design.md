@@ -177,7 +177,10 @@ application.
 **Phase 5: qualified timestamp.** Batch manifests timestamped; verification tool.
 
 **Later:** Dato's server as extraction and storage backend; the rest of Dato in
-the same apps; OEM scanner module for a sellable box.
+the same apps; OEM scanner module for a sellable box; CarPlay (Driving Task):
+trip logbook and the trip's captured receipts, read-only, never verification
+while driving — the entitlement request is drafted in
+`docs/carplay-entitlement-request.md`.
 
 ## Fleet (product direction)
 
