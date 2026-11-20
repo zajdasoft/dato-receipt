@@ -12,14 +12,24 @@ pub enum Paper {
   Straight { width: u32, height: u32 },
   /// A sheet rotated by `degrees` around its top-left corner, shifted right
   /// by `left` pixels so it stays inside the image.
-  Crooked { width: u32, height: u32, degrees: f64, left: f64 },
+  Crooked {
+    width: u32,
+    height: u32,
+    degrees: f64,
+    left: f64,
+  },
 }
 
 impl Paper {
   fn contains(&self, x: f64, y: f64) -> bool {
     match self {
       Paper::Straight { width, height } => x < f64::from(*width) && y < f64::from(*height),
-      Paper::Crooked { width, height, degrees, left } => {
+      Paper::Crooked {
+        width,
+        height,
+        degrees,
+        left,
+      } => {
         let radians = degrees.to_radians();
         let (sin, cos) = radians.sin_cos();
         let shifted = x - left;
@@ -67,7 +77,11 @@ pub fn scanned_page(
     )
     .expect("test JPEG encodes");
   let jpeg = declare_jpeg_height(&jpeg, declared_height).expect("test JPEG has a frame header");
-  FakePage { jpeg, width: image_width, height: page_end_height }
+  FakePage {
+    jpeg,
+    width: image_width,
+    height: page_end_height,
+  }
 }
 
 /// Pixels per hundredth of an inch at `resolution`.

@@ -36,10 +36,18 @@ fn frame(kind: [u8; 2], payload: &[u8]) -> Vec<u8> {
 
 fn stream(incoming: Vec<u8>) -> (MemoryStream, Rc<RefCell<Vec<u8>>>) {
   let outgoing = Rc::new(RefCell::new(Vec::new()));
-  (MemoryStream { incoming: Cursor::new(incoming), outgoing: Rc::clone(&outgoing) }, outgoing)
+  (
+    MemoryStream {
+      incoming: Cursor::new(incoming),
+      outgoing: Rc::clone(&outgoing),
+    },
+    outgoing,
+  )
 }
 
-const LOCK_FRAME: [u8; 19] = [b'I', b'S', 0x21, 0x00, 0x00, 0x0C, 0, 0, 0, 7, 0, 0, 0x01, 0xA0, 0x04, 0x00, 0x00, 0x01, 0x2C];
+const LOCK_FRAME: [u8; 19] = [
+  b'I', b'S', 0x21, 0x00, 0x00, 0x0C, 0, 0, 0, 7, 0, 0, 0x01, 0xA0, 0x04, 0x00, 0x00, 0x01, 0x2C,
+];
 const UNLOCK_FRAME: [u8; 12] = [b'I', b'S', 0x21, 0x01, 0x00, 0x0C, 0, 0, 0, 0, 0, 0];
 
 #[test]
@@ -65,14 +73,20 @@ fn an_exchange_is_framed_with_the_payload_and_the_expected_reply_size() {
   let (stream, outgoing) = stream(incoming);
   let mut transport = NetworkTransport::open(stream).expect("scanner accepts the lock");
 
-  let received = transport.exchange(b"INFOx0000000", 12).expect("reply arrives");
+  let received = transport
+    .exchange(b"INFOx0000000", 12)
+    .expect("reply arrives");
   let data = transport.exchange(&[], 4).expect("data arrives");
 
   assert_eq!(received, reply);
   assert_eq!(data, b"data");
-  let mut expected = vec![b'I', b'S', 0x20, 0x00, 0x00, 0x0C, 0, 0, 0, 20, 0, 0, 0, 0, 0, 12, 0, 0, 0, 12];
+  let mut expected = vec![
+    b'I', b'S', 0x20, 0x00, 0x00, 0x0C, 0, 0, 0, 20, 0, 0, 0, 0, 0, 12, 0, 0, 0, 12,
+  ];
   expected.extend_from_slice(b"INFOx0000000");
-  expected.extend_from_slice(&[b'I', b'S', 0x20, 0x00, 0x00, 0x0C, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);
+  expected.extend_from_slice(&[
+    b'I', b'S', 0x20, 0x00, 0x00, 0x0C, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4,
+  ]);
   assert_eq!(&outgoing.borrow()[LOCK_FRAME.len()..], expected.as_slice());
 }
 
@@ -86,7 +100,10 @@ fn a_reply_that_is_not_a_scanner_frame_is_refused() {
 
   let result = transport.exchange(b"INFOx0000000", 64);
 
-  assert!(matches!(result, Err(TransportError::Framing(_))), "{result:?}");
+  assert!(
+    matches!(result, Err(TransportError::Framing(_))),
+    "{result:?}"
+  );
 }
 
 #[test]
@@ -97,5 +114,9 @@ fn a_refused_lock_is_reported() {
 
   let result = NetworkTransport::open(stream);
 
-  assert!(matches!(result, Err(TransportError::Refused)), "{:?}", result.err());
+  assert!(
+    matches!(result, Err(TransportError::Refused)),
+    "{:?}",
+    result.err()
+  );
 }
