@@ -170,9 +170,9 @@ pub fn validate_ssid(ssid: &str) -> Result<(), WifiSetupError> {
 /// Joins the scanner to `ssid` with `security`, over the cableless ENPC flow.
 ///
 /// `pause` is called between retries and poll rounds, so the suite can run
-/// without really sleeping. `progress` receives the Czech lines the operator
-/// sees. Success is the scanner leaving Wi-Fi Direct — the join to the target
-/// network is confirmed in UAT.
+/// without really sleeping. `progress` receives the lines the operator sees.
+/// Success is the scanner leaving Wi-Fi Direct — the join to the target network
+/// is confirmed in UAT.
 pub fn run_wifi_setup<D: Datagram>(
   datagram: &mut D,
   ssid: &str,
@@ -292,7 +292,7 @@ fn send_commit<D: Datagram>(
               return Ok(());
             }
             if reply.is_refused() {
-              return Err(WifiSetupError::Refused { step: "potvrzení" });
+              return Err(WifiSetupError::Refused { step: "commit" });
             }
           }
         }

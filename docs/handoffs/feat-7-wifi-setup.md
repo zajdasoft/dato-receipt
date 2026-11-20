@@ -96,7 +96,7 @@ inside the 60 s LockTimeout.
   reply matching and step logic. `UdpDatagram` wraps `UdpSocket`; tests use a fake.
   `Passphrase` is its own type with **no `Debug`/`Display`**, validated 8–63
   printable ASCII, never placed in an error variant. `Security::{Open, Wpa2}`.
-  Czech progress + error text, never says "chyba".
+  English progress + error text (operator rule, 2026-11-20).
 - `main.rs` routes `wifi-setup` to the UDP path (NOT the TCP scan session); the
   no-echo prompt (`rpassword`) lives in the binary, so `run_wifi_setup` takes an
   already-built `Security` and tests need no TTY.

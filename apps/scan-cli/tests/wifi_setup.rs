@@ -319,6 +319,21 @@ fn a_single_dropped_poll_does_not_report_the_scanner_as_gone() {
 }
 
 #[test]
+fn a_write_reply_that_is_ok_but_not_staged_never_triggers_a_commit() {
+  // 0x2000 is an OK code but not the staged confirmation; the write step must
+  // require 0x0000, so an ambiguous OK must not let the commit fire.
+  let mut fake = FakeScanner::new(Behaviour {
+    write_result: RESULT_ACCEPTED,
+    ..Behaviour::default()
+  });
+
+  let outcome = run(&mut fake, "DATOTEST", &Security::Open);
+
+  assert!(matches!(outcome, Err(WifiSetupError::NoReply { .. })));
+  assert!(!fake.committed, "no commit on an un-staged write");
+}
+
+#[test]
 fn a_scanner_that_never_answers_is_reported_unreachable() {
   struct Silent;
   impl Datagram for Silent {
