@@ -2,7 +2,9 @@
 resolver = "3"
 members = [
   "crates/receipt-core",
+  "crates/scanner-escl2",
   "apps/box",
+  "apps/scan-cli",
 ]
 
 [workspace.package]
@@ -10,3 +12,6 @@ edition = "2024"
 rust-version = "1.85"
 license = "UNLICENSED"
 publish = false
+
+[profile.dev.package."*"]
+opt-level = 2

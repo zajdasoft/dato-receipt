@@ -1,0 +1,16 @@
+[package]
+name = "scan-cli"
+version = "0.1.0"
+description = "Command-line tool that drives an Epson ESC/I-2 scanner over the network."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+scanner-escl2 = { path = "../../crates/scanner-escl2" }
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[dev-dependencies]
+jpeg-encoder = "0.7"
