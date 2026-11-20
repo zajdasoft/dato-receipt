@@ -123,8 +123,9 @@ client cannot reach the scanner; the phone's own apps can.
 
 ## Review (2026-11-20)
 
-**Verdict: BLOCKED** (one blocker, B2). PR #8 left a draft; UAT with the operator
-is live and the operator un-drafts after it. Round 1.
+**Verdict: BLOCKED** (two blockers — B2 below, and a B1 raised in the Addendum at
+the end of this entry). PR #8 left a draft; UAT with the operator is live and the
+operator un-drafts after it. Round 1.
 
 ### Gate
 - Handoff `Status: completed` ✓. Worktree clean at review time (HEAD `5f74410`).
@@ -202,8 +203,9 @@ is live and the operator un-drafts after it. Round 1.
   handoff). *Cite: B2.*
 
 ### Should fix (not blockers but real)
-1. **Real scanner MAC committed in the handoff** — `5c f3 70 b0 c8 83` (line 28)
-   and `5cf370b0c883` (Design section). The protocol doc's own policy forbids it
+1. **Real scanner MAC committed in the handoff** — the real scanner MAC appears
+   literally at handoff line 28 and in the Design section (not re-quoted here, to
+   avoid another committed copy). The protocol doc's own policy forbids it
    ("No ... MAC address or scanner-specific identifier appears in this file",
    issue #4 acceptance #3). Not B3 (the MAC is readable unauthenticated via
    `Q 07/0x0000` on DIRECT-), but scrub it to the fake MAC used in the tests.
@@ -244,5 +246,35 @@ Faithful, well-tested implementation of the proven cableless flow: framing match
 the spec and the live RE record byte-for-byte, the passphrase is handled with real
 care (own type, no `Debug`/`Display`, masked, prompt-only, `--record` refused), and
 the `Datagram` seam lets a stateful fake assert the exact packet sequence, the UDP
-retry/reply-matching, and every abort path with no hardware in the suite. The one
-blocker is process, not wire format — the live UAT in progress stays valid.
+retry/reply-matching, and every abort path with no hardware in the suite. Neither
+blocker (see the addendum) touches the wire format — the live UAT in progress
+stays valid.
+
+### Addendum (same round)
+
+Two corrections to the entry above, still round 1, verdict unchanged (BLOCKED):
+
+- **Second blocker — B1.** Should-fix 3 is upgraded to a blocker. Issue #7 Task 4
+  asked for the no-echo prompt "through an **injectable reader**" — a testable
+  seam. The implementation instead calls `rpassword::prompt_password` directly in
+  `main.rs::run_wifi_setup_command` (binary, untestable), and the `--record`
+  refusal sits beside it at `main.rs:35`, also untested. Acceptance #2 ("the
+  passphrase is read from a prompt only — never a CLI argument, never written to a
+  recording or any committed file") therefore has no test for its "never a CLI
+  argument" and "never recorded" clauses. The risk is low (the UDP path never
+  routes through `RecordingTransport`, and clap defines no passphrase argument),
+  but B1 is about coverage of the acceptance criteria, not residual risk. *Fix:*
+  move the reader and the `--record` refusal into the library and cover (a) the
+  refusal, (b) the required mutually-exclusive `--open|--wpa2` group, and (c) that
+  a `--password <x>`-style argument fails to parse. *Cite: B1 / acceptance #2.*
+  So the verdict carries **two** blockers (B2 above, and this B1).
+- **Gate — issue↔handoff drift.** The handoff's ticked Task 4 rewrote the issue's
+  "injectable reader" as "no-echo prompt (`rpassword`)", which masks the dropped
+  testable-seam requirement. Surfaced per the gate.
+- **Gate — no commit hashes on Tasks.** The handoff Tasks are all ticked `[x]` but
+  none carries a commit hash, so the ticked-Task→commit mapping had to be
+  reconstructed from the log (`b4805be` = the feature; `109e9b5` = the
+  out-of-scope docs commit, B2; `5f74410` = the status update). Add hashes.
+- **Scope-creep commit authorship.** `109e9b5` was authored by the implementing
+  agent (`Claude <noreply@anthropic.com>`), not the operator — so lifting it out
+  of PR #8 is implementer rework, not an operator decision.
