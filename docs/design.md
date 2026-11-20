@@ -137,6 +137,51 @@ box status, history.
 **Later:** Dato as the upload target, CarPlay app (needs Apple approval),
 OEM scanner module (Plustek, Avision) for a sellable product.
 
+## Fleet (product direction)
+
+Where this could become a product: company fleets and tradespeople. Not decided;
+recorded so the prototype does not close the door.
+
+The principle is **management by exception**. The driver only inserts the
+receipt. Nobody fills in a category or a note; the manager and the accountant
+see only what does not fit.
+
+```
+driver inserts receipt
+  └─▶ box: scan + OCR + verification + timestamp + GPS + vehicle (plate)
+        └─▶ automatic classification
+              ├─ paid by: company card (last 4 digits on the receipt) / own money
+              ├─ category: fuel, parking, toll, material, food, other
+              └─ matched to a transaction (card or fuel-card statement: amount + date + merchant)
+                    ├─ everything fits ─────▶ straight to accounting
+                    └─ exception ───────────▶ manager's queue
+                                               (unmatched, over limit, odd place or time,
+                                                own money → reimburse)
+monthly: export for the accountant (Pohoda, Money, ABRA, later Dato) + timestamped manifest
+```
+
+Decisions behind it:
+
+1. **Identity follows the vehicle, not the driver.** The box belongs to a plate;
+   the driver comes from the vehicle schedule, optionally an NFC tap. The driver
+   never logs in.
+2. **Payment method read from the receipt.** Company card: done. Cash or a
+   private card starts reimbursement, and the box says so ("proplatí se ti s
+   výplatou"), which gives the driver a reason to scan.
+3. **Matching against statements** finds lost receipts (a transaction with no
+   receipt becomes a reminder) and fraud.
+4. **GPS at scan time** checks the receipt's place against the vehicle's; for
+   fuel it adds mileage and a tank-size plausibility check. A link to the
+   vehicle logbook is a strong selling point.
+5. **The manager approves exceptions only**, in one tap. If every receipt needs
+   approval, the product dies.
+
+Fleet MVP: vehicle by plate, company-card recognition, statement matching,
+exception queue, monthly export. GPS checks, logbook and NFC later.
+
+Matching, exceptions and the accountant export are Dato's domain. The box stays
+a smart input; the fleet logic lives in Dato.
+
 ## Risks
 
 | Risk | Mitigation |
