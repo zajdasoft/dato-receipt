@@ -178,3 +178,38 @@ fn the_address_gets_the_scanner_port_when_none_is_given() {
   assert_eq!(scanner_address("192.168.223.1"), "192.168.223.1:1865");
   assert_eq!(scanner_address("192.168.223.1:2000"), "192.168.223.1:2000");
 }
+
+#[test]
+fn wifi_setup_requires_exactly_one_of_open_or_wpa2() {
+  // Exactly one is required.
+  let neither = Arguments::try_parse_from(["scan-cli", "wifi-setup", "--ssid", "home"]);
+  assert!(neither.is_err(), "a security mode is required");
+
+  let both = Arguments::try_parse_from([
+    "scan-cli",
+    "wifi-setup",
+    "--ssid",
+    "home",
+    "--open",
+    "--wpa2",
+  ]);
+  assert!(both.is_err(), "--open and --wpa2 are mutually exclusive");
+
+  let open = Arguments::try_parse_from(["scan-cli", "wifi-setup", "--ssid", "home", "--open"]);
+  assert!(open.is_ok(), "--open alone parses");
+}
+
+#[test]
+fn wifi_setup_has_no_passphrase_argument() {
+  // The passphrase is never a CLI argument — a --password flag must not exist.
+  let with_password = Arguments::try_parse_from([
+    "scan-cli",
+    "wifi-setup",
+    "--ssid",
+    "home",
+    "--wpa2",
+    "--password",
+    "secret",
+  ]);
+  assert!(with_password.is_err(), "there is no --password argument");
+}

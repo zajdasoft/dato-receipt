@@ -20,7 +20,7 @@ pub mod wifi_setup;
 
 pub use wifi_setup::{
   DIRECT_ADDRESS, Datagram, Passphrase, Security, UdpDatagram, WifiSetupError, preview_wifi_setup,
-  run_wifi_setup, validate_ssid,
+  resolve_security, run_wifi_setup, validate_ssid,
 };
 
 /// How often the feeder is asked whether paper is in.
@@ -103,6 +103,15 @@ pub enum CommandError {
 pub struct ScanSummary {
   pub width: u32,
   pub height: u32,
+}
+
+/// Refuses `--record` for `wifi-setup`: the write packet carries the passphrase,
+/// so recording is never allowed, which keeps the passphrase off disk.
+pub fn check_record_allowed(command: &Command, record: Option<&Path>) -> Result<(), CommandError> {
+  if record.is_some() && matches!(command, Command::WifiSetup { .. }) {
+    return Err(CommandError::RecordingNotForWifiSetup);
+  }
+  Ok(())
 }
 
 /// Adds the scanner's port to an address that has none.
@@ -432,5 +441,28 @@ mod tests {
       assert!(!message.to_lowercase().contains("chyba"), "{message}");
       assert!(!message.to_lowercase().contains("error"), "{message}");
     }
+  }
+
+  #[test]
+  fn record_is_refused_only_for_wifi_setup() {
+    let wifi = Command::WifiSetup {
+      ssid: "home".to_string(),
+      open: true,
+      wpa2: false,
+      dry_run: false,
+      scanner: DIRECT_ADDRESS.to_string(),
+    };
+    let path = PathBuf::from("exchange.txt");
+
+    assert!(matches!(
+      check_record_allowed(&wifi, Some(&path)),
+      Err(CommandError::RecordingNotForWifiSetup)
+    ));
+    assert!(check_record_allowed(&wifi, None).is_ok());
+
+    let scan = Command::Capabilities {
+      address: "192.168.223.1".to_string(),
+    };
+    assert!(check_record_allowed(&scan, Some(&path)).is_ok());
   }
 }

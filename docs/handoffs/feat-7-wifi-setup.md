@@ -15,7 +15,7 @@
 > reviewer should read #7's English as intended, not an R6 violation.
 >
 > **UAT progress (2026-11-20, live):** scanner reachable on DIRECT-, MAC read
-> (`5cf370b0c883`); the full cableless flow ran live for an open throwaway SSID
+> (`<MAC>`); the full cableless flow ran live for an open throwaway SSID
 > (unlock accepted, write accepted/staged, commit sent); `--dry-run` for the real
 > `Zajdasoft_sklad` WPA2 target produced correct bytes (SSID literal, `04` WPA2,
 > 16-byte passphrase masked). The final live leave+join was **deferred** — it
@@ -54,7 +54,7 @@ Host on `DIRECT-…`, scanner `192.168.223.1`, ENPC UDP 3289. ENPC frame:
 
 1. `Q 07/0x0000` → reply `result=0x0000`, **payload[0..6] = scanner MAC** (read
    it here; doubles as the reachability check). Live reply payload began
-   `5c f3 70 b0 c8 83 …`.
+   `<MAC> …`.
 2. `S 00/0x0100` unlock — payload `MAC(6) | 0xf0 | 0x00 0x3c` → `result=0x2000`.
 3. `C 07/0x0010` write — payload
    `0x01 (STAMode) | 0x0b (Channel) | SSID(32, zero-padded) | SecurityMode(1) |
@@ -89,7 +89,7 @@ inside the 60 s LockTimeout.
 
 - `apps/scan-cli/src/enpc.rs` — pure ENPC frame encode/parse + the cableless
   payload builders. Unit-tested against fixtures with a **fake MAC/SSID** (never
-  the real `5cf370b0c883` or the operator's hotspot name). Apostrophe asserted to
+  the real scanner MAC or the operator's hotspot name). Apostrophe asserted to
   go out as byte `0x27`.
 - `apps/scan-cli/src/wifi_setup.rs` — the flow behind a `Datagram` seam trait
   (R4): one send / one reply, `Ok(None)` on timeout; the flow does the retry,
@@ -118,10 +118,12 @@ provisioning later needs the same frames.
       DidNotLeave when the scanner stays, NotReachable when silent, passphrase never
       in the progress text
 - [x] `main.rs`/`lib.rs`: subcommand, SSID validation (non-empty, ≤32 bytes),
-      WPA2 8–63 ASCII, no-echo prompt (`rpassword`), refuse `--record`, Czech
+      WPA2 8–63 ASCII, passphrase through an **injectable reader**
+      (`resolve_security`, no-echo `rpassword` in the binary, a fake in tests),
+      `--record` refused in the library (`check_record_allowed`), English
       `describe` for the new errors
 - [x] `cargo fmt --check`, `cargo clippy -D warnings`, full `cargo test --workspace`
-      (82 pass; `rpassword` added libc + rtoolbox to `Cargo.lock`, a
+      (91 pass; `rpassword` added libc + rtoolbox to `Cargo.lock`, a
       FOUNDATIONAL_PATH — whole suite run)
 
 ## Acceptance (issue)
@@ -307,3 +309,45 @@ Two corrections to the entry above, still round 1, verdict unchanged (BLOCKED):
 - **Scope-creep commit authorship.** `109e9b5` was authored by the implementing
   agent (`Claude <noreply@anthropic.com>`), not the operator — so lifting it out
   of PR #8 is implementer rework, not an operator decision.
+
+## Implementer response (round 1 — 2026-11-20)
+
+Commits `dd2bc80` (English strings), then the fixes below in a follow-up commit.
+
+- **B2 — not a defect in PR #8.** `109e9b5` is **already on `origin/main`**, not in
+  this PR. Verified: `git log origin/main..HEAD` lists only `b4805be`, `5f74410`,
+  the two reviewer-ledger commits and `dd2bc80`; `gh pr view 8 --json files` lists
+  only `apps/scan-cli/**`, `Cargo.lock` and this handoff — no `docs/design.md`,
+  `AGENTS.md`, `README.md`, `crates/receipt-core` or `docs/workflow.md`. The MAC
+  the review saw via `apps/desktop` in the tree came from that pre-existing main
+  commit, which this branch inherits as an ancestor. **No action in #8**; if
+  `109e9b5` itself is unwanted on main, that is a separate concern on main.
+- **B1 — fixed.** The passphrase reader is now an injected seam:
+  `wifi_setup::resolve_security(wpa2, read_passphrase)` (binary passes
+  `rpassword`, tests pass a fake); the `--record` refusal moved into the library
+  as `check_record_allowed`. New tests: `resolve_security` open-skips-reader /
+  wpa2-reads-and-validates / reader-error→Prompt; `record_is_refused_only_for_wifi_setup`;
+  and clap tests `wifi_setup_requires_exactly_one_of_open_or_wpa2` and
+  `wifi_setup_has_no_passphrase_argument`. `main.rs` has no untested logic left.
+- **Should-fix 2 — fixed.** The write now confirms on `0x0000` specifically
+  (`Accept::Staged`); unlock/commit/reachability keep `Accept::AnyOk`.
+- **Should-fix 5 — fixed.** `masked()` masks the passphrase by offset (its
+  trailing bytes), not by hex-substring; covered by
+  `masking_covers_a_passphrase_whose_hex_matches_a_preceding_field`.
+- **Should-fix 1 — fixed.** The real scanner MAC is scrubbed to `<MAC>` here.
+- **Should-fix 4 — resolved by the rule change.** User-facing strings are now
+  English (operator rule, see the top of this handoff), so there is no
+  Czech/English mix; the interpolated `io::Error` is in an English message.
+- **Nits (R5 abbreviations `mac`/`ssid`/`udp`/`enpc`/`wpa2`).** Left as-is —
+  proposed as an allow-list extension in `docs/workflow.md` (a parameter file,
+  operator-owned); tracked as a follow-up, not changed in this PR.
+
+Full suite green after the fixes: `cargo test --workspace` 91 passed, `fmt` and
+`clippy -D warnings` clean.
+
+## Task → commit map
+
+- `enpc.rs`, `wifi_setup.rs`, `main.rs`/`lib.rs`, integration tests, build —
+  feature `b4805be`; English strings `dd2bc80`; reviewer fixes (B1, SF2, SF5, MAC
+  scrub, response) in the follow-up commit this section is committed with.
+- Status/PR link `5f74410`. Reviewer ledger `737571d`, `227d6a7`.

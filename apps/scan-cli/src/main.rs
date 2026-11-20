@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use clap::Parser;
 use scan_cli::{
-  Arguments, Command, CommandError, Passphrase, Security, UdpDatagram, describe_failure,
-  preview_wifi_setup, print_capabilities, run_wifi_setup, scan_receipt, scanner_address,
-  validate_ssid,
+  Arguments, Command, CommandError, UdpDatagram, check_record_allowed, describe_failure,
+  preview_wifi_setup, print_capabilities, resolve_security, run_wifi_setup, scan_receipt,
+  scanner_address, validate_ssid,
 };
 use scanner_escl2::{NetworkTransport, RecordingTransport, ScanSettings, Transport};
 
@@ -24,6 +24,7 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: Arguments) -> Result<(), CommandError> {
+  check_record_allowed(&arguments.command, arguments.record.as_deref())?;
   match arguments.command {
     Command::WifiSetup {
       ssid,
@@ -31,12 +32,7 @@ fn run(arguments: Arguments) -> Result<(), CommandError> {
       dry_run,
       scanner,
       ..
-    } => {
-      if arguments.record.is_some() {
-        return Err(CommandError::RecordingNotForWifiSetup);
-      }
-      run_wifi_setup_command(&ssid, wpa2, dry_run, &scanner)
-    }
+    } => run_wifi_setup_command(&ssid, wpa2, dry_run, &scanner),
     Command::Capabilities { address } => {
       let transport = open_scan_transport(&address, arguments.record.as_deref())?;
       let mut standard_output = std::io::stdout();
@@ -90,13 +86,9 @@ fn run_wifi_setup_command(
   scanner: &str,
 ) -> Result<(), CommandError> {
   validate_ssid(ssid)?;
-  let security = if wpa2 {
-    let entered = rpassword::prompt_password(format!("Passphrase for {ssid}: "))
-      .map_err(scan_cli::WifiSetupError::Prompt)?;
-    Security::Wpa2(Passphrase::new(entered)?)
-  } else {
-    Security::Open
-  };
+  let security = resolve_security(wpa2, || {
+    rpassword::prompt_password(format!("Passphrase for {ssid}: "))
+  })?;
   let mut datagram =
     UdpDatagram::connect(scanner, WIFI_REPLY_TIMEOUT).map_err(scan_cli::WifiSetupError::from)?;
   let mut standard_output = std::io::stdout();

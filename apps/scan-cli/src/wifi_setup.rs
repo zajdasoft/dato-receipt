@@ -12,7 +12,8 @@ use thiserror::Error;
 
 use crate::enpc::{
   self, DEVICE_CABLELESS, DEVICE_NETWORK_INTERFACE, FUNCTION_CABLELESS_CAPABILITY,
-  FUNCTION_CABLELESS_WRITE, FUNCTION_LOCK, SecurityMode, TYPE_COMMAND, TYPE_QUERY, TYPE_SET,
+  FUNCTION_CABLELESS_WRITE, FUNCTION_LOCK, RESULT_STAGED, SecurityMode, TYPE_COMMAND, TYPE_QUERY,
+  TYPE_SET,
 };
 
 /// The scanner's fixed address on its own Wi-Fi Direct network.
@@ -112,6 +113,21 @@ pub enum Security {
   Wpa2(Passphrase),
 }
 
+/// Builds the [`Security`] from the chosen mode, reading the WPA2 passphrase
+/// through `read_passphrase` — an injected reader, so the test suite needs no
+/// terminal. Open needs no passphrase and the reader is not called.
+pub fn resolve_security(
+  wpa2: bool,
+  read_passphrase: impl FnOnce() -> std::io::Result<String>,
+) -> Result<Security, WifiSetupError> {
+  if wpa2 {
+    let entered = read_passphrase().map_err(WifiSetupError::Prompt)?;
+    Ok(Security::Wpa2(Passphrase::new(entered)?))
+  } else {
+    Ok(Security::Open)
+  }
+}
+
 /// Why `wifi-setup` did not finish. No variant carries the passphrase.
 #[derive(Debug, Error)]
 pub enum WifiSetupError {
@@ -174,6 +190,7 @@ pub fn run_wifi_setup<D: Datagram>(
     datagram,
     &enpc::unlock(&mac),
     (TYPE_SET, DEVICE_NETWORK_INTERFACE, FUNCTION_LOCK),
+    Accept::AnyOk,
     UNLOCK_ATTEMPTS,
     pause,
   )? {
@@ -188,6 +205,7 @@ pub fn run_wifi_setup<D: Datagram>(
     datagram,
     &write,
     (TYPE_COMMAND, DEVICE_CABLELESS, FUNCTION_CABLELESS_WRITE),
+    Accept::Staged,
     WRITE_ATTEMPTS,
     pause,
   )? {
@@ -242,6 +260,7 @@ fn discover_mac<D: Datagram>(
     datagram,
     &enpc::reachability_query(),
     (TYPE_QUERY, DEVICE_CABLELESS, FUNCTION_CABLELESS_CAPABILITY),
+    Accept::AnyOk,
     REACHABILITY_ATTEMPTS,
     pause,
   )? {
@@ -321,7 +340,25 @@ enum StepOutcome {
   Silent,
 }
 
-/// Sends `request` until a reply that answers it is accepted, ignoring stale or
+/// Which reply result counts as this step's confirmation. The cableless write
+/// is confirmed specifically on `0x0000` (staged) before a commit may fire; the
+/// lock steps answer with any of the scanner's OK codes.
+#[derive(Clone, Copy)]
+enum Accept {
+  Staged,
+  AnyOk,
+}
+
+impl Accept {
+  fn confirms(self, reply: &enpc::Reply) -> bool {
+    match self {
+      Accept::Staged => reply.result == RESULT_STAGED,
+      Accept::AnyOk => reply.is_accepted(),
+    }
+  }
+}
+
+/// Sends `request` until a reply that answers it is confirmed, ignoring stale or
 /// unparsable replies, up to `attempts` times. `0xffff` is a definite refusal
 /// and stops at once. A socket error before the write is confirmed is a real
 /// failure and propagates.
@@ -329,6 +366,7 @@ fn send_until<D: Datagram>(
   datagram: &mut D,
   request: &[u8],
   expected: (u8, u8, u16),
+  accept: Accept,
   attempts: usize,
   pause: &mut dyn FnMut(Duration),
 ) -> Result<StepOutcome, WifiSetupError> {
@@ -337,7 +375,7 @@ fn send_until<D: Datagram>(
     if let Some(bytes) = datagram.exchange(request)? {
       if let Ok(reply) = enpc::parse(&bytes) {
         if reply.answers(type_byte, device_type, function) {
-          if reply.is_accepted() {
+          if accept.confirms(&reply) {
             return Ok(StepOutcome::Confirmed(reply));
           }
           if reply.is_refused() {
@@ -388,14 +426,18 @@ fn hexadecimal(bytes: &[u8]) -> String {
   bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-/// The frame as hex, with the secret's bytes replaced by `**` so the passphrase
-/// never reaches the terminal or a redirected file.
+/// The write frame as hex, with the passphrase masked. The passphrase is the
+/// trailing `secret.len()` bytes of the write frame (`write_wireless` appends
+/// `[length][passphrase]` last), so masking by offset — not by matching the
+/// passphrase's hex — cannot leave a byte visible when the passphrase coincides
+/// with a preceding field.
 fn masked(frame: &[u8], secret: Option<&[u8]>) -> String {
   let full = hexadecimal(frame);
   match secret {
     Some(secret) if !secret.is_empty() => {
-      let secret_hex = hexadecimal(secret);
-      full.replace(&secret_hex, &"**".repeat(secret.len()))
+      let masked_nibbles = secret.len() * 2;
+      let keep = full.len().saturating_sub(masked_nibbles);
+      format!("{}{}", &full[..keep], "*".repeat(masked_nibbles))
     }
     _ => full,
   }
@@ -440,5 +482,61 @@ mod tests {
     let problem = Passphrase::new(value).err().expect("too long is rejected");
 
     assert!(!format!("{problem}").contains("secret"), "{problem}");
+  }
+
+  #[test]
+  fn open_mode_builds_without_calling_the_reader() {
+    let mut called = false;
+    let security = resolve_security(false, || {
+      called = true;
+      Ok("unused".to_string())
+    })
+    .expect("open");
+
+    assert!(matches!(security, Security::Open));
+    assert!(
+      !called,
+      "the passphrase reader is not called for an open network"
+    );
+  }
+
+  #[test]
+  fn wpa2_mode_reads_and_validates_the_passphrase_through_the_reader() {
+    let security = resolve_security(true, || Ok("swordfish".to_string())).expect("wpa2");
+    assert!(matches!(security, Security::Wpa2(_)));
+
+    let short = resolve_security(true, || Ok("tiny".to_string()));
+    assert!(matches!(
+      short,
+      Err(WifiSetupError::PassphraseLength { length: 4 })
+    ));
+
+    let failed = resolve_security(true, || Err(std::io::Error::other("no terminal")));
+    assert!(matches!(failed, Err(WifiSetupError::Prompt(_))));
+  }
+
+  #[test]
+  fn masking_covers_a_passphrase_whose_hex_matches_a_preceding_field() {
+    // 49 '1' characters: the one-byte length prefix is 0x31 = "31", and each
+    // passphrase byte is also "31", so a naive hex-substring mask would hide the
+    // length byte and reveal the last passphrase byte. Offset masking must not.
+    let passphrase = "1".repeat(49);
+    let frame = write_frame(
+      "home",
+      &Security::Wpa2(Passphrase::new(passphrase).unwrap()),
+    );
+    let text = masked(&frame, Some("1".repeat(49).as_bytes()));
+
+    // The passphrase is the frame's tail, so the mask ends the string; a naive
+    // hex-substring mask would start one byte early and leave the last byte "31".
+    assert!(
+      text.ends_with(&"*".repeat(49 * 2)),
+      "the passphrase tail is fully masked: {text}"
+    );
+    assert_eq!(
+      text.matches('*').count(),
+      49 * 2,
+      "only the 49 passphrase bytes are masked"
+    );
   }
 }
