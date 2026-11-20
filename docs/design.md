@@ -5,15 +5,15 @@ Status: draft for review. Open questions are at the end.
 ## Goal
 
 No receipt is ever lost, and every receipt becomes correct accounting data. A
-receipt is scanned the moment it lands in your hand, read by an LLM, checked by
-the user on a proper screen, and turned into an ISDOC document the accountant
+receipt is scanned the moment it lands in your hand, read on the phone, checked
+by the user on a proper screen, and turned into an ISDOC document the accountant
 can import. From then on the scan and the ISDOC are the archive: thermal paper
 fades, so the paper is worthless after a few months anyway.
 
 The mobile apps are the centre. They are the first piece of mobile Dato: the
 receipt flow is built so that the rest of Dato can move into the same apps
-later. No side channels — no chat bots, no voice assistants. One app, a
-comfortable scan, a clear verification screen.
+later. No side channels — no chat bots, no voice assistants, no extra computer
+in the car. One app, a comfortable scan, a clear verification screen.
 
 The software cannot guarantee that the data matches the paper. It reads, checks
 what can be checked, and shows the user exactly what it read next to the scan.
@@ -22,10 +22,11 @@ it. Nothing in the product claims otherwise.
 
 ## The experience
 
-Verča comes back from the hardware store with a metre-long receipt. She opens
-the app and scans it with the phone, several shots for a long one, stitched into
-one image. In the car she can slide it into the scanner box instead, and the
-scan appears in the app on its own.
+Verča comes back to the car from the hardware store with a long receipt and
+slides it into the portable scanner, which is powered from the car's USB socket.
+The scanner pulls it in on its own; there is no button to press. The scan
+appears in the app on her phone. Away from the car she scans with the phone's
+camera instead.
 
 A short wait while the receipt is read — a few seconds, with a calm progress
 state rather than a spinner. Then the verification screen: the scan on one side,
@@ -39,9 +40,11 @@ is offline: *"Uloženo v telefonu, nahraju, až bude signál. Papír si zatím n
 
 Rules that keep it pleasant:
 
-- Scanning starts in one tap from wherever the app is.
-- The wait for the LLM is honest and short; the user can scan the next receipt
-  while the previous one is being read, and verify them one after another.
+- Scanning needs no button: inserting the paper starts it.
+- The app joins the scanner's Wi-Fi only for the scan and leaves it afterwards;
+  the user never switches networks by hand.
+- The user can insert the next receipt while the previous one is being read, and
+  verify them one after another.
 - Kind, specific Czech messages. Never "error" without telling what to do.
 - "Throw it away" is only said after the user confirmed the data and it is
   stored in two places.
@@ -51,8 +54,8 @@ Rules that keep it pleasant:
 The extracted data is checked before the user sees it, and every finding is
 shown on the field it concerns:
 
-- **Arithmetic:** items add up to the total; VAT base times rate gives the VAT
-  for each rate; rounding is within what a cash register produces.
+- **Arithmetic:** items add up to the total; VAT per rate matches the base by
+  the coefficient method; rounding is within what a cash register produces.
 - **Identity:** `IČO` passes its checksum and exists in ARES (the Czech business
   register); the merchant name and address are taken from ARES, not only from
   the paper. `DIČ` has a valid format and matches the `IČO`.
@@ -71,39 +74,48 @@ The confirmed receipt is turned into an ISDOC document (the Czech e-invoice
 standard, current 6.0.x) and packed with the scan as ISDOCX, so the image and
 the data travel together. The accountant imports it into Pohoda, Money or ABRA
 without retyping. ISDOC generation lives in `receipt-core`, is pure, and is
-tested against the official schema.
-
-To check in Phase 0: which ISDOC document type and fields represent a
-simplified tax document (`zjednodušený daňový doklad`), and what the accounting
-systems we target actually import.
+tested against the official schema. Which ISDOC document type represents a
+simplified tax document (`zjednodušený daňový doklad`) is settled in the core
+phase.
 
 ## Architecture
 
 ```
-          phone camera ─┐
-                        ├─▶ scan ─▶ extraction (LLM) ─▶ checks ─▶ verification screen ─▶ confirmed
-  scanner box (car) ────┘                                                          │
-                                                                                   ▼
-                                                      ISDOC + scan (ISDOCX) ─▶ local store ─▶ upload ─▶ OneDrive / Dato
-                                                                                                │
-                                                                                                ▼
-                                                                                   qualified timestamp (RFC 3161)
+  phone camera ──────────────┐
+                             ├─▶ scan ─▶ extraction (on the phone) ─▶ checks ─▶ verification screen ─▶ confirmed
+  scanner over its Wi-Fi ────┘                                                                   │
+  (ESC/I-2, powered by the car)                                                                  ▼
+                                               ISDOC + scan (ISDOCX) ─▶ local store ─▶ upload ─▶ OneDrive / Dato
+                                                                                          │
+                                                                                          ▼
+                                                                             qualified timestamp (RFC 3161)
 ```
 
 - **Apps:** native UI, SwiftUI on iOS and Jetpack Compose on Android, on top of
-  one shared Rust core exposed through UniFFI. Native UI because scanning,
-  camera and the verification screen are where the comfort is; shared core
-  because the rules must be identical on both platforms.
+  shared Rust crates exposed through UniFFI. Native UI because scanning, camera
+  and the verification screen are where the comfort is; shared Rust because the
+  rules and the scanner protocol must be identical on both platforms.
 - **`receipt-core` (Rust):** receipt model, checks, ISDOC/ISDOCX generation,
   receipt lifecycle, fingerprints. Pure: no network, no storage, no platform API.
+- **`scanner-escl2` (Rust):** the Epson ESC/I-2 protocol, our own implementation
+  (SANE's `epsonds` backend is GPL and is only a reference for behaviour):
+  capabilities, start on insert, scan up to the scanner's maximum length
+  (`AMAX`), JPEG stream, page end with the real size (`pen`), cut to the paper.
+  Message encoding is pure and tested against recorded exchanges; the transport
+  (TCP to the scanner) sits behind a trait. Verified on the Epson DS-80W
+  (`docs/spikes/2026-11-20-ds80w-network.md`); the same protocol family covers
+  DS-70, ES-50, ES-55R, ES-60W and ES-65WR.
+- **Scanner connection:** the scanner runs its own Wi-Fi (Wi-Fi Direct). The app
+  joins it for the scan (iOS `NEHotspotConfiguration`, Android
+  `WifiNetworkSpecifier`) and leaves it; mobile data keeps working meanwhile.
 - **Camera scan:** the platform document scanners (VisionKit on iOS, ML Kit
-  document scanner on Android): edge detection, perspective correction,
-  multi-shot for long receipts.
-- **Extraction:** a vision-capable LLM reads the image and returns structured
-  data with the position of each field on the image. Behind a trait. The target
-  is Dato's own LLM service (self-hosted, `infra-llm`); for the prototype, an
-  LLM API. On-device text recognition gives an instant preview while the LLM
-  works, and is cross-checked against the LLM's result.
+  document scanner on Android).
+- **Extraction, on the phone only:** platform text recognition (Apple Vision,
+  ML Kit) reads the text; the on-device language model (Apple Foundation Models,
+  Gemini Nano through ML Kit) structures it into the receipt model. No receipt
+  leaves the phone for reading. The structure and prompts follow what Dato's
+  transcription pipeline already does (`packages/infra-pipeline-ingestion` in
+  `zajdasoft/dato`). Behind a trait, so Dato's server can take over later.
 - **ARES:** public register lookup for `IČO`, cached.
 - **Store and upload:** local, durable store on the phone; upload queue to
   OneDrive (Microsoft Graph) first, Dato later. Nothing is deleted before it is
@@ -111,10 +123,6 @@ systems we target actually import.
 - **Timestamp:** qualified eIDAS timestamp from a Czech trust service provider
   (PostSignum, I.CA or eIdentity), one per batch over a manifest of
   fingerprints. The fingerprint is recorded at scan time.
-- **Scanner box (`apps/box`):** Raspberry Pi with the Epson DS-80W, powered by
-  the car. It only scans: a light and a short sound tell the scan worked, and
-  the image goes to the phone. Pairing and transport (phone hotspot with local
-  discovery, or through the backend) are decided in the box phase.
 
 Receipt lifecycle, owned by `receipt-core`:
 
@@ -128,59 +136,51 @@ scanned ─▶ extracted ─▶ checked ─▶ confirmed ─▶ stored ─▶ up
 "Throw it away" requires `confirmed` and `uploaded`. Timestamping does not
 block it.
 
-## Hardware (scanner box)
+## Hardware
 
 | Part | Choice | Why |
 |------|--------|-----|
-| Scanner | Epson DS-80W (owned) | USB powered, sheet-fed, paper up to 1,828 mm |
-| Computer | Raspberry Pi 5, 4 GB | Built-in real-time clock; headroom for image processing |
-| Power | Hard-wired 12 V to 5 V / 5 A buck converter on an ignition-switched fuse tap | The scanner draws from the Pi's USB |
-| Power loss | Supercapacitor or small UPS HAT | Clean shutdown when the engine stops mid-scan |
-| Storage | High-endurance microSD or USB SSD | Constant small writes, car temperatures |
-| Feedback | Status LED + buzzer | Scan worked or not; everything else is on the phone |
+| Scanner | Epson DS-80W (owned); ES-60W as a second, newer unit | Sheet-fed, Wi-Fi Direct, ESC/I-2, paper up to 1,828.8 mm |
+| Power | Car USB socket, ignition-switched | The scanner runs on USB power; no battery to keep charged |
+| Phone | iPhone with on-device Apple Intelligence; Android with Gemini Nano | On-device extraction |
 
-Estimated cost without scanner: 2,500 to 4,000 CZK.
+No computer in the car. A Raspberry Pi bridge stays as a fallback only if a
+scanner model without network ESC/I-2 is ever needed.
 
 ## Phases
 
 Each phase ends with something to try with real receipts.
 
-**Phase 0: spikes.**
-(a) Extraction: 30 real receipts (normal, metre-long, crumpled, faded, foreign),
-two or three LLMs, measured against hand-typed truth; ISDOC document type for a
-simplified tax document. Doable entirely in the cloud.
-(b) Scanner: DS-80W on Linux and ARM (`scanimage -L`, long paper, paper-insert
-detection).
-*UAT:* the extraction table for the 30 receipts; a scan file from the DS-80W.
+**Phase 1: scanner control.** `scanner-escl2` plus a small command-line tool for
+macOS and Linux (`apps/scan-cli`) that drives the scanner over Wi-Fi Direct or
+USB: capabilities, start on insert, long paper up to `AMAX`, cut to the paper
+from `pen`, crop to the receipt. *UAT:* at the desk and in the car — a normal
+receipt, the Hornbach receipt, an A4 sheet, a strip longer than 35.5 cm,
+inserting crooked.
 
-**Phase 1: core.** `receipt-core`: model, checks (arithmetic, `IČO` checksum,
-plausibility), ISDOC/ISDOCX generation validated against the schema, lifecycle.
-*UAT:* ISDOC files from the Phase 0 receipts imported into the accountant's
-system.
+**Phase 2: core.** `receipt-core`: model, checks (arithmetic, VAT, `IČO`
+checksum, plausibility), ISDOC/ISDOCX validated against the schema, lifecycle.
+*UAT:* ISDOC files of real receipts imported into the accountant's system.
 
-**Phase 2: iOS app.** Camera scan, extraction, verification screen, ISDOCX,
-local store, OneDrive upload. Built and signed on a Mac or through a macOS CI
-runner, distributed through TestFlight.
+**Phase 3: iOS app.** Scanner over Wi-Fi and camera scan, on-device extraction,
+verification screen, ISDOCX, local store, OneDrive upload. Built and signed on a
+Mac or a macOS CI runner, distributed through TestFlight.
 *UAT:* a week of Verča's real receipts.
 
-**Phase 3: Android app.** The same flow on the same core, built from the start
+**Phase 4: Android app.** The same flow on the same crates, built from the start
 to Google's car-ready rules, so it can reach the screen of cars with Google
 built-in (Renault openR link) once Google opens the Car ready mobile apps program
 beyond video, games and browsers: adaptive layout for wide car screens, usable
-only while parked (verification happens parked anyway), Google Play feature
-requirements met. Google selects apps for the program itself; there is no
-application.
-
-**Phase 4: scanner box.** The box scans in the car; the scan appears in the app.
-*UAT:* engine off mid-scan, garage without signal, metre-long receipt.
+only while parked, Google Play feature requirements met. Google selects apps for
+the program itself; there is no application.
 
 **Phase 5: qualified timestamp.** Batch manifests timestamped; verification tool.
 
-**Later:** Dato's server as extraction and storage backend; the rest of Dato in
-the same apps; OEM scanner module for a sellable box; CarPlay (Driving Task):
-trip logbook and the trip's captured receipts, read-only, never verification
-while driving — the entitlement request is drafted in
-`docs/carplay-entitlement-request.md`.
+**Later:** receipts longer than the scanner's 1.83 m in several parts, joined
+by the app ("Pokračování předchozí účtenky?") and checked as one; Dato's server
+as backend; the rest of Dato in the same apps; CarPlay (Driving Task): trip
+logbook and the trip's captured receipts, read-only — the entitlement request is
+drafted in `docs/carplay-entitlement-request.md`.
 
 ## Fleet (product direction)
 
@@ -193,7 +193,7 @@ see only what does not fit.
 
 ```
 driver inserts receipt
-  └─▶ box or phone: scan + extraction + confirmation + timestamp + GPS + vehicle (plate)
+  └─▶ phone + scanner: scan + extraction + confirmation + timestamp + GPS + vehicle (plate)
         └─▶ automatic classification
               ├─ paid by: company card (last 4 digits on the receipt) / own money
               ├─ category: fuel, parking, toll, material, food, other
@@ -231,18 +231,17 @@ a smart input; the fleet logic lives in Dato.
 
 | Risk | Mitigation |
 |------|-----------|
-| LLM misreads a field | Checks on every field, position highlighted on the scan, the user confirms; never "throw it away" without confirmation |
+| On-device model misreads a field | Checks on every field, position highlighted on the scan, the user confirms; never "throw it away" without confirmation |
+| On-device models do not support Czech, or older phones lack them | Check language and device support at the start of Phase 3; fall back to text recognition plus rule-based parsing, or Dato's server |
 | User confirms by reflex | Doubtful fields must be looked at before Potvrdit is enabled; edits and confirmation recorded |
-| Receipts sent to a third-party LLM | Prototype only, with the operator's consent; target is Dato's self-hosted LLM |
-| ISDOC does not fit simplified tax documents well | Phase 0 checks the document type and a real import before any app work |
+| Joining the scanner's Wi-Fi conflicts with wireless CarPlay | Test in Phase 1 UAT; CarPlay over cable as the fallback |
+| Our ESC/I-2 implementation differs between scanner models | Capabilities are read from the scanner, not hard-coded; second model (ES-60W) in UAT |
+| ISDOC does not fit simplified tax documents well | Settled in Phase 2 with a real import before app work |
 | iOS build needs macOS | Mac with Xcode, or a macOS CI runner and TestFlight |
-| DS-80W not supported on Linux / ARM | Box is Phase 4; the apps do not depend on it |
-| Power cut in the car corrupts data | Read-only root, synced writes, supercap shutdown |
 
 ## Open questions
 
 1. Who uses the apps: Verča, you, the accountant (read-only)?
-2. LLM for the prototype: which provider is acceptable for real receipts?
-3. OneDrive: whose account, which folder structure (`Účtenky/2026/11/`?).
-4. Which accounting system does the accountant use, to target the ISDOC import?
-5. Trust service provider and its price per timestamp.
+2. OneDrive: whose account, which folder structure (`Účtenky/2026/11/`?).
+3. Which accounting system does the accountant use, to target the ISDOC import?
+4. Trust service provider and its price per timestamp.

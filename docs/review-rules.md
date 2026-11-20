@@ -22,8 +22,8 @@ citation.
 - **R3** — *Trigger:* any change to `crates/receipt-core/Cargo.toml` or its
   sources. *Flag:* a dependency on hardware, network, filesystem or a platform
   API. The core is shared with Android and must stay pure. *Cite:* R3.
-- **R4** — *Trigger:* new code that talks to a scanner, camera, LLM, ARES,
-  upload target or timestamp authority. *Flag:* it is not
+- **R4** — *Trigger:* new code that talks to a scanner, camera, language model,
+  ARES, upload target or timestamp authority. *Flag:* it is not
   behind a trait, or the test suite reaches the real thing instead of a fake.
   *Cite:* R4.
 
@@ -34,6 +34,10 @@ citation.
 
 ## Code
 
+- **R9** — *Trigger:* any change under `crates/scanner-escl2`. *Flag:* code
+  copied or translated from SANE (GPL) instead of written from observed
+  behaviour; scanner limits hard-coded instead of read from the scanner's
+  capabilities. *Cite:* R9, `docs/design.md` (Architecture).
 - **R5** — *Trigger:* any Rust diff. *Flag:* `unwrap`/`expect` outside tests;
   abbreviated identifiers (list in `docs/workflow.md`, PROJECT_NOTES); red
   `cargo fmt --check` or `cargo clippy -D warnings`. *Cite:* R5.
