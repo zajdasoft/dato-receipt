@@ -3,9 +3,9 @@
 How the DS-80W's network interface is read and configured over Epson's ENPC
 protocol (EpsonNet Protocol) — the mechanism behind "set the scanner's Wi-Fi
 from our own code", and the surrounding capability surface. This is a durable
-reference for the `scan-cli` / app provisioning code, not a one-off note.
-Companion to `docs/spikes/2026-11-20-ds80w-network.md` (scanning over the
-network).
+reference for the `scan-cli` / app provisioning code, not a one-off note. This
+covers configuring the scanner; the separate ESC/I-2 scan protocol is not in
+scope here.
 
 Scope: the ENPC frame, both transports (Wi-Fi Direct UDP 3289 and USB), the
 Wi-Fi provisioning sequence (proven end to end), and the full function
@@ -166,9 +166,12 @@ Field order and widths from `setDetailTargetDevice`:
 Inner payload: `STAMode(1) | Channel(1) | SSID(32) | SecurityMode(1) |
 [len][PSK]`. Expect `result=0x0000` (staged). The 1-byte password prefix is
 **[live]**-confirmed (and matches `00/0x006C.Password` in the schema).
-SecurityMode `0x04`/`0x00` are **[live]**; `0x01` WEP64, `0x02` WEP128, `0x05`
-mixed are **[convention]** — for those, read the scanner's own
-`07/0x0030.SecurityMode` or `00/0x0064.SecurityMode` and copy the byte.
+SecurityMode `0x04` (WPA2-PSK) and `0x00` (open) are **[live]**; `0x01` WEP64 and
+`0x02` WEP128 are **[static]** (the SecurityType→SecurityMode mapping is in
+`setDetailTargetDevice`); `0x05` mixed WPA/WPA2 is **[convention]**. There is
+also a `0xfe` special, emitted when STAMode is 1 **[static]**. For any non-WPA2
+target, read the scanner's own `07/0x0030.SecurityMode` or
+`00/0x0064.SecurityMode` and copy the byte rather than guessing.
 
 **3. Lock (commit)** — `S` devtype `00` function `0x0100`
 (`lockTargetDevice`). Payload `<MAC> | LockMode=0x01 | LockTimeout=0x003c`.
@@ -197,9 +200,10 @@ a reachability check while the scanner still serves DIRECT-.)
 **[live]** Epson's own installer takes the target SSID from the host's current
 Wi-Fi and stores it **XML-escaped**: a hotspot literally named `Anna's iPhone`
 is written as `Anna&apos;s iPhone`. The scanner then searches for a network by
-that escaped name, which does not exist, and never joins. Read back live from the
-stored STA list (`00/0x0094`): the stored bytes contained the literal `&apos;`
-sequence. Our code writes the SSID as its real UTF-8 bytes, so the scanner joins.
+that escaped name, which does not exist, and never joins. First observed live on
+the infra STA settings (`00/0x0099`) and re-confirmed in the stored STA list
+(`00/0x0094`): the stored bytes contained the literal `&apos;` sequence. Our code
+writes the SSID as its real UTF-8 bytes, so the scanner joins.
 This is the concrete reason the own-code path matters even where the installer
 could run.
 
@@ -217,17 +221,44 @@ DIRECT-) uses an encrypted path:
   **AES-128 key is the first 16 bytes of the P-256 ECDH shared secret**
   (Security.framework `kSecKeyAlgorithmECDHKeyExchangeStandard`, requested size
   16 — no KDF). Reproducible with Python `cryptography`.
-- **Encrypted write** — the `07/0x0010` fields are AES-128-CBC (PKCS7) + HMAC-
-  SHA256, sent as function `0x0104` (`ENCipherENPCMode3::Encrypt`). The admin
-  password keys both HMACs. Epson's default admin password is commonly the
-  printed serial number (no value verified here).
+- **Encrypted write** — the infrastructure Wi-Fi write is **`00/0x006C`** (not
+  the cableless `07/0x0010`, which is plaintext). On the encrypted path the
+  **whole ENPC packet** is AES-128-CBC encrypted and sent as function `0x0104`
+  (`ENCipherENPCMode3::Encrypt`), with an HMAC-SHA256. The admin password keys
+  both the handshake HMAC and the envelope HMAC. Epson's default admin password
+  is commonly the printed serial number (no value verified here).
+
+**Cipher modes [static].** `CENPCPacket` has three: mode 0 (MAC + a static
+`m_EncryptionCoefficientTbl`, table obfuscation), mode 2 (`CENARC4`, RC4), mode
+3 (`ENCipherENPCMode3`, the ECDH/AES path above). Which applies is decided per
+packet format via `IsForceEncryptMode3` AND the format's own `forceEncrypts`
+flag — and in the ENCM `forceEncrypts` is attached to **only `00/0x0052`**.
+Every other function on this device, the cableless Wi-Fi write included, is
+plaintext.
+
+**Mode-3 envelope byte layout [static]** (`ENCipherENPCMode3::Encrypt`; `n` =
+ciphertext length). The plaintext ENPC packet is AES-128-CBC encrypted with a
+random 16-byte IV, PKCS7 padding **only when `len % 16 != 0`**, and wrapped in a
+71-byte (`0x47`) header:
+
+```
+[0..5]  "EPSON"      [5]    type (from pkt)   [6]    00
+[7]     pkt[7] & 0x7f (0xff kept)             [8..10] 01 04  (function 0x0104)
+[10..12] 00 00       [12..14] BE16(n + 0x39)  [14..20] MAC   [20] 00
+[21..53] HMAC-SHA256 [53..69] IV (16)         [69..71] BE16(n)   [71..] ciphertext
+```
+
+The HMAC is `HMAC-SHA256(hmacKey, envelope[14:] with bytes 21..53 zeroed)`. Full
+derivation is in the RE notes; this is the one artefact a future implementer
+needs.
 
 **Why cableless avoids all of this:** `forceEncrypts` lives only on `00/0x0052`;
 the cableless functions are plaintext. This crypto model is **derived from the
 binary, not exercised** — every `0x0103` probe to the live scanner returned
 `0xffff`, and the function number that actually carries the Unlock103 request was
-never pinned. The only live fact about this path is those rejections. It is kept
-so a later infrastructure-provisioning need does not start from zero.
+never pinned (it likely rides `0x0100`, see the function map). The only live fact
+about this path is those rejections. It is kept so a later infrastructure-
+provisioning need does not start from zero.
 
 ## Function map (complete inventory)
 
@@ -254,11 +285,11 @@ cableless (Simple-AP) setup · `0xff` broadcast (any device number).
 | GetListInfo (inventory) | 00/0005,0007,0008,0017,0040,0041,0110; 01/0001; 02/0000; 03/0000,0001; 04/0000; 05/0000 | Q | R |
 | GetWirelessLANInfo (SSID survey) | 00/0056,0057,0058,0059 | Q | R |
 | RefreshSSIDList | 00/005A | Q/C | cmd |
-| GetDetail | 00/0064,0069,006B,0093,0094,0096,0080,0081,0011,0013 | Q (also C) | R |
+| GetDetail | 00/0064,0069,006B,0093,0094,0096,0080,0081; 05/0011,0013 | Q (also C) | R |
 | SetDetail (infra Wi-Fi/security) | 00/006C, 0052 | S/C | **W** |
 | CheckPassword | 00/0065 | C | R |
 | Unlock / Lock | 00/0100 | S | **W** |
-| Unlock103 / Lock103 (ECDH) | 00/0103 | C | **W** |
+| Unlock103 / Lock103 (ECDH) | 00/0103 namespace; command fn unconfirmed (likely 00/0100) | C | **W** |
 | GetPowerMgmtState | 00/0110 | Q | R |
 | ExecutePowerMgmtCommand | 00/0111 | C | **W** |
 | CablelessSetupProbe | 07/0000 | Q/P | R |
@@ -269,31 +300,40 @@ cableless (Simple-AP) setup · `0xff` broadcast (any device number).
 
 **deviceType 00 — network interface:**
 
-| fn | semantics | key fields | R/W |
-|---|---|---|---|
-| 0000 | NIC basic info | name, MAC, NICType, versions | R |
-| 0005/0007 | NIC firmware / operation | HardwareType, SoftwareType, WebAssistType, NICSupport | R |
-| 0008 | topology | CurrentTopology, SupportTopology0-3 | R |
-| 0010 | **IP config** | EnableIP(B), NICAutoIP(B), IPAddress/SubnetMask/Gateway(IPV4) | R/**W** |
-| 0017 | IP conflict | ConflictIPAddress(IPV4) | R |
-| 0040/0040_41 | **MS-network naming** | EnableMSNetwork(B), DomainName, NodeName, GroupName | R/**W** |
-| 0052 | community / SNMP + RF | CommunityType(WEPKeyInfo), RCThreshold, FragmentThreshold, APDensity | R/**W** — **ENCRYPTED** |
-| 0056–0059 | ESSID survey lists | per-ESSID Name/Channel/SecurityType/Signal/PhysicalType/Bandwidth | R |
-| 005A | refresh SSID list | SSIDListRefreshReply | cmd |
-| 0064 | **wireless security (infra)** | AuthenticationAlgorithm(B), SecurityMode(B), DefaultWEPKey(B) | R/**W** |
-| 0065 | admin password | PasswordLength, Password (CheckPassword) | R |
-| 0069 | **radio on/off** | EnableWirelessLAN(B) | R/**W** |
-| 006B | setup info | setup status | R |
-| 006C | **infra SetDetail (Wi-Fi join)** | SSID, STAMode, SecurityMode, SecurityPassword(1B-prefix) | R/**W** |
-| 0080 / 0081 | Windows Rally / WSD | rally status; WSDLocation, EnableWSDAttribute | R/W |
-| 0093 | **current STA status** | SSID, BSSID, Channel, STAMode, 802.11 mode, rates | R |
-| 0094 | **stored STA list** | per-entry SSID, SetupMode.N.* (the escaped-SSID bug lived here) | R |
-| 0096 | STA detail | signal / rate detail | R |
-| 0100 | **lock / capability** | LockMode(B), LockTimeout, PasswordHash, LockStatus, CipherType, ENPCType, Support* | R/**W** |
-| 0103 | **ECDH lock / capability** | Password(VarByteArray 2B), ResponseKey, Support* | R/**W** (infra) |
-| 0104 | mode-3 AES envelope | encrypted wrapper (0052/0103 path only) | — |
-| 0110 | power state | CurrentPowerState(B), PowerMgmtCommandSupport, WakeupTime | R |
-| 0111 | **ExecutePowerMgmtCommand** | PowerMgmtCommand, PowerMgmtCommandReply (sleep/wake/reboot) | **W/cmd** |
+| fn | semantics | key fields | R/W | conf |
+|---|---|---|---|---|
+| 0000 | NIC basic info | name, MAC, NICType, versions | R | HIGH |
+| 0005/0007 | NIC firmware / operation | HardwareType, SoftwareType, WebAssistType, NICSupport | R | HIGH |
+| 0008 | topology | CurrentTopology, SupportTopology0-3 | R | HIGH |
+| 0010 | **IP config** | EnableIP(B), NICAutoIP(B), IPAddress/SubnetMask/Gateway(IPV4) | R/**W** | HIGH |
+| 0015 | **model string** | model name (`EPSON DS-80W`) | R | HIGH [live] |
+| 0017 | IP conflict | ConflictIPAddress(IPV4) | R | HIGH |
+| 0040/0040_41 | **MS-network naming** | EnableMSNetwork(B), DomainName, NodeName, GroupName | R/**W** | HIGH order / MED types |
+| 0052 | community / SNMP + RF | CommunityType(WEPKeyInfo), RCThreshold, FragmentThreshold, APDensity | R/**W** — **ENCRYPTED** | — |
+| 0056–0059 | ESSID survey lists | per-ESSID Name/Channel/SecurityType/Signal/PhysicalType/Bandwidth | R | HIGH (0056) / MED |
+| 005A | refresh SSID list | SSIDListRefreshReply | cmd | HIGH |
+| 0064 | **wireless security (infra)** | AuthenticationAlgorithm(B), SecurityMode(B), DefaultWEPKey(B) | R/**W** | HIGH |
+| 0065 | admin password | PasswordLength, Password (CheckPassword) | R | MED |
+| 0069 | **radio on/off** | EnableWirelessLAN(B) | R/**W** | HIGH |
+| 006B | setup info | setup status | R | MED |
+| 006C | **infra SetDetail (Wi-Fi join)** | SSID, STAMode, SecurityMode, SecurityPassword(1B-prefix) | R/**W** | HIGH |
+| 0080 / 0081 | Windows Rally / WSD | rally status; WSDLocation, EnableWSDAttribute | R/W | MED |
+| 0093 | **current STA status** | SSID, BSSID, Channel, STAMode, 802.11 mode, rates | R | HIGH [live] |
+| 0094 | **stored STA list** | per-entry SSID, SetupMode.N.* (escaped-SSID bug read here) | R | HIGH [live] |
+| 0096 | STA detail | signal / rate detail | R | MED |
+| 0099 / 009A | **infra STA settings** | stored SSID, 802.11 mode (b/g/n); escaped-SSID bug first seen here | R | source conflict (see below) |
+| 0100 | **lock / capability** | LockMode(B), LockTimeout, PasswordHash, LockStatus, CipherType, ENPCType, Support* | R/**W** | HIGH [live] |
+| 0103 | **ECDH capability / Password namespace** | Password(VarByteArray 2B), ResponseKey, Support* (command fn unconfirmed) | R/**W** (infra) | HIGH namespace |
+| 0104 | mode-3 AES envelope | encrypted wrapper (0052 / infra path only) | — | HIGH |
+| 0110 | power state | CurrentPowerState(B), PowerMgmtCommandSupport, WakeupTime | R | HIGH |
+| 0111 | **ExecutePowerMgmtCommand** | PowerMgmtCommand, PowerMgmtCommandReply (sleep/wake/reboot) | **W/cmd** | HIGH |
+
+`00/0099` & `00/009A` **source conflict:** an early read returned the stored infra
+SSID (and the escaped apostrophe was first observed here, plus `IEEE 802.11b/g/n`
+on 0099 and `Auto` / `IEEE 802.11b` on 009A); a later `Q` sweep of the same
+functions returned `0xffff`. The read likely needs a specific query type or
+transaction context — resolve with a live read before relying on them. The same
+stored target is also visible in `00/0094`.
 
 **deviceTypes 01–05** (device-class sub-interfaces): `01/0001` print-server
 info; `02/0000,0001` storage; `03/0000,0001` printer; `04/0000` POS printer;
@@ -303,13 +343,14 @@ live `Q` sweep is the way to map them for a scanner box.
 
 **deviceType 07 — cableless (Simple-AP) setup:**
 
-| fn | semantics | R/W |
-|---|---|---|
-| 0000 | cableless capability / CablelessSetupType | R |
-| 0010 | **cableless Wi-Fi STA write** (STAMode/Channel/SSID/SecurityMode/SecurityPassword) | **W** (live) |
-| 0020 | cableless storage/shared enable (EnableShared, Reserved) | **W** |
-| 0030 | Simple-AP info (SSID/ClientCount/SecurityMode/SecurityPassword) | R/**W** |
-| 0100 | reserved (empty in ENCM) | — |
+| fn | semantics | R/W | conf |
+|---|---|---|---|
+| 0000 | cableless capability / CablelessSetupType | R | HIGH |
+| 0010 | **cableless Wi-Fi STA write** (STAMode/Channel/SSID/SecurityMode/SecurityPassword) | **W** | HIGH [live] |
+| 0020 | cableless storage/shared enable (EnableShared, Reserved) | **W** | HIGH |
+| 0030 | Simple-AP info (SSID/ClientCount/SecurityMode/SecurityPassword) | R/**W** | HIGH |
+| 0037 | 50-byte opaque blob | R | [live] read; purpose unknown — an early ECDH-challenge guess, since a **red herring** (the handshake is `00/0103`) |
+| 0100 | reserved (empty in ENCM) | — | — |
 
 **Notes:**
 - **Writable functions:** 00/0010 (IP), 00/0040_41 (naming), 00/0052 (SNMP,
@@ -323,6 +364,16 @@ live `Q` sweep is the way to map them for a scanner box.
 - **Encryption:** only 00/0052 forces mode-3 (the 0104 wrapper); everything else
   is plaintext on this device.
 - **Power/reboot lever:** 00/0111 ExecutePowerMgmtCommand (type C).
+- **FactReset** — a factory-reset operation exists in the library (`CENECMNIFInfo`
+  / ECSS `FactReset`); its function number is not pinned here. **Destructive: it
+  clears all settings — gate it carefully and never issue it as part of
+  provisioning.**
+- **Other interfaces (out of scope, noted):** the scanner also exposes an
+  **ECSS/SOAP** control surface (`application/soap+xml`, WS-Addressing,
+  `CECSSHTTPEndPoint` over HTTP / `CECSSUSBEndPoint` over USB) that mirrors many
+  of these operations, and **SNMP v1** (community `epson`, Epson subtree
+  `1.3.6.1.4.1.1248` — firmware/serial only, no Wi-Fi settings). ENPC is the one
+  we use; these are alternatives if ever needed.
 
 ### Field layouts for the high-value writable functions
 
