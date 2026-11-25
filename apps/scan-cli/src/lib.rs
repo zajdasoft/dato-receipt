@@ -6,7 +6,7 @@ use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use clap::{Parser, Subcommand};
+use clap::{ArgGroup, Parser, Subcommand};
 use image::ImageEncoder;
 use scanner_escl2::{
   Alignment, Capabilities, DEFAULT_PORT, ImageError, Resolutions, ScanError, ScanSettings, Scanner,
@@ -14,6 +14,14 @@ use scanner_escl2::{
   scan_parameters,
 };
 use thiserror::Error;
+
+pub mod enpc;
+pub mod wifi_setup;
+
+pub use wifi_setup::{
+  DIRECT_ADDRESS, Datagram, Passphrase, Security, UdpDatagram, WifiSetupError, preview_wifi_setup,
+  resolve_security, run_wifi_setup, validate_ssid,
+};
 
 /// How often the feeder is asked whether paper is in.
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
@@ -51,6 +59,26 @@ pub enum Command {
     #[arg(long, default_value_t = 90)]
     quality: u32,
   },
+  /// Join the scanner to a Wi-Fi network, over its own Wi-Fi Direct AP.
+  #[command(group(ArgGroup::new("security").required(true).multiple(false)))]
+  WifiSetup {
+    /// The network the scanner should join.
+    #[arg(long)]
+    ssid: String,
+    /// The network has no password.
+    #[arg(long, group = "security")]
+    open: bool,
+    /// The network is WPA2-PSK; the passphrase is asked for interactively.
+    #[arg(long, group = "security")]
+    wpa2: bool,
+    /// Show the exact packets that would be sent and send nothing (besides the
+    /// read-only query that reads the scanner's address).
+    #[arg(long)]
+    dry_run: bool,
+    /// The scanner's address on its Wi-Fi Direct network.
+    #[arg(long, default_value = DIRECT_ADDRESS)]
+    scanner: String,
+  },
 }
 
 /// Why a command did not finish.
@@ -64,6 +92,10 @@ pub enum CommandError {
   Save { path: PathBuf, problem: String },
   #[error("writing output: {0}")]
   Output(#[from] std::io::Error),
+  #[error(transparent)]
+  WifiSetup(#[from] WifiSetupError),
+  #[error("--record is not available for wifi-setup")]
+  RecordingNotForWifiSetup,
 }
 
 /// The size of the saved receipt image.
@@ -71,6 +103,15 @@ pub enum CommandError {
 pub struct ScanSummary {
   pub width: u32,
   pub height: u32,
+}
+
+/// Refuses `--record` for `wifi-setup`: the write packet carries the passphrase,
+/// so recording is never allowed, which keeps the passphrase off disk.
+pub fn check_record_allowed(command: &Command, record: Option<&Path>) -> Result<(), CommandError> {
+  if record.is_some() && matches!(command, Command::WifiSetup { .. }) {
+    return Err(CommandError::RecordingNotForWifiSetup);
+  }
+  Ok(())
 }
 
 /// Adds the scanner's port to an address that has none.
@@ -295,6 +336,49 @@ pub fn describe_failure(error: &CommandError) -> String {
       path.display()
     ),
     CommandError::Output(problem) => format!("Výpis se nepodařilo zapsat ({problem})."),
+    CommandError::WifiSetup(problem) => describe_wifi_setup(problem),
+    CommandError::RecordingNotForWifiSetup => {
+      "--record is not available for wifi-setup, so the passphrase can never reach a file. \
+       Run wifi-setup without --record."
+        .to_string()
+    }
+  }
+}
+
+fn describe_wifi_setup(error: &WifiSetupError) -> String {
+  match error {
+    WifiSetupError::SsidEmpty => "Give a network name (--ssid).".to_string(),
+    WifiSetupError::SsidTooLong { bytes } => {
+      format!("The network name is {bytes} bytes long. A Wi-Fi name may be at most 32 bytes.")
+    }
+    WifiSetupError::PassphraseLength { length } => format!(
+      "The passphrase is {length} characters long. A WPA2 Wi-Fi passphrase must be 8 to 63 characters."
+    ),
+    WifiSetupError::PassphraseCharacters => {
+      "The passphrase may use only plain printable characters (letters, digits and punctuation)."
+        .to_string()
+    }
+    WifiSetupError::NotReachable => {
+      "The scanner did not answer. Connect this computer to the scanner's Wi-Fi (DIRECT-…) and run the command again."
+        .to_string()
+    }
+    WifiSetupError::Refused { step } => format!(
+      "The scanner refused the {step} step. Turn the scanner off and on, connect to its Wi-Fi and try again."
+    ),
+    WifiSetupError::NoReply { step } => format!(
+      "The scanner did not confirm the {step} step. Stay on the scanner's Wi-Fi and run the command again."
+    ),
+    WifiSetupError::DidNotLeave => {
+      "The scanner accepted the setup but has not left its Wi-Fi yet. Check that the network exists and the passphrase is right, then try again."
+        .to_string()
+    }
+    WifiSetupError::Datagram(problem) => format!(
+      "Could not reach the scanner ({problem}). Connect this computer to the scanner's Wi-Fi and run the command again."
+    ),
+    WifiSetupError::Prompt(problem) => {
+      format!("Could not read the passphrase ({problem}). Run the command again in a terminal.")
+    }
+    WifiSetupError::Progress(problem) => format!("Could not write the output ({problem})."),
   }
 }
 
@@ -357,5 +441,28 @@ mod tests {
       assert!(!message.to_lowercase().contains("chyba"), "{message}");
       assert!(!message.to_lowercase().contains("error"), "{message}");
     }
+  }
+
+  #[test]
+  fn record_is_refused_only_for_wifi_setup() {
+    let wifi = Command::WifiSetup {
+      ssid: "home".to_string(),
+      open: true,
+      wpa2: false,
+      dry_run: false,
+      scanner: DIRECT_ADDRESS.to_string(),
+    };
+    let path = PathBuf::from("exchange.txt");
+
+    assert!(matches!(
+      check_record_allowed(&wifi, Some(&path)),
+      Err(CommandError::RecordingNotForWifiSetup)
+    ));
+    assert!(check_record_allowed(&wifi, None).is_ok());
+
+    let scan = Command::Capabilities {
+      address: "192.168.223.1".to_string(),
+    };
+    assert!(check_record_allowed(&scan, Some(&path)).is_ok());
   }
 }
