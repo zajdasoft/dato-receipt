@@ -19,7 +19,7 @@ struct SavedScreen: View {
               .accessibilityAddTraits(.isHeader)
               .accessibilityIdentifier(AccessibilityIdentifier.Saved.title)
             Text(viewModel.message)
-              .font(viewModel.messageTone == .attention ? .callout.weight(.medium) : .callout)
+              .font(viewModel.messageTone == .attention ? Font.callout.weight(.medium) : Font.callout)
               .foregroundStyle(viewModel.messageTone == .attention ? Theme.attention : Theme.secondaryText)
               .accessibilityIdentifier(AccessibilityIdentifier.Saved.message)
           }

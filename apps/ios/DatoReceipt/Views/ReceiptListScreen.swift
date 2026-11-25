@@ -212,7 +212,7 @@ private struct DoneReceiptRow: View {
         }
         Text(row.status.label)
           .font(.caption.weight(.semibold))
-          .foregroundStyle(Theme.foreground(for: row.status.tone))
+          .foregroundStyle(Theme.toneForeground(row.status.tone))
           .multilineTextAlignment(.trailing)
       }
     }

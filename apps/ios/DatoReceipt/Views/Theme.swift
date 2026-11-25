@@ -28,7 +28,7 @@ enum Theme {
   static let screenPadding: CGFloat = 20
   static let minimumTapSize: CGFloat = 44
 
-  static func foreground(for tone: StatusTone) -> Color {
+  static func toneForeground(_ tone: StatusTone) -> Color {
     switch tone {
     case .inProgress:
       inProgress
@@ -39,7 +39,7 @@ enum Theme {
     }
   }
 
-  static func background(for tone: StatusTone) -> Color {
+  static func toneBackground(_ tone: StatusTone) -> Color {
     switch tone {
     case .inProgress:
       inProgressBackground

@@ -106,8 +106,8 @@ struct StatusBadge: View {
       .font(.caption.weight(.semibold))
       .padding(.vertical, 3)
       .padding(.horizontal, 8)
-      .foregroundStyle(Theme.foreground(for: status.tone))
-      .background(Theme.background(for: status.tone), in: RoundedRectangle(cornerRadius: 10))
+      .foregroundStyle(Theme.toneForeground(status.tone))
+      .background(Theme.toneBackground(status.tone), in: RoundedRectangle(cornerRadius: 10))
   }
 }
 

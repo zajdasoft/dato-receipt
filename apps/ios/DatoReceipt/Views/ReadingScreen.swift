@@ -95,7 +95,7 @@ private struct ReadingStepView: View {
         .frame(width: 24, height: 24)
         .accessibilityLabel(Text(step.state.label))
       Text(step.title)
-        .font(step.state == .inProgress ? .callout.weight(.semibold) : .callout)
+        .font(step.state == .inProgress ? Font.callout.weight(.semibold) : Font.callout)
         .foregroundStyle(step.state == .waiting ? Theme.tertiaryText : Theme.ink)
       Spacer(minLength: 0)
     }
