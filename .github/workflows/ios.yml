@@ -1,0 +1,104 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios.yml"
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Simulator build and tests
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/ios
+    env:
+      XCODE_APP: /Applications/Xcode_16.4.app
+      RESULT_BUNDLE: build/DatoReceipt.xcresult
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Pick a simulator
+        id: simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json \
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-18")) | .value[] | select(.name == "iPhone 16")] | last | .udid // empty')
+          if [ -z "$udid" ]; then
+            echo "No iPhone 16 simulator on iOS 18; available devices:"
+            xcrun simctl list devices available
+            exit 1
+          fi
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test
+        run: |
+          mkdir -p build
+          xcodebuild test \
+            -project DatoReceipt.xcodeproj \
+            -scheme DatoReceipt \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -resultBundlePath "$RESULT_BUNDLE" \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          if [ ! -d "$RESULT_BUNDLE" ]; then
+            echo "No result bundle."
+            exit 0
+          fi
+          xcrun xcresulttool export attachments --path "$RESULT_BUNDLE" --output-path build/attachments
+          mkdir -p build/screenshots
+          jq -r '.[].attachments[] | "\(.exportedFileName)\t\(.suggestedHumanReadableName)"' build/attachments/manifest.json \
+            | while IFS=$'\t' read -r exported readable; do
+                cp "build/attachments/$exported" "build/screenshots/$readable"
+              done
+          ls -l build/screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: apps/ios/build/screenshots
+          if-no-files-found: warn
+
+      - name: Upload the result bundle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-xcresult
+          path: apps/ios/build/DatoReceipt.xcresult
+          if-no-files-found: ignore
