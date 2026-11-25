@@ -161,4 +161,8 @@ struct ScannerInfo: Hashable, Sendable {
   let powerSource: ScannerPowerSource
   let connection: ScannerConnection
   let maximumPaperLengthMillimeters: Int
+
+  var displayName: String {
+    [vendorName, modelName].joined(separator: " ")
+  }
 }
