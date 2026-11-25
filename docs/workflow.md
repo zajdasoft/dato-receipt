@@ -6,12 +6,14 @@ read this file and honor it throughout. Project-owned — no tool writes it. It 
 only add constraints to `FLE-J3` (`FLE-2J//vp/wk:gv`). The main branches are in the
 declaration (`FLE-J3//t3/75`).
 
-- **TASK_RUNNER:** `cargo` (Rust workspace); `gradle` inside `apps/android` once it exists
+- **TASK_RUNNER:** `cargo` (Rust workspace); `xcodegen` + `xcodebuild` inside `apps/ios` (macOS only); `gradle` inside `apps/android` once it exists
 - **TEST_COMMANDS:**
   - full suite: `cargo test --workspace`
   - single package/module: `cargo test -p <crate>`
   - affected-only: `n/a`
-- **BUILD_COMMANDS:** `cargo build --workspace`; the scanner tool alone: `cargo build --release -p scan-cli`
+  - iOS app (macOS, from `apps/ios`): `xcodegen generate && xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO`
+  - CI: `.github/workflows/rust.yml` (Linux) and `.github/workflows/ios.yml` (macOS runner; the only iOS signal from a Linux session — UI-test screenshots land in the `ios-screenshots` artifact)
+- **BUILD_COMMANDS:** `cargo build --workspace`; the scanner tool alone: `cargo build --release -p scan-cli`; iOS (from `apps/ios`): `xcodegen generate && xcodebuild build -project DatoReceipt.xcodeproj -scheme DatoReceipt -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO`
 - **LINT_COMMANDS:** `cargo fmt --all --check`; `cargo clippy --workspace --all-targets -- -D warnings`
 - **FOUNDATIONAL_PATHS:** a change here means run everything and treat UAT as live:
   - `crates/receipt-core/**` — every app depends on it
@@ -20,10 +22,11 @@ declaration (`FLE-J3//t3/75`).
   - `docs/review-rules.md`
 - **HANDOFF_DIR:** `docs/handoffs`
 - **INTEGRATION_TEST_DIR:** `<crate>/tests/` per crate
-- **UNIT_TEST_CONVENTIONS:** a `#[cfg(test)] mod tests` at the bottom of the file under test; integration tests in the crate's `tests/` directory. Hardware and external services are replaced by fakes of their traits, never by a real scanner or network in the test suite.
+- **UNIT_TEST_CONVENTIONS:** a `#[cfg(test)] mod tests` at the bottom of the file under test; integration tests in the crate's `tests/` directory. Hardware and external services are replaced by fakes of their traits, never by a real scanner or network in the test suite. iOS: XCTest unit tests in `apps/ios/DatoReceiptTests` (fakes of `ReceiptDataProvider`), UI tests in `apps/ios/DatoReceiptUITests` against the sample-data provider.
 - **PROJECT_NOTES:**
   - Read `docs/design.md` before writing code; the receipt lifecycle and the user-confirmation rule live there.
   - Rust edition 2024, 2-space indentation (`rustfmt.toml`).
+  - iOS: Swift 6 language mode, SwiftUI, iOS 17 minimum, 2-space indentation; the Xcode project is generated from `apps/ios/project.yml` and never committed. Source in English; user-facing text only through `Localizable.xcstrings` (dot-notation keys, Czech translations).
   - No abbreviations in identifiers (`document`, not `doc`; `configuration`, not `config`; `error`, not `err`). Allowed: `id`, `url`, `vat`, `ocr`, `pdf`, `api`, `usb`, `crn`.
   - Typed errors (`thiserror` in libraries); no `unwrap`/`expect` outside tests.
   - Minimal comments; doc comments on public items only; no section divider comments.
