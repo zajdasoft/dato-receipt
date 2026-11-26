@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -50,7 +50,7 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] UI test walking the main flow and capturing a screenshot per screen — `024be70` (same)
 - [x] `.github/workflows/ios.yml` and `.github/workflows/rust.yml` — `69d35f2`
 - [x] `docs/workflow.md` iOS commands; README/AGENTS map if paths change — `b0fab31`
-- [ ] CI green on the PR: iOS workflow (build, unit + UI tests, `ios-screenshots` artifact) and Rust workflow — **pending** (added 2026-11-25: no Xcode in the cloud session and `gh` unauthenticated; the orchestrator reads the runs and sends failing logs back)
+- [x] CI green on the PR: iOS workflow (build, unit + UI tests, `ios-screenshots` artifact) and Rust workflow — ~~**pending**~~ green at `cd98eaa` (2026-11-26, reported by the orchestrator; see Commit log) (added 2026-11-25: no Xcode in the cloud session and `gh` unauthenticated; the orchestrator reads the runs and sends failing logs back)
 
 ## Questions
 
@@ -74,6 +74,7 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - `b0fab31` docs: iOS commands, conventions and map entries
 - `090b028` refactor(ios): unambiguous tone colour helpers and font expressions
 - 2026-11-25: pushed; **CI results pending** — the orchestrator reads the `iOS` and `Rust` runs on PR #10. Rust commands (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`) are green locally.
+- 2026-11-26: **CI green at `cd98eaa`** (reported by the orchestrator, which read the runs): iOS workflow run 45691782488, job "Simulator build and tests", every step succeeded (build + tests 3m52s, so all unit and UI tests passed on the first run); Rust workflow run 45691782563 succeeded. The `ios-screenshots` artifact (id 15059940123) holds all 8 PNGs: `01-ucty`, `02-skenovani`, `03-cteni`, `04-kontrola`, `04-kontrola-zkontrolovano`, `05-ulozeno`, `05-ulozeno-offline`, `06-skener`. The orchestrator viewed them and says they match the design.
 
 ## Notes back to analysis
 
@@ -83,6 +84,8 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - **R1.** "Papír můžeš vyhodit" appears only on the online Uloženo variant (`SaveOutcome.storedAndUploaded`); the list's waiting state says "papír si nech". Unit- and UI-tested.
 - **Design deviations:** system font on Dynamic Type text styles (sizes approximate the canvas: 30 → largeTitle, 28/26 → title, 24 → title2, 19 → title3, 16 → callout, 15 → subheadline, 13 → footnote, 12 → caption); system navigation bar hidden in favour of the design's own back links, which also removes the swipe-back gesture; light appearance forced (`UIUserInterfaceStyle` + `.preferredColorScheme(.light)`) until dark mode is designed; SF Symbols for icons; the scanner and receipt drawings are simple SwiftUI shapes.
 - **Amounts and dates** are always formatted Czech-style (`cs_CZ`, Europe/Prague) whatever the phone's region — the receipts are Czech documents.
+- **Visual nit (2026-11-26, from the orchestrator's screenshot check):** on `01-ucty` the scanner chip "DS-80W připraven" wraps onto two lines. Left as is (no source changes in the completion step); the likely fix is `.fixedSize()`/`.lineLimit(1)` on the chip text, or letting the header's `ViewThatFits` fall back to the stacked layout sooner. Small follow-up or a UAT item.
+- **Open questions above stay open for the operator** (scope check against the issue, iOS 17 floor, Czech-only vs English source, display name / bundle id, the two controls with no behaviour yet, Xcode pin — the pin worked on this run).
 
 ## Review
 
