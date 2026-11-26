@@ -91,6 +91,90 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 (reviewer appends a dated entry per run)
 
+### Review (2026-11-26), round 1 at `011e045`
+
+**Verdict: clean pass, no blockers.** Two preconditions for the orchestrator, which this session could not check because `gh` is not authenticated: R7 (the PR body has to show the screenshots) and the Scope comparison against the issue body.
+
+**Evidence used.** iOS CI run 45691782488 at `cd98eaa` was green: simulator build plus all unit and UI tests. The orchestrator read it through the API. `cd98eaa..011e045` touches only this handoff. Rust CI run 45691782563 was green. Locally on `011e045`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` are all green. No `FOUNDATIONAL_PATHS` were touched. I viewed all 8 `ios-screenshots` PNGs against `docs/ui/mobile/*.dc.html`.
+
+**Core rules**
+- B1 (tests): pass. The suites are green per CI. The acceptance criteria are covered:
+  - Potvrdit gating: `VerificationViewModelTests` (5 cases) and `MainFlowUITests.testConfirmStaysDisabledUntilTheDoubtfulFieldIsReviewed`.
+  - Status labels: `ReceiptStatusPresentationTests`.
+  - Offline keep-the-paper: `SavedViewModelTests` and the offline UI test.
+  - List split and routing: `ReceiptListViewModelTests`.
+  - Screenshots of all six screens: the main-flow UI test.
+- B2 (handoff and commits): pass.
+  - `Status: completed`, and all 9 Tasks are ticked.
+  - Every commit in `main..HEAD` maps to a Task. The `.gitignore` change sits in the project Task (`912da63`). `AGENTS.md` and `docs/workflow.md` sit in the docs Task (`b0fab31`).
+  - Every changed file is inside Scope.
+  - Scope against the issue body: **not checked here** (`gh` is not authenticated). The implementer flagged the same gap in Questions. The orchestrator has to confirm it.
+- B3 (secrets): pass. No credentials, tokens or keys. The network password is a `SecureField` value that is never stored, and the provider ignores it. The bundle id is a placeholder.
+- B4 (branches and PRs): pass. There is one remote branch `feat/9-ios-skeleton` at `011e045` and one PR (#10). Local `main` equals `origin/main`, and the branch is based on it.
+
+**Project rules**
+- R1 (paper goes in the bin): pass.
+  - "Papír můžeš vyhodit" exists only in `saved.online.title`. It is reachable only through `SaveOutcome.storedAndUploaded`, which is produced only by `VerificationViewModel.confirm()` after the user has confirmed.
+  - Offline shows "Papír si zatím nech". The `storedOnPhone` badge reads "papír si nech".
+  - Unit tests and UI tests assert both directions.
+  - No text claims the software guarantees the data matches the paper. "Součet položek i DPH sedí" is an arithmetic check, and "ověřeno v ARES" verifies the company number.
+- R2 (power-cut-safe writes): not triggered. Nothing is written; the provider is a sample.
+- R3 (pure core): not triggered. `crates/receipt-core` is untouched.
+- R4 (external things behind a trait): pass. Everything goes through the `ReceiptDataProvider` protocol. Tests use `FakeReceiptDataProvider`, and UI tests use the sample provider.
+- R5 (Rust code): not triggered. There is no Rust diff, and fmt/clippy/tests are green.
+- R6 (Czech, kind text): pass for the Czech copy. It is verbatim from the design, kind, and never says "chyba". One finding below on non-Czech phones.
+- R7 (PR shows a result): **orchestrator to confirm.** The `ios-screenshots` artifact holds all 8 screenshots. The PR body has to show or link them. This session cannot read it.
+- R8 (doubtful fields): pass on gating.
+  - `canConfirm` requires a loaded receipt and an empty `pendingDoubtfulFields`.
+  - `confirm()` guards on `canConfirm`, so it returns `nil` and sends nothing when called early.
+  - The doubtful line is highlighted with its reason and is a 44 pt button.
+  - The UI test taps a disabled Potvrdit and asserts that nothing is saved.
+  - Who confirmed and which fields were edited are not recorded yet. See the debt finding below.
+- R9 (scanner protocol): not triggered.
+
+**Acceptance**
+- 1 (iOS workflow green): met by run 45691782488.
+- 2 (six screens match the design): met. All six screens match the design in layout and copy, with the deviations recorded in Notes back.
+- 3 (Potvrdit gating tested): met by unit and UI tests.
+- 4 (Rust workflow green): met by run 45691782563.
+- 5 (no hard-coded strings): met.
+  - Every `Text`, `LocalizedStringResource`, `String(localized:)` and `BackLink` title is a catalog key. A cross-check found 71 keys, none missing and none unused.
+  - The only literals that show in views are sample data: merchant names, the network name and the scanner model.
+  - The `·`/`:` separators in `ReceiptFormatting` are part of the fixed Czech date format.
+
+**English source, identifiers, comments:** pass, with one abbreviation (below).
+
+**CI workflows**
+- Both workflows are path-filtered, have `contents: read`, `concurrency` with cancel-in-progress, timeouts, and one simulator with no matrix.
+- `rust.yml` paths match the Cargo workspace members.
+- One finding on macOS minutes (below).
+
+**Should fix (not blockers)**
+1. **Handoff-only pushes re-run the macOS job.**
+   - `ios.yml` uses `pull_request: paths: apps/ios/**`. For `pull_request` events GitHub evaluates the filter against the whole PR diff (base...head), not against the newest push.
+   - So every push to PR #10 re-runs the ~4-minute macOS job, billed 10× on GitHub Free. That includes ledger-only pushes: `011e045`, this review commit, and the UAT entries.
+   - Possible fix: a cheap Ubuntu gate job that diffs `github.event.before..github.sha` on `synchronize` and skips the macOS job when `apps/ios/**` and `ios.yml` are untouched.
+   - Cite: handoff Notes from analysis ("Keep pushes purposeful — macOS minutes are scarce") and the issue #9 technical frame (path-filtered CI).
+2. **A phone set to English shows English.**
+   - The catalog source language is `en` (`project.yml` `developmentLanguage: en`), so a Czech user whose phone runs in English sees English UI.
+   - Cite: R6 ("Flag: text that is not Czech") and `docs/workflow.md` PROJECT_NOTES ("User-facing text is Czech").
+   - It is not a blocker because the ticket's frame asked for English source. It is the implementer's open Question. Recommendation: keep English as the *source*, but restrict the bundle's localizations to `cs`, so the app runs in Czech whatever the phone's language. This is the operator's decision.
+3. **Abbreviated identifier `ScannerInfo` / `scannerInfo()`.** "Info" is not on the allowed list. Suggested name: `ScannerDetails`. Cite: `docs/workflow.md` PROJECT_NOTES (no abbreviations; allowed list). R5 states the same rule for Rust.
+4. **R8 debt needs a ticket.**
+   - `ReceiptConfirmationRequest` carries `reviewedFields` and `confirmedAt`, but not who confirmed or which fields were edited.
+   - Nothing is recorded today, because the sample provider drops the request, so this is not a violation yet.
+   - The storage/extraction ticket that first persists a confirmation must add both. Either confirm that an existing ticket names this, or file one. Cite: R8, `docs/design.md` (Verification).
+
+**Nits**
+- `01-ucty`: the scanner chip "DS-80W připraven" wraps to two lines (already in Notes back). The "Čeká na signál · papír si nech" status in Hotové wraps as well. In the design both sit on one line.
+- `05-ulozeno*`: the card shows the full legal name wrapped across two lines. The design uses "Hornbach Baumarkt CS". This comes from the sample data, not the layout.
+- `VerificationScreen` renders doubts only on line items. A doubt on merchant, date, payment or total would keep Potvrdit disabled with nothing to tap. This fails safe, so R8 still holds. Worth closing when extraction produces such doubts.
+- `VerificationScreen` shows a spinner forever when `receiptDetail(id:)` returns `nil`. That is harmless with sample data.
+- `ios.yml` runs `brew install xcodegen` on every run. A pinned release binary would be faster and reproducible.
+- `docs/workflow.md` already states "iOS 17 minimum" as a parameter, but the floor is still an open Question.
+
+**Looks good.** This is a tidy, well-layered skeleton. View models sit over a single provider protocol, the screens are close to the design, and accessibility is handled throughout (Dynamic Type, combined VoiceOver elements, 44 pt targets). R1 and R8 are enforced in the view model rather than only in the view, and both are covered by unit and UI tests.
+
 ## UAT
 
 (after review)
