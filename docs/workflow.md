@@ -26,10 +26,10 @@ declaration (`FLE-J3//t3/75`).
 - **PROJECT_NOTES:**
   - Read `docs/design.md` before writing code; the receipt lifecycle and the user-confirmation rule live there.
   - Rust edition 2024, 2-space indentation (`rustfmt.toml`).
-  - iOS: Swift 6 language mode, SwiftUI, iOS 17 minimum, 2-space indentation; the Xcode project is generated from `apps/ios/project.yml` and never committed. Source in English; user-facing text only through `Localizable.xcstrings` (dot-notation keys, Czech translations).
-  - No abbreviations in identifiers (`document`, not `doc`; `configuration`, not `config`; `error`, not `err`). Allowed: `id`, `url`, `vat`, `ocr`, `pdf`, `api`, `usb`, `crn`.
+  - iOS: Swift 6 language mode, SwiftUI, iOS 17 minimum, 2-space indentation; the Xcode project is generated from `apps/ios/project.yml` and never committed. Source in English; user-facing text only through `Localizable.xcstrings` (dot-notation keys, complete `en` and `cs`; the phone's language picks, English is the fallback).
+  - Identifiers may use commonly known abbreviations — ones a reader meets outside this codebase, such as `id`, `url`, `info`, `vat`, `ocr`, `pdf`, `api`, `usb`, `crn`, `wifi`. Shortenings made up for the code stay forbidden: `document`, not `doc`; `configuration`, not `config`; `repository`, not `repo`; `service`, not `svc`; `error`, not `err`.
   - Typed errors (`thiserror` in libraries); no `unwrap`/`expect` outside tests.
   - Minimal comments; doc comments on public items only; no section divider comments.
   - Commit messages: Conventional Commits, `type(scope): subject` (`FLE-2J//6p/uc` asks for a one-line summary).
-  - User-facing text is Czech. The people using the apps are not technical: messages are kind, specific, and never say "error".
+  - User-facing text is Czech on a Czech phone and English on any other (operator, #9). The people using the apps are not technical: messages are kind, specific, and never say "error".
   - Things that only show on the hardware (scanner, speaker, power cut) are verified in UAT in the car, not claimed from tests.
