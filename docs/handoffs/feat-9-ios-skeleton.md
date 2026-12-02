@@ -54,17 +54,17 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Rework after review (operator, 2026-12-02)
 
-- [ ] Language follows the phone: complete `en` values for every key in the String Catalog alongside `cs`; English is the fallback for every other language. Tests over both localizations (acceptance 7)
-- [ ] CI gate: a cheap Ubuntu job decides whether the macOS job runs — skip it when the push (`before..after` on `synchronize`, the full PR diff otherwise) touches nothing under `apps/ios/**` or `.github/workflows/ios.yml`; show it on this PR with a handoff-only push (acceptance 8)
-- [ ] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9)
-- [ ] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10)
-- [ ] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays.
+- [x] Language follows the phone: complete `en` values for every key in the String Catalog alongside `cs`; English is the fallback for every other language. Tests over both localizations (acceptance 7) — `34bc060` (no app change was needed: every key already had `en` and `cs`, and `en` is the development region; the tests now pin it), `0f87c77` (docs); CI pending
+- [x] CI gate: a cheap Ubuntu job decides whether the macOS job runs — skip it when the push (`before..after` on `synchronize`, the full PR diff otherwise) touches nothing under `apps/ios/**` or `.github/workflows/ios.yml`; show it on this PR with a handoff-only push (acceptance 8) — `e3597fa`; CI pending, and the handoff-only demonstration push follows once the code run is green
+- [x] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9) — `34bc060`, `34c6576`; CI pending
+- [x] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10) — `34c6576`; CI pending (screenshots `01-ucty`, `05-ulozeno*`)
+- [x] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays. — `0f87c77`
 
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
-- Q (2026-11-25): Scope alignment (handoff Scope vs issue #9 body) could not be checked — `gh` is not authenticated in the implementing session. Proceeded on the handoff Scope. Please confirm the issue body has not drifted.
+- Q (2026-11-25): ~~Scope alignment (handoff Scope vs issue #9 body) could not be checked — `gh` is not authenticated in the implementing session. Proceeded on the handoff Scope. Please confirm the issue body has not drifted.~~ — answered 2026-12-02: `gh api` now works here; the issue's "Change approved by the operator" section matches the rework Tasks and acceptance 7–10.
 - Q (2026-11-25): **Minimum iOS = 17.0** (proposed, per Notes). Reason: `@Observable`/Observation, `NavigationStack` paths and String Catalogs all work from 17; nothing here needs 18 or 26. Apple Foundation Models (iOS 26) will be gated at runtime by the extraction ticket, not by the deployment target. Confirm or change.
 - Q (2026-11-25): The String Catalog's source language is English (per the technical frame), so a phone set to English shows the English source values; a Czech phone shows the design's Czech. UI tests force `cs`. Should the app be Czech regardless of the phone's language (drop `en`, make `cs` the development region)?
 - Q (2026-11-25): Home-screen name chosen as `Účtenky` (cs) / `Receipts` (en), and bundle id `cz.zajdasoft.DatoReceipt` as a placeholder until the signing ticket. Confirm or name them.
@@ -83,6 +83,12 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - `090b028` refactor(ios): unambiguous tone colour helpers and font expressions
 - 2026-11-25: pushed; **CI results pending** — the orchestrator reads the `iOS` and `Rust` runs on PR #10. Rust commands (`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`) are green locally.
 - 2026-11-26: **CI green at `cd98eaa`** (reported by the orchestrator, which read the runs): iOS workflow run 45691782488, job "Simulator build and tests", every step succeeded (build + tests 3m52s, so all unit and UI tests passed on the first run); Rust workflow run 45691782563 succeeded. The `ios-screenshots` artifact (id 15059940123) holds all 8 PNGs: `01-ucty`, `02-skenovani`, `03-cteni`, `04-kontrola`, `04-kontrola-zkontrolovano`, `05-ulozeno`, `05-ulozeno-offline`, `06-skener`. The orchestrator viewed them and says they match the design.
+- 2026-12-02 rework:
+  - `34bc060` test(ios): language, confirmation-record and short-name tests for #9 rework (failing)
+  - `34c6576` feat(ios): confirmer and edited fields in the confirmation record; one-line chip and badge; short merchant name
+  - `e3597fa` ci(ios): skip the macOS job when a push leaves apps/ios untouched
+  - `0f87c77` docs(workflow): allow commonly known abbreviations; language follows the phone
+  - pushed together with this ledger entry; **CI results pending** (the orchestrator reads them). Expected: iOS run with the gate job reporting `ios=true` and the macOS job running all unit tests (new: `LocalizationTests`, two R8 tests) and 5 UI tests (new: English, German fallback), artifact with 9 PNGs (new `07-receipts-en`); Rust workflow not triggered (no Rust or `rust.yml` change), its last green run stays at `cd98eaa`.
 
 ## Notes back to analysis
 
@@ -94,6 +100,12 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - **Amounts and dates** are always formatted Czech-style (`cs_CZ`, Europe/Prague) whatever the phone's region — the receipts are Czech documents.
 - **Visual nit (2026-11-26, from the orchestrator's screenshot check):** on `01-ucty` the scanner chip "DS-80W připraven" wraps onto two lines. Left as is (no source changes in the completion step); the likely fix is `.fixedSize()`/`.lineLimit(1)` on the chip text, or letting the header's `ViewThatFits` fall back to the stacked layout sooner. Small follow-up or a UAT item.
 - **Open questions above stay open for the operator** (scope check against the issue, iOS 17 floor, Czech-only vs English source, display name / bundle id, the two controls with no behaviour yet, Xcode pin — the pin worked on this run).
+
+- **Rework notes (2026-12-02, implementer):**
+  - Language: nothing in the app had to change. The catalog already had complete `en` and `cs`, the development region is `en`, and iOS picks `cs` for a Czech phone and falls back to `en` for anything else. The new tests pin that (key sets equal, `Bundle.preferredLocalizations` for cs/en/de/sk, English R1 wording, UI tests in `en` and `de`).
+  - R8: `Confirmer` has one case, `deviceUser`. `recordEdit(of:)` is the hook the field-editing ticket will call; no editing UI exists yet, so it is reached only by tests today.
+  - Acceptance 10: the Hotové row falls back to a stacked layout when its text cannot fit side by side (large Dynamic Type), so the one-line badge never overflows the card. Sample "Lidl Česká republika" became "Lidl" to keep that row short like the design's.
+  - CI gate: the cancel-in-progress group moved from the workflow to the macOS job, so a handoff-only push (gate says skip) does not cancel a running build of real changes. Please check this on the demonstration push: the earlier run's macOS job must finish, not show "cancelled".
 
 ### Analysis, 2026-12-02 — operator decisions after the clean review
 
