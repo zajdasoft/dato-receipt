@@ -99,9 +99,34 @@ final class MainFlowUITests: XCTestCase {
     captureScreenshot(of: app, named: "05-ulozeno-offline")
   }
 
-  private func launchApp(extraArguments: [String] = []) -> XCUIApplication {
+  func testAnEnglishPhoneShowsTheEnglishInterface() {
+    continueAfterFailure = false
+    let app = launchApp(language: "en", locale: "en_GB")
+
+    let scanWithScanner = app.buttons[AccessibilityIdentifier.Receipts.scanWithScanner]
+    XCTAssertTrue(scanWithScanner.waitForExistence(timeout: timeout))
+    XCTAssertTrue(app.staticTexts["Receipts"].exists)
+    XCTAssertTrue(app.staticTexts["Scan with the scanner"].exists)
+    captureScreenshot(of: app, named: "07-receipts-en")
+  }
+
+  func testAnyOtherLanguageFallsBackToEnglish() {
+    continueAfterFailure = false
+    let app = launchApp(language: "de", locale: "de_DE")
+
+    let scanWithScanner = app.buttons[AccessibilityIdentifier.Receipts.scanWithScanner]
+    XCTAssertTrue(scanWithScanner.waitForExistence(timeout: timeout))
+    XCTAssertTrue(app.staticTexts["Receipts"].exists)
+    XCTAssertFalse(app.staticTexts["Účtenky"].exists)
+  }
+
+  private func launchApp(
+    language: String = "cs",
+    locale: String = "cs_CZ",
+    extraArguments: [String] = []
+  ) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(cs)", "-AppleLocale", "cs_CZ"] + extraArguments
+    app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extraArguments
     app.launch()
     return app
   }

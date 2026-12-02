@@ -39,7 +39,7 @@ final class ReceiptListViewModelTests: XCTestCase {
     await viewModel.load()
 
     XCTAssertEqual(viewModel.toReviewHeading.key, "receipts.section.toReview %lld")
-    XCTAssertEqual(CzechCatalog.text(forKey: viewModel.toReviewHeading.key), "Ke kontrole · %lld")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: viewModel.toReviewHeading.key, language: "cs"), "Ke kontrole · %lld")
   }
 
   func testScannerChipNamesTheReadyScanner() async {

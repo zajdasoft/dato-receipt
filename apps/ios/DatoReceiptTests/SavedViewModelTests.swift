@@ -7,23 +7,23 @@ final class SavedViewModelTests: XCTestCase {
   func testOfflineSaveTellsTheUserToKeepThePaper() {
     let viewModel = SavedViewModel(saved: SavedReceipt(receipt: receipt, outcome: .storedOnPhoneOnly))
 
-    XCTAssertEqual(CzechCatalog.text(forKey: viewModel.title.key), "Uloženo v telefonu.")
-    XCTAssertEqual(CzechCatalog.text(forKey: viewModel.message.key), "Nahraju, až bude signál. Papír si zatím nech.")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: viewModel.title.key, language: "cs"), "Uloženo v telefonu.")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: viewModel.message.key, language: "cs"), "Nahraju, až bude signál. Papír si zatím nech.")
     XCTAssertEqual(viewModel.messageTone, .attention)
   }
 
   func testOfflineSaveNeverSaysThePaperCanBeThrownAway() {
     let viewModel = SavedViewModel(saved: SavedReceipt(receipt: receipt, outcome: .storedOnPhoneOnly))
 
-    XCTAssertFalse((CzechCatalog.text(forKey: viewModel.title.key) ?? "").contains("vyhodit"))
-    XCTAssertFalse((CzechCatalog.text(forKey: viewModel.message.key) ?? "").contains("vyhodit"))
+    XCTAssertFalse((LocalizationCatalog.text(forKey: viewModel.title.key, language: "cs") ?? "").contains("vyhodit"))
+    XCTAssertFalse((LocalizationCatalog.text(forKey: viewModel.message.key, language: "cs") ?? "").contains("vyhodit"))
   }
 
   func testUploadedSaveSaysThePaperCanBeThrownAway() {
     let viewModel = SavedViewModel(saved: SavedReceipt(receipt: receipt, outcome: .storedAndUploaded))
 
-    XCTAssertEqual(CzechCatalog.text(forKey: viewModel.title.key), "Uloženo.\nPapír můžeš vyhodit.")
-    XCTAssertEqual(CzechCatalog.text(forKey: viewModel.message.key), "Sken i ISDOC jsou v telefonu a na OneDrive.")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: viewModel.title.key, language: "cs"), "Uloženo.\nPapír můžeš vyhodit.")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: viewModel.message.key, language: "cs"), "Sken i ISDOC jsou v telefonu a na OneDrive.")
     XCTAssertEqual(viewModel.messageTone, .secondary)
   }
 }

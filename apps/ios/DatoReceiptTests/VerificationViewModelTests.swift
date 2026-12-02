@@ -63,9 +63,41 @@ final class VerificationViewModelTests: XCTestCase {
 
     XCTAssertEqual(saved?.outcome, .storedOnPhoneOnly)
     XCTAssertEqual(saved?.receipt.id, "test-receipt")
+    XCTAssertEqual(saved?.receipt.merchantName, "Test Merchant")
     let confirmations = await provider.confirmations
     XCTAssertEqual(confirmations.map(\.receiptId), ["test-receipt"])
     XCTAssertEqual(confirmations.first?.reviewedFields, [.lineItem(2)])
+  }
+
+  func testConfirmationRecordsWhoConfirmedAndThatNothingWasEdited() async {
+    let provider = FakeReceiptDataProvider(detail: TestReceipts.detail(doubtfulLineItemIds: [2]))
+    let viewModel = VerificationViewModel(receiptId: "test-receipt", provider: provider)
+    await viewModel.load()
+    viewModel.markReviewed(.lineItem(2))
+
+    _ = await viewModel.confirm()
+
+    let confirmation = await provider.confirmations.first
+    XCTAssertEqual(confirmation?.confirmedBy, .deviceUser)
+    XCTAssertEqual(confirmation?.editedFields, [])
+    XCTAssertEqual(confirmation?.reviewedFields, [.lineItem(2)])
+  }
+
+  func testConfirmationRecordsWhichFieldsWereEdited() async {
+    let provider = FakeReceiptDataProvider(detail: TestReceipts.detail(doubtfulLineItemIds: [2]))
+    let viewModel = VerificationViewModel(receiptId: "test-receipt", provider: provider)
+    await viewModel.load()
+
+    viewModel.recordEdit(of: .lineItem(2))
+    viewModel.recordEdit(of: .date)
+    XCTAssertTrue(viewModel.canConfirm)
+
+    _ = await viewModel.confirm()
+
+    let confirmation = await provider.confirmations.first
+    XCTAssertEqual(confirmation?.confirmedBy, .deviceUser)
+    XCTAssertEqual(confirmation?.editedFields, [.lineItem(2), .date])
+    XCTAssertEqual(confirmation?.reviewedFields, [.lineItem(2)])
   }
 
   func testDoubtfulFieldIsHighlightedOnlyUntilReviewed() async {

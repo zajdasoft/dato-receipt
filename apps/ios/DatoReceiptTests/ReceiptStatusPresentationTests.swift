@@ -11,7 +11,7 @@ final class ReceiptStatusPresentationTests: XCTestCase {
     ]
 
     for status in ReceiptStatus.allCases {
-      XCTAssertEqual(CzechCatalog.text(forKey: status.label.key), expected[status], "\(status)")
+      XCTAssertEqual(LocalizationCatalog.text(forKey: status.label.key, language: "cs"), expected[status], "\(status)")
     }
   }
 
@@ -24,9 +24,9 @@ final class ReceiptStatusPresentationTests: XCTestCase {
 
   func testOnlyAReceiptWaitingForUploadAsksToKeepThePaper() {
     for status in ReceiptStatus.allCases where status != .storedOnPhone {
-      let label = CzechCatalog.text(forKey: status.label.key) ?? ""
+      let label = LocalizationCatalog.text(forKey: status.label.key, language: "cs") ?? ""
       XCTAssertFalse(label.contains("papír"), "\(status)")
     }
-    XCTAssertFalse((CzechCatalog.text(forKey: ReceiptStatus.uploaded.label.key) ?? "").contains("vyhodit"))
+    XCTAssertFalse((LocalizationCatalog.text(forKey: ReceiptStatus.uploaded.label.key, language: "cs") ?? "").contains("vyhodit"))
   }
 }
