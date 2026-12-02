@@ -32,7 +32,7 @@ struct SampleReceiptDataProvider: ReceiptDataProvider {
       ),
       ReceiptSummary(
         id: "sample-groceries",
-        merchantName: "Lidl Česká republika",
+        merchantName: "Lidl",
         capturedAt: Self.pragueDate(year: 2026, month: 10, day: 12, hour: 17, minute: 2),
         total: Money(minorUnits: 31_290),
         status: .storedOnPhone
@@ -85,6 +85,7 @@ struct SampleReceiptDataProvider: ReceiptDataProvider {
   private static let hornbach = ReceiptDetail(
     id: hornbachReceiptId,
     merchantName: "Hornbach Baumarkt CS spol. s r.o.",
+    merchantShortName: "Hornbach Baumarkt CS",
     companyNumber: "47117559",
     isCompanyVerified: true,
     issuedAt: pragueDate(year: 2026, month: 10, day: 14, hour: 18, minute: 21),

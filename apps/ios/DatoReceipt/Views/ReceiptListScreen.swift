@@ -73,6 +73,8 @@ struct ReceiptListScreen: View {
           Text(chipText)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
         .padding(.horizontal, 14)
         .frame(minHeight: Theme.minimumTapSize)
@@ -196,28 +198,50 @@ private struct DoneReceiptRow: View {
   let row: ReceiptRow
 
   var body: some View {
-    HStack(alignment: .center, spacing: 12) {
-      VStack(alignment: .leading, spacing: 3) {
-        Text(row.title)
-          .font(.subheadline.weight(.medium))
-        Text(row.subtitle)
-          .font(.footnote)
-          .foregroundStyle(Theme.tertiaryText)
-      }
-      Spacer(minLength: 12)
-      VStack(alignment: .trailing, spacing: 5) {
-        if let amount = row.amount {
-          Text(amount)
-            .font(.subheadline.weight(.medium))
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: 12) {
+        identity
+        Spacer(minLength: 12)
+        VStack(alignment: .trailing, spacing: 5) {
+          amount
+          status
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         }
-        Text(row.status.label)
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(Theme.toneForeground(row.status.tone))
-          .multilineTextAlignment(.trailing)
       }
+      VStack(alignment: .leading, spacing: 5) {
+        identity
+        amount
+        status
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.vertical, 14)
     .padding(.horizontal, 16)
     .accessibilityElement(children: .combine)
+  }
+
+  private var identity: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(row.title)
+        .font(.subheadline.weight(.medium))
+      Text(row.subtitle)
+        .font(.footnote)
+        .foregroundStyle(Theme.tertiaryText)
+    }
+  }
+
+  @ViewBuilder
+  private var amount: some View {
+    if let amount = row.amount {
+      Text(amount)
+        .font(.subheadline.weight(.medium))
+    }
+  }
+
+  private var status: some View {
+    Text(row.status.label)
+      .font(.caption.weight(.semibold))
+      .foregroundStyle(Theme.toneForeground(row.status.tone))
   }
 }

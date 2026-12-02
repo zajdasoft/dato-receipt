@@ -71,7 +71,10 @@ struct VatBreakdown: Hashable, Sendable, Identifiable {
 /// The extracted receipt the user verifies before confirming it.
 struct ReceiptDetail: Hashable, Sendable {
   let id: String
+  /// The legal name, as the register has it.
   let merchantName: String
+  /// The name people know the shop by, as lists and cards show it.
+  let merchantShortName: String
   let companyNumber: String
   let isCompanyVerified: Bool
   let issuedAt: Date
@@ -83,15 +86,24 @@ struct ReceiptDetail: Hashable, Sendable {
   let doubtfulFields: [DoubtfulField]
 
   func summary(status: ReceiptStatus) -> ReceiptSummary {
-    ReceiptSummary(id: id, merchantName: merchantName, capturedAt: issuedAt, total: total, status: status)
+    ReceiptSummary(id: id, merchantName: merchantShortName, capturedAt: issuedAt, total: total, status: status)
   }
 }
 
-/// What the user vouched for when confirming a receipt.
+/// Who vouched for a receipt.
+enum Confirmer: Hashable, Sendable {
+  /// The person using this phone; stands in until the app has accounts.
+  case deviceUser
+}
+
+/// What the user vouched for when confirming a receipt: who, when, which
+/// doubtful fields they looked at and which fields they changed (R8).
 struct ReceiptConfirmationRequest: Hashable, Sendable {
   let receiptId: String
-  let reviewedFields: Set<ReceiptField>
+  let confirmedBy: Confirmer
   let confirmedAt: Date
+  let reviewedFields: Set<ReceiptField>
+  let editedFields: Set<ReceiptField>
 }
 
 /// Where a confirmed receipt ended up.

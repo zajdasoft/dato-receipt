@@ -9,13 +9,16 @@ final class VerificationViewModel {
   let receiptId: String
   private(set) var receipt: ReceiptDetail?
   private(set) var reviewedFields: Set<ReceiptField> = []
+  private(set) var editedFields: Set<ReceiptField> = []
   private(set) var isConfirming = false
 
   private let provider: any ReceiptDataProvider
+  private let confirmer: Confirmer
 
-  init(receiptId: String, provider: any ReceiptDataProvider) {
+  init(receiptId: String, provider: any ReceiptDataProvider, confirmer: Confirmer = .deviceUser) {
     self.receiptId = receiptId
     self.provider = provider
+    self.confirmer = confirmer
   }
 
   var pendingDoubtfulFields: [DoubtfulField] {
@@ -59,6 +62,15 @@ final class VerificationViewModel {
     reviewedFields.insert(field)
   }
 
+  /// Records that the user changed `field`; changing a doubtful field also reviews it.
+  func recordEdit(of field: ReceiptField) {
+    guard receipt != nil else {
+      return
+    }
+    markReviewed(field)
+    editedFields.insert(field)
+  }
+
   func itemTitle(_ item: LineItem) -> LocalizedStringResource {
     guard item.quantity > 1 else {
       return LocalizedStringResource("verification.item.single \(item.name)")
@@ -74,7 +86,13 @@ final class VerificationViewModel {
     }
     isConfirming = true
     defer { isConfirming = false }
-    let request = ReceiptConfirmationRequest(receiptId: receipt.id, reviewedFields: reviewedFields, confirmedAt: Date())
+    let request = ReceiptConfirmationRequest(
+      receiptId: receipt.id,
+      confirmedBy: confirmer,
+      confirmedAt: Date(),
+      reviewedFields: reviewedFields,
+      editedFields: editedFields
+    )
     let outcome = await provider.confirmReceipt(request)
     return SavedReceipt(receipt: receipt.summary(status: outcome.resultingStatus), outcome: outcome)
   }
