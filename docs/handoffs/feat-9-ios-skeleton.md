@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** completed
+**Status:** in-progress
 
 ## Scope (from issue body)
 
@@ -52,6 +52,14 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] `docs/workflow.md` iOS commands; README/AGENTS map if paths change — `b0fab31`
 - [x] CI green on the PR: iOS workflow (build, unit + UI tests, `ios-screenshots` artifact) and Rust workflow — ~~**pending**~~ green at `cd98eaa` (2026-11-26, reported by the orchestrator; see Commit log) (added 2026-11-25: no Xcode in the cloud session and `gh` unauthenticated; the orchestrator reads the runs and sends failing logs back)
 
+### Rework after review (operator, 2026-12-02)
+
+- [ ] Language follows the phone: complete `en` values for every key in the String Catalog alongside `cs`; English is the fallback for every other language. Tests over both localizations (acceptance 7)
+- [ ] CI gate: a cheap Ubuntu job decides whether the macOS job runs — skip it when the push (`before..after` on `synchronize`, the full PR diff otherwise) touches nothing under `apps/ios/**` or `.github/workflows/ios.yml`; show it on this PR with a handoff-only push (acceptance 8)
+- [ ] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9)
+- [ ] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10)
+- [ ] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays.
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -86,6 +94,16 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - **Amounts and dates** are always formatted Czech-style (`cs_CZ`, Europe/Prague) whatever the phone's region — the receipts are Czech documents.
 - **Visual nit (2026-11-26, from the orchestrator's screenshot check):** on `01-ucty` the scanner chip "DS-80W připraven" wraps onto two lines. Left as is (no source changes in the completion step); the likely fix is `.fixedSize()`/`.lineLimit(1)` on the chip text, or letting the header's `ViewThatFits` fall back to the stacked layout sooner. Small follow-up or a UAT item.
 - **Open questions above stay open for the operator** (scope check against the issue, iOS 17 floor, Czech-only vs English source, display name / bundle id, the two controls with no behaviour yet, Xcode pin — the pin worked on this run).
+
+### Analysis, 2026-12-02 — operator decisions after the clean review
+
+The operator answered the open questions and moved should-fix 1–5 into this ticket (issue #9 body updated, section "Change approved by the operator"):
+- Language: follow the phone's language, English fallback (resolves the implementer's question and review should-fix 2).
+- Minimum iOS 17, display name and bundle id `cz.zajdasoft.DatoReceipt`: confirmed.
+- Abbreviations: commonly known ones allowed (`info`, `url`); review should-fix 3 (`ScannerInfo`) is dropped, `docs/workflow.md` to be updated.
+- Should-fix 1 (CI gate), 4 (R8 confirmer and edited fields) and 5 (one-line chips, short merchant name) are new Tasks above.
+- Not decided yet, leave as is: "Celý sken" and "Připojit skener k síti" without behaviour; design back links vs system navigation and swipe-back.
+- PR goes back to draft; implementer and reviewer re-run, reviewer un-drafts again.
 
 ## Review
 
