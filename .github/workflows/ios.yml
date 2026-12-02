@@ -14,15 +14,73 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  changes:
+    name: Decide whether iOS changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The paths filter above sees the whole pull request, so every push to an
+      # iOS pull request would wake the macOS runner. This job looks only at what
+      # the triggering push changed (before..after on synchronize and on push to
+      # main; the full pull request diff when it is opened or reopened) and lets
+      # the macOS job run only when apps/ios/** or this workflow changed. When it
+      # cannot tell (first push, force push, missing commit), it runs the job.
+      - name: Diff the push
+        id: diff
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PULL_REQUEST_ACTION: ${{ github.event.action }}
+          BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          PULL_REQUEST_BASE: ${{ github.event.pull_request.base.sha }}
+          PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          range=""
+          if [ "$EVENT_NAME" = "push" ]; then
+            base="$BEFORE"; head="$PUSH_AFTER"; separator=".."
+          elif [ "$EVENT_NAME" = "pull_request" ] && [ "$PULL_REQUEST_ACTION" = "synchronize" ]; then
+            base="$BEFORE"; head="$PULL_REQUEST_HEAD"; separator=".."
+          else
+            base="$PULL_REQUEST_BASE"; head="$PULL_REQUEST_HEAD"; separator="..."
+          fi
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${base}^{commit}" 2>/dev/null \
+            && git cat-file -e "${head}^{commit}" 2>/dev/null; then
+            range="${base}${separator}${head}"
+          fi
+          if [ -z "$range" ]; then
+            echo "Cannot tell what changed; running the iOS job."
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed=$(git diff --name-only "$range")
+          echo "Changed in $range:"
+          echo "$changed"
+          if grep -qE '^(apps/ios/|\.github/workflows/ios\.yml$)' <<< "$changed"; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Nothing under apps/ios or ios.yml changed; the macOS job is skipped."
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+          fi
+
   build-and-test:
     name: Simulator build and tests
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-15
     timeout-minutes: 45
+    # Job-level, so a skipped run never cancels a running build of real changes.
+    concurrency:
+      group: ios-build-${{ github.ref }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: apps/ios
