@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -54,10 +54,10 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Rework after review (operator, 2026-12-02)
 
-- [x] Language follows the phone: complete `en` values for every key in the String Catalog alongside `cs`; English is the fallback for every other language. Tests over both localizations (acceptance 7) — `34bc060` (no app change was needed: every key already had `en` and `cs`, and `en` is the development region; the tests now pin it), `0f87c77` (docs); CI pending
-- [x] CI gate: a cheap Ubuntu job decides whether the macOS job runs — skip it when the push (`before..after` on `synchronize`, the full PR diff otherwise) touches nothing under `apps/ios/**` or `.github/workflows/ios.yml`; show it on this PR with a handoff-only push (acceptance 8) — `e3597fa`; CI pending, and the handoff-only demonstration push follows once the code run is green
-- [x] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9) — `34bc060`, `34c6576`; CI pending
-- [x] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10) — `34c6576`; CI pending (screenshots `01-ucty`, `05-ulozeno*`)
+- [x] Language follows the phone: complete `en` values for every key in the String Catalog alongside `cs`; English is the fallback for every other language. Tests over both localizations (acceptance 7) — `34bc060` (no app change was needed: every key already had `en` and `cs`, and `en` is the development region; the tests now pin it), `0f87c77` (docs); ~~CI pending~~ green at `015b32c` (2026-12-03)
+- [x] CI gate: a cheap Ubuntu job decides whether the macOS job runs — skip it when the push (`before..after` on `synchronize`, the full PR diff otherwise) touches nothing under `apps/ios/**` or `.github/workflows/ios.yml`; show it on this PR with a handoff-only push (acceptance 8) — `e3597fa`; ~~CI pending~~ green at `015b32c` (gate `ios=true`, macOS ran); the handoff-only demonstration push is the commit carrying this line (2026-12-03), orchestrator to confirm the macOS job shows "skipped" with the workflow green
+- [x] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9) — `34bc060`, `34c6576`; ~~CI pending~~ green at `015b32c` (2026-12-03)
+- [x] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10) — `34c6576`; ~~CI pending~~ green at `015b32c`, screenshots checked by the orchestrator (2026-12-03)
 - [x] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays. — `0f87c77`
 
 ## Questions
@@ -88,7 +88,9 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - `34c6576` feat(ios): confirmer and edited fields in the confirmation record; one-line chip and badge; short merchant name
   - `e3597fa` ci(ios): skip the macOS job when a push leaves apps/ios untouched
   - `0f87c77` docs(workflow): allow commonly known abbreviations; language follows the phone
-  - pushed together with this ledger entry; **CI results pending** (the orchestrator reads them). Expected: iOS run with the gate job reporting `ios=true` and the macOS job running all unit tests (new: `LocalizationTests`, two R8 tests) and 5 UI tests (new: English, German fallback), artifact with 9 PNGs (new `07-receipts-en`); Rust workflow not triggered (no Rust or `rust.yml` change), its last green run stays at `cd98eaa`.
+  - pushed together with this ledger entry; **CI results pending** (the orchestrator reads them). Expected: iOS run with the gate job reporting `ios=true` and the macOS job running all unit tests (new: `LocalizationTests`, two R8 tests) and 5 UI tests (new: English, German fallback), artifact with 9 PNGs (new `07-receipts-en`); Rust workflow not triggered (no Rust or `rust.yml` change), ~~its last green run stays at `cd98eaa`~~ — correction 2026-12-03: it did run, because the `pull_request` paths filter sees the whole PR diff, which adds `rust.yml`.
+- 2026-12-03: **CI green at `015b32c`** (reported by the orchestrator, which read the runs): iOS run 46970865100, "Decide whether iOS changed" success and "Simulator build and tests" success (all unit and UI tests, including `LocalizationTests`, the R8 tests and the English/German UI tests); Rust run 46970865027 "fmt, clippy, tests" success. Artifact `ios-screenshots` (id 15653714932) holds 9 PNGs including `07-receipts-en`. Orchestrator's check: on `01-ucty` the chip "DS-80W připraven" and "Čeká na signál · papír si nech" are each on one line; `05-ulozeno` and `05-ulozeno-offline` show "Hornbach Baumarkt CS"; the English screen is correct.
+- 2026-12-03: this ledger-only commit is the **acceptance-8 demonstration push**: the gate should report `ios=false` and the macOS job "skipped", with the workflow green. Orchestrator to confirm.
 
 ## Notes back to analysis
 
