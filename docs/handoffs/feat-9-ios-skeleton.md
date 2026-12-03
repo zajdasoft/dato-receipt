@@ -207,6 +207,110 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 
 **Looks good.** This is a tidy, well-layered skeleton. View models sit over a single provider protocol, the screens are close to the design, and accessibility is handled throughout (Dynamic Type, combined VoiceOver elements, 44 pt targets). R1 and R8 are enforced in the view model rather than only in the view, and both are covered by unit and UI tests.
 
+### Review (2026-12-03), round 2 at `ea4c501` (rework `4806c08..ea4c501`)
+
+**Verdict: clean pass, no blockers, no security findings.** As instructed, this session does not touch labels, the PR body or draft state. Should-fix 2 below (the PR body's Evidence) has to be done before UAT.
+
+**Evidence used.**
+- iOS run 46970865100 at `015b32c`, the last commit that changes code. The gate job "Decide whether iOS changed" succeeded and so did "Simulator build and tests".
+- Rust run 46970865027 at `015b32c` succeeded.
+- At `ea4c501` (handoff only), iOS run 47091943512: the gate succeeded, "Simulator build and tests" was **skipped**, and the workflow is green. Rust run 47091944022 succeeded.
+- For contrast, iOS run 46970194644 at `49f9685` (handoff only, before the gate existed) woke the macOS job.
+- I read all check runs myself through `gh api`.
+- Locally on `ea4c501`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` are all green.
+- No `FOUNDATIONAL_PATHS` were touched.
+- I viewed the screenshots `01-ucty`, `05-ulozeno`, `05-ulozeno-offline` and `07-receipts-en` from artifact 15653714932.
+
+**Round-1 should-fix items**
+- 1 (handoff-only pushes wake macOS): **resolved** by `e3597fa`.
+  - The gate diffs `before..head` on `synchronize` and on push to `main`, and the full PR diff otherwise.
+  - When it cannot tell what changed (zero sha, missing commit, fork), it runs the macOS job. That is a safe default.
+  - It is demonstrated on `ea4c501`.
+- 2 (language): **resolved**.
+  - `en` and `cs` carry the same complete key set. The development region is `en`.
+  - `LocalizationTests` pins cs→cs and en/de/sk→en. The UI tests in `en` and `de` show the English UI.
+- 3 (`ScannerInfo`): **dropped by the operator.** `docs/workflow.md` PROJECT_NOTES now reads: "Identifiers may use commonly known abbreviations — … such as `id`, `url`, `info`, … Shortenings made up for the code stay forbidden" (`0f87c77`).
+- 4 (R8 who and which fields were edited): **resolved at model level** by `34c6576`.
+  - `ReceiptConfirmationRequest` now carries `confirmedBy: Confirmer` (`.deviceUser`), `confirmedAt`, `reviewedFields` and `editedFields`.
+  - Two unit tests cover it.
+- 5 (one-line chip and badge, short merchant name): **resolved**.
+  - On `01-ucty`, "DS-80W připraven" and "Čeká na signál · papír si nech" are each on one line.
+  - `05-ulozeno*` show "Hornbach Baumarkt CS".
+  - The `ViewThatFits` fallback keeps large Dynamic Type from overflowing the row.
+
+**Core rules**
+- B1 (tests): pass.
+  - CI is green at the last code commit, and Rust is green locally.
+  - New behaviour is tested: `LocalizationTests` (4), two R8 tests in `VerificationViewModelTests`, a short-name assertion, and the English and German UI tests.
+- B2 (handoff and commits): pass.
+  - `Status: completed`. All five rework Tasks are ticked, and their hashes (`34bc060`, `34c6576`, `e3597fa`, `0f87c77`) match `4806c08..HEAD`.
+  - `49f9685`, `015b32c` and `ea4c501` are handoff-only.
+  - No commit does work that no Task describes. Every touched file is inside the rework Scope.
+  - Handoff and issue agree on the added scope. There is a small presentation gap; see the nits.
+- B3 (secrets): pass. Nothing new.
+- B4 (branches and PRs): pass. There is one branch, `feat/9-ios-skeleton`, at `ea4c501`, and one PR, #10 (open, draft).
+
+**Project rules**
+- R1: pass.
+  - The English copy keeps the split. "throw the paper away" appears only on the online title. Offline says "Keep the paper for now", and the badge says "keep the paper".
+  - Both are unit-tested in English as well as Czech.
+- R2, R3, R5, R9: not triggered. There is no persistence and no Rust or scanner diff. Rust fmt and clippy are green.
+- R4: pass. Tests still use `FakeReceiptDataProvider`.
+- R6: pass on the copy. The catalog has no "error", "chyba", "fail" or "wrong", and the English is kind. One rule-text finding below.
+- R7: should-fix below (the PR body is stale).
+- R8: pass.
+  - Gating is unchanged.
+  - The confirmation now records who, when, the reviewed fields and the edited fields.
+  - `recordEdit(of:)` also reviews a doubtful field, and the edit is recorded.
+
+**Acceptance**
+- 1: met (run 46970865100).
+- 2: met (9 PNGs).
+- 3: still met.
+- 4: met (runs 46970865027 and 47091944022).
+- 5: met. The new view code adds no literals.
+- 7: met (unit and UI tests over cs, en, de and sk).
+- 8: met (run 47091943512, macOS job skipped and workflow green).
+- 9: met (unit tests).
+- 10: met (screenshots).
+
+**Rust workflow on a handoff-only push:** acceptable.
+- It runs because the `pull_request` paths filter sees the whole PR diff, and that diff adds `rust.yml`.
+- It costs about 45 s of Linux time, billed 1×. It stops happening once this PR merges.
+- No action is needed.
+
+**Should fix (not blockers)**
+1. **R6 still says "Czech only".**
+   - `docs/review-rules.md` R6 flags "text that is not Czech". `docs/workflow.md` now says Czech on a Czech phone and English on any other.
+   - The rule file is project-owned and outside this ticket's Scope. The operator or cowork should reword R6 to "not in the phone's language (cs, en fallback)" so later reviews don't flag the English catalog.
+   - Cite: R6, `docs/workflow.md` PROJECT_NOTES, issue #9 "Change approved by the operator".
+2. **The PR body does not show the rework result.**
+   - Evidence still cites `cd98eaa` / run 45691782488 and 8 screenshots. The rework changed what the user sees: the one-line chip and badge, the short name and the English UI.
+   - "What changed" still says "Czech user-facing text … English source", and it lists should-fix 1–5 as follow-ups although they are now done.
+   - Evidence should point at run 46970865100 / artifact 15653714932 (9 PNGs) and the gate demonstration run 47091943512.
+   - The orchestrator does this; the reviewer was told not to edit the body. Cite: R7.
+3. **A green head no longer proves the iOS code is green.**
+   - On `synchronize` the gate looks only at the newest push. If a push that touches iOS goes red and a handoff-only push follows, the PR head shows the workflow green with macOS "skipped".
+   - The real signal lives on the last commit that touched `apps/ios/**`. This review read it there (`015b32c`).
+   - The operator chose these semantics (acceptance 8), so the cheap fix is one line in `docs/workflow.md`'s CI parameter: "the iOS signal for a PR is the run of its last commit touching `apps/ios/**` or `ios.yml`".
+   - Cite: B1, acceptance 8.
+
+**Nits**
+- The handoff's `### Acceptance` still lists only 1–5. Criteria 7–10 live in the issue, the rework Tasks and the Analysis note. The issue's numbering skips 6. Cite: B2 (Scope agreement).
+- The job-level `concurrency` claim was not exercised. The implementer said a skipped run never cancels a running build, but the `015b32c` run had finished (2026-12-02 21:14) long before `ea4c501` was pushed (2026-12-03 11:02). It is harmless, but unverified.
+- `recordEdit(of:)` has no production caller until the field-editing ticket, and `editedFields` is always empty in the app today. This is stated in Notes back. The ticket that adds editing must call it.
+- Round-1 nits still open, and out of this rework's scope:
+  - Doubts render only on line items.
+  - The Kontrola spinner never stops on `nil`.
+  - `brew install xcodegen` runs on every build.
+
+**Operator decisions**
+- R6 wording (should-fix 1).
+- Accept or document the gate's "newest push only" semantics (should-fix 3).
+- Still undecided from 2026-12-02, to settle in UAT or later: "Celý sken" and "Připojit skener k síti" have no behaviour, and the design's back links replace system navigation and swipe-back.
+
+**Looks good.** The rework is small and well aimed. The gate fails safe when it cannot see the range. The R8 record is a plain value type the storage ticket can persist as is. The language decision is pinned by tests rather than assumed.
+
 ## UAT
 
 (after review)
