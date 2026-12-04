@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** completed
+**Status:** in-progress
 
 ## Scope (from issue body)
 
@@ -59,6 +59,11 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] R8: the confirmation record carries who confirmed (the device's user until accounts exist) and which fields were edited; unit test (acceptance 9) — `34bc060`, `34c6576`; ~~CI pending~~ green at `015b32c` (2026-12-03)
 - [x] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10) — `34c6576`; ~~CI pending~~ green at `015b32c`, screenshots checked by the orchestrator (2026-12-03)
 - [x] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays. — `0f87c77`
+
+### Rework from UAT on TestFlight (operator, 2026-12-04)
+
+- [ ] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11)
+- [ ] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact
 
 ## Questions
 
@@ -118,6 +123,10 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 - Should-fix 1 (CI gate), 4 (R8 confirmer and edited fields) and 5 (one-line chips, short merchant name) are new Tasks above.
 - Not decided yet, leave as is: "Celý sken" and "Připojit skener k síti" without behaviour; design back links vs system navigation and swipe-back.
 - PR goes back to draft; implementer and reviewer re-run, reviewer un-drafts again.
+
+### Analysis, 2026-12-04 — UAT on the phone
+
+The operator installed build 0.1.0 (5) from TestFlight (built from `feat/11-testflight`, stacked on this branch) and asked for dark mode in this PR ("it is almost midnight"). Issue #9 body updated ("Change approved by the operator (2026-12-04, UAT on TestFlight)", acceptance 11). After this rework is green and reviewed, `feat/9-ios-skeleton` is merged into `feat/11-testflight` so a new TestFlight build carries it.
 
 ## Review
 
