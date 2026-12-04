@@ -43,6 +43,8 @@ Out of scope: CarPlay scene/entitlement, App Store submission, external testers,
 
 Upload not yet run: waiting for the Team ID and the operator's go (2026-12-04).
 
+CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green — simulator build and all tests including the three `AppIdentityTests` with bundle id `com.zajdasoft.dato.receipt` and the merged Info.plist; TestFlight run 47401993520 (`push`) green — preflight posted the "TestFlight upload skipped" notice for `TEAMID_PENDING`, upload job skipped. Task 1 now waits only for the real Team ID.
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -58,6 +60,7 @@ Upload not yet run: waiting for the Team ID and the operator's go (2026-12-04).
 - `066ad9b` feat(ios): declare ITSAppUsesNonExemptEncryption = NO
 - `926c3ab` ci(ios): TestFlight workflow: archive, sign with the API key, upload
 - `dc02a46` docs(ios): TestFlight workflow, bundle id and the secrets it needs
+- `1d670b7` chore(handoff): #11 tasks, questions and notes; upload pending Team ID
 
 ## Notes back to analysis
 
