@@ -54,6 +54,9 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - iOS run 47405379125 (`c260fb6`): **simulator job failed** on `MainFlowUITests.testAnyOtherLanguageFallsBackToEnglish()`. Root cause from the `ios-xcresult` artifact (TestIssues): `Failed to terminate com.zajdasoft.dato.receipt:4524: Failed to terminate com.zajdasoft.dato.receipt:0` after 62 s inside `XCUIApplication.launch()` — XCTest could not stop the instance left by the previous UI test. No assertion of the test failed; all unit, localization, icon and identity tests passed. Simulator/XCTest flake, not localization; the test is left unchanged and re-checked on the next run.
 - iOS run 47407439038 (`862e863`): green (macOS job skipped — no `apps/ios` change).
 - TestFlight run 47407429081 (build 3): archive and cloud signing **worked**; the export reached App Store Connect and **validation rejected** it: (1) `Invalid bundle. No orientations were specified in the com.zajdasoft.dato.receipt bundle.` (2) `SDK version issue. This app was built with the iOS 18.5 SDK. iOS and iPadOS apps must be built with the iOS 26 SDK or later, included in Xcode 26 or later`. Fix attempt 2 (last, approved by the coordinator): test `b1b67b2`, plain `UISupportedInterfaceOrientations` = portrait `5444fb6` (iPhone-only was already `TARGETED_DEVICE_FAMILY 1`), Xcode 26.3 in both workflows + simulator on the iOS 26 runtime `2dede15`.
+- TestFlight run 47408159842 (build 4, `83e0a5b`): Xcode 26.3 / SDK 26.2 cleared the SDK error; validation still rejected: `Invalid bundle. The “UIInterfaceOrientationPortrait” orientations were provided for the UISupportedInterfaceOrientations Info.plist key in the com.zajdasoft.dato.receipt bundle, but you need to include all of the “UIInterfaceOrientationPortrait,UIInterfaceOrientationPortraitUpsideDown,UIInterfaceOrientationLandscapeLeft,UIInterfaceOrientationLandscapeRight” orientations to support iPad multitasking.`
+- iOS run 47408172824 (`83e0a5b`, Xcode 26.3, iOS 26.2 simulator): failed on exactly one of 33 tests — `testTheAppIsIPhoneOnlyInPortrait()`: `XCTAssertEqual failed: ("Optional([1, 2])") is not equal to ("Optional([1])")` (read from the `ios-xcresult` artifact). All UI tests passed; the earlier "Failed to terminate" flake did not recur. Root cause of both: XcodeGen's iOS application target preset sets `TARGETED_DEVICE_FAMILY 1,2` on the target, overriding the project-level `"1"`.
+- Fix attempt 3 (approved by the coordinator for this error only): `TARGETED_DEVICE_FAMILY "1"` + `SUPPORTS_MACCATALYST NO` on the app target `dfcc133`; `UIRequiresFullScreen` not added, since the family was not [1]. Archive check prints `UIDeviceFamily` and fails unless `[1]`; ios.yml prints the xcresult `testFailures` on failure `bb0374f`.
 
 ## Questions
 
@@ -85,6 +88,9 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - `b1b67b2` test(ios): the app declares iPhone-only and portrait (failing)
 - `5444fb6` fix(ios): declare portrait in the plain UISupportedInterfaceOrientations
 - `2dede15` ci(ios): build with Xcode 26.3 in the TestFlight and simulator workflows
+- `83e0a5b` chore(handoff): #11 runs 2-3, UI-test flake root cause, fix attempt 2
+- `dfcc133` fix(ios): iPhone-only on the app target, not only at project level
+- `bb0374f` ci(ios): show failing tests from the result bundle; check the device family
 
 ## Notes back to analysis
 
