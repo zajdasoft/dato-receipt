@@ -147,13 +147,18 @@ jobs:
           icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$plist")
           orientation=$(/usr/libexec/PlistBuddy -c 'Print :UISupportedInterfaceOrientations:0' "$plist")
           sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformVersion' "$plist")
-          echo "$bundle_id $version ($build), ITSAppUsesNonExemptEncryption=$encryption, icon=$icon, orientation=$orientation, SDK=$sdk"
+          family=$(plutil -extract UIDeviceFamily json -o - "$plist" | tr -d " \n")
+          echo "$bundle_id $version ($build), ITSAppUsesNonExemptEncryption=$encryption, icon=$icon, orientation=$orientation, SDK=$sdk, UIDeviceFamily=$family"
           [ "$bundle_id" = "com.zajdasoft.dato.receipt" ]
           [ "$build" = "$BUILD_NUMBER" ]
           [ "$encryption" = "false" ]
           [ "$icon" = "AppIcon" ]
           [ "$orientation" = "UIInterfaceOrientationPortrait" ]
           [ "${sdk%%.*}" -ge 26 ]
+          if [ "$family" != "[1]" ]; then
+            echo "::error title=Device family::UIDeviceFamily is $family; the app is iPhone-only and must be [1]."
+            exit 1
+          fi
           [ -f "$(dirname "$plist")/Assets.car" ]
 
       - name: Export and upload

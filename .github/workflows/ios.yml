@@ -130,6 +130,16 @@ jobs:
             -quiet \
             CODE_SIGNING_ALLOWED=NO
 
+      - name: List the failing tests
+        if: failure()
+        run: |
+          if [ ! -d "$RESULT_BUNDLE" ]; then
+            echo "No result bundle."
+            exit 0
+          fi
+          xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" \
+            | jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}'
+
       - name: Export screenshots
         if: always()
         run: |
