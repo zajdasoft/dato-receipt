@@ -119,6 +119,9 @@ jobs:
           fi
           echo "AUTH_KEY_PATH=$key_path" >> "$GITHUB_ENV"
 
+      # Archived unsigned: automatic signing at archive time asks for an iOS
+      # App Development profile, which needs a registered device. The export
+      # step signs for distribution with the cloud-managed certificate instead.
       - name: Archive
         run: |
           set -euo pipefail
@@ -128,13 +131,9 @@ jobs:
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/DatoReceipt.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$AUTH_KEY_PATH" \
-            -authenticationKeyID "$KEY_ID" \
-            -authenticationKeyIssuerID "$ISSUER_ID" \
             -quiet \
             DEVELOPMENT_TEAM="$TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
       - name: Check the archived app
