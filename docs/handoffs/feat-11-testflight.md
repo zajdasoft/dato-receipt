@@ -35,10 +35,10 @@ Out of scope: CarPlay scene/entitlement, App Store submission, external testers,
 
 ## Tasks
 
-- [ ] Bundle id `com.zajdasoft.dato.receipt` and Team ID (placeholder until provided) in `project.yml`; #9 tests and CI still green — written in `f63c310` (Team ID `TEAMID_PENDING`); stays open until the ios.yml run on PR #12 is green and the real Team ID is in
+- [x] Bundle id `com.zajdasoft.dato.receipt` and Team ID (placeholder until provided) in `project.yml`; #9 tests and CI still green — Team ID `7Q9KG56GU6` in `c260fb6`; iOS CI green on `af52f25` (run 47409618363) — written in `f63c310` (Team ID `TEAMID_PENDING`); stays open until the ios.yml run on PR #12 is green and the real Team ID is in
 - [x] `Info.plist`: `ITSAppUsesNonExemptEncryption = NO` — `066ad9b` (partial `DatoReceipt/Info.plist` merged into the generated one; checked by `AppIdentityTests` and by the archive check step)
 - [x] `.github/workflows/testflight.yml`: API key from secrets, archive, export, upload, build number from run number — `926c3ab` (written and actionlint-clean; not yet run against Apple — see Acceptance 1)
-- [ ] Trigger: manual dispatch + push to this branch (and the agreed test-branch pattern) — dispatch + push to `feat/11-testflight` (paths `apps/ios/**`, the workflow) in `926c3ab`; test-branch pattern open, see Questions
+- [x] Trigger: manual dispatch + push to this branch (and the agreed test-branch pattern) — `testflight/**` added in `a4fb1cb` — dispatch + push to `feat/11-testflight` (paths `apps/ios/**`, the workflow) in `926c3ab`; test-branch pattern open, see Questions
 - [x] Docs: `docs/workflow.md`, `apps/ios/README.md` — `dc02a46`
 
 Upload not yet run: waiting for the Team ID and the operator's go (2026-12-04).
@@ -57,6 +57,10 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - TestFlight run 47408159842 (build 4, `83e0a5b`): Xcode 26.3 / SDK 26.2 cleared the SDK error; validation still rejected: `Invalid bundle. The “UIInterfaceOrientationPortrait” orientations were provided for the UISupportedInterfaceOrientations Info.plist key in the com.zajdasoft.dato.receipt bundle, but you need to include all of the “UIInterfaceOrientationPortrait,UIInterfaceOrientationPortraitUpsideDown,UIInterfaceOrientationLandscapeLeft,UIInterfaceOrientationLandscapeRight” orientations to support iPad multitasking.`
 - iOS run 47408172824 (`83e0a5b`, Xcode 26.3, iOS 26.2 simulator): failed on exactly one of 33 tests — `testTheAppIsIPhoneOnlyInPortrait()`: `XCTAssertEqual failed: ("Optional([1, 2])") is not equal to ("Optional([1])")` (read from the `ios-xcresult` artifact). All UI tests passed; the earlier "Failed to terminate" flake did not recur. Root cause of both: XcodeGen's iOS application target preset sets `TARGETED_DEVICE_FAMILY 1,2` on the target, overriding the project-level `"1"`.
 - Fix attempt 3 (approved by the coordinator for this error only): `TARGETED_DEVICE_FAMILY "1"` + `SUPPORTS_MACCATALYST NO` on the app target `dfcc133`; `UIRequiresFullScreen` not added, since the family was not [1]. Archive check prints `UIDeviceFamily` and fails unless `[1]`; ios.yml prints the xcresult `testFailures` on failure `bb0374f`.
+- **TestFlight run 47409607939 (build 5, `af52f25`): success.** Archive check: `com.zajdasoft.dato.receipt 0.1.0 (5), ITSAppUsesNonExemptEncryption=false, icon=AppIcon, orientation=UIInterfaceOrientationPortrait, SDK=26.2, UIDeviceFamily=[1]`. Export log: `Upload succeeded.` / `Uploaded package is processing.` / `Uploaded DatoReceipt` / `** EXPORT SUCCEEDED **` — App Store Connect accepted the package. One App Store Connect warning, not blocking: from April 2027 builds need the iOS 27 SDK (Xcode 27).
+- **iOS run 47409618363 (`af52f25`): success** — simulator build and all tests on Xcode 26.3 / iOS 26 simulator, including `testTheAppIsIPhoneOnlyInPortrait()`.
+- Acceptance 3 check (2026-12-04): the saved logs of TestFlight runs 2–5 and the iOS runs contain no key material; the key ID shows masked (`AuthKey_***.p8`).
+- Waiting for the operator to confirm build 5 in App Store Connect → TestFlight (Acceptance 1) and to install it (Acceptance 2, UAT). Status stays `in-progress` until then.
 
 ## Questions
 
@@ -91,6 +95,7 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - `83e0a5b` chore(handoff): #11 runs 2-3, UI-test flake root cause, fix attempt 2
 - `dfcc133` fix(ios): iPhone-only on the app target, not only at project level
 - `bb0374f` ci(ios): show failing tests from the result bundle; check the device family
+- `af52f25` chore(handoff): #11 run 4 and iOS run on 83e0a5b, fix attempt 3
 
 ## Notes back to analysis
 
@@ -101,6 +106,9 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - **ios.yml does run on PR #12.** Its `pull_request` trigger has a paths filter but no branches filter, so a PR against `feat/9-ios-skeleton` that touches `apps/ios/**` runs it too; the `AppIdentityTests` there are this ticket's evidence for Acceptance 4.
 - **Build number = run number** of `testflight.yml`. Preflight-only runs also consume numbers (harmless, still increasing). Renaming/re-creating the workflow resets the counter and would collide with uploaded builds unless `MARKETING_VERSION` is bumped.
 - Test bundles renamed to `com.zajdasoft.dato.receipt.tests` / `.uitests` and `bundleIdPrefix` to `com.zajdasoft` to follow the new App ID (no signing impact; they are not archived).
+- Scope additions beyond the issue, all approved on #11: placeholder app icon; Xcode 26.3 in **both** workflows (ios.yml's pin moved from 16.4, simulator now iOS 26 / iPhone 17 or 16); plain `UISupportedInterfaceOrientations` and target-level `TARGETED_DEVICE_FAMILY "1"` / `SUPPORTS_MACCATALYST NO` (the project-level `"1"` from #9 never reached the app — XcodeGen preset). The ios.yml failure-summary step is new too.
+- Signing as it ended up: archive **unsigned** (`CODE_SIGNING_ALLOWED=NO`), sign for distribution only in `-exportArchive` (cloud-managed distribution certificate). Signing at archive time needs a development profile and so a registered device.
+- Debt to ticket: April 2027 needs the iOS 27 SDK (Xcode 27); `actions/checkout@v4` runs on deprecated Node 20; the `Failed to terminate` UI-test flake seen once on Xcode 16.4 (run 47405379125).
 - `.claude/review-rules.core.md` / `.claude/workflow.config.md` are not in this repository (canon lives in `zajdasoft/ops`); built to `docs/review-rules.md` and `docs/workflow.md`.
 
 ## Review
