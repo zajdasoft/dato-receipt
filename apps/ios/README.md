@@ -26,4 +26,27 @@ that touches `apps/ios` and uploads the screenshots as the `ios-screenshots`
 artifact.
 
 Shared logic will come from `crates/receipt-core` through UniFFI bindings.
-Signing and TestFlight distribution need macOS and come with a later ticket.
+
+## TestFlight
+
+The bundle id is `com.zajdasoft.dato.receipt`. `.github/workflows/testflight.yml`
+archives the app for a generic iOS device, signs it automatically with the App
+Store Connect API key (cloud-managed certificates, no certificate or profile in
+the repository) and uploads it to TestFlight for internal testers. The build
+number is the workflow's run number; `MARKETING_VERSION` in `project.yml` is the
+version. `DatoReceipt/Info.plist` holds only what the generated Info.plist
+cannot: `ITSAppUsesNonExemptEncryption = NO`, so TestFlight does not ask about
+export compliance for every build.
+
+It runs on manual dispatch and on a push to `feat/11-testflight` that touches
+`apps/ios` or the workflow, never on pull requests. It needs:
+
+- `DEVELOPMENT_TEAM` in `project.yml` set to the Team ID (while it reads
+  `TEAMID_PENDING` the run ends after the preflight job and uploads nothing);
+- repository secrets `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`
+  and `APP_STORE_CONNECT_KEY` (the `.p8` file content, or its base64) of a key
+  with the Admin role;
+- an App ID `com.zajdasoft.dato.receipt` and its app record in App Store Connect.
+
+After the run, App Store Connect processes the build for a few minutes before
+it shows in TestFlight; internal testers then install it from the TestFlight app.
