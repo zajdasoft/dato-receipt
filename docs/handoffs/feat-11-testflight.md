@@ -45,13 +45,19 @@ Upload not yet run: waiting for the Team ID and the operator's go (2026-12-04).
 
 CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green — simulator build and all tests including the three `AppIdentityTests` with bundle id `com.zajdasoft.dato.receipt` and the merged Info.plist; TestFlight run 47401993520 (`push`) green — preflight posted the "TestFlight upload skipped" notice for `TEAMID_PENDING`, upload job skipped. Task 1 now waits only for the real Team ID.
 
+- [x] Placeholder app icon (scope addition approved 2026-12-04) — test `2589983`, catalog `78de549`, archive check `a4fb1cb`
+- Trigger pattern `testflight/**` + `feat/11-testflight` and the archive icon check — `a4fb1cb`
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
 - Q (2026-12-04): Team ID? `DEVELOPMENT_TEAM: TEAMID_PENDING` in `apps/ios/project.yml` (project-level `settings.base`). Replacing it with the 10-character Team ID in a commit touching `apps/ios/**` is what starts the first upload (see Notes back).
+  - A (2026-12-04, operator, issue #11 "Change approved by the operator"): `7Q9KG56GU6`. Apple side complete: App ID `com.zajdasoft.dato.receipt` with CarPlay Driving Task, app record "Dato Účtenky", Admin API key, the three repository secrets.
 - Q (2026-12-04): Which test-branch pattern was agreed for the push trigger? Nothing in the issue or handoff names one, so only `feat/11-testflight` is in `on.push.branches`. Proposal: `testflight/**`. Note that after #11 merges the branch name is dead and only manual dispatch (from `main`) remains.
+  - A (2026-12-04, operator, issue #11): `testflight/**` plus `feat/11-testflight`.
 - Q (2026-12-04): **App icon.** The app has none (`ASSETCATALOG_COMPILER_APPICON_NAME: ""`, no asset catalog). App Store Connect rejects uploads without an iPhone app icon (`Missing required icon file … 120x120`, `Missing Info.plist value … CFBundleIconName`), TestFlight included, so Acceptance 1 most likely fails at the upload step until an icon is added. An icon is a design asset and outside this ticket's Scope; not added. Needs a decision: a placeholder icon on this branch (scope addition) or a separate ticket ahead of the upload.
+  - A (2026-12-04, operator, issue #11): approved scope addition — placeholder icon (white receipt with a check mark on accent green `#1F5F4F`, 1024 px) in an `AppIcon` asset catalog on this branch; to be replaced by the final icon later.
 
 ## Commit log
 
@@ -61,6 +67,10 @@ CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green
 - `926c3ab` ci(ios): TestFlight workflow: archive, sign with the API key, upload
 - `dc02a46` docs(ios): TestFlight workflow, bundle id and the secrets it needs
 - `1d670b7` chore(handoff): #11 tasks, questions and notes; upload pending Team ID
+- `81175c1` chore(handoff): #11 CI evidence for the bundle id and the placeholder guard
+- `2589983` test(ios): the built app carries the AppIcon (failing)
+- `78de549` feat(ios): placeholder app icon in an AppIcon asset catalog
+- `a4fb1cb` ci(ios): TestFlight on testflight/** too; check the archived app's icon
 
 ## Notes back to analysis
 
