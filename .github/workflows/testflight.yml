@@ -1,0 +1,188 @@
+name: TestFlight
+
+# Signs the iOS app and uploads it to TestFlight (internal testing only).
+# Never runs on pull_request: it needs the App Store Connect secrets and a
+# macOS runner. The upload job runs only once DEVELOPMENT_TEAM in
+# apps/ios/project.yml carries the real Team ID; while it is TEAMID_PENDING the
+# run ends green after the preflight job with a notice and uploads nothing.
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/11-testflight]
+    paths:
+      - "apps/ios/**"
+      - ".github/workflows/testflight.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check the signing setup
+    if: github.repository == 'zajdasoft/dato-receipt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+      team: ${{ steps.check.outputs.team }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the Team ID and the secrets
+        id: check
+        env:
+          HAS_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID != '' }}
+          HAS_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID != '' }}
+          HAS_KEY: ${{ secrets.APP_STORE_CONNECT_KEY != '' }}
+        run: |
+          set -euo pipefail
+          team=$(awk '$1 == "DEVELOPMENT_TEAM:" { print $2; exit }' apps/ios/project.yml)
+          if [ -z "$team" ] || [ "$team" = "TEAMID_PENDING" ]; then
+            echo "::notice title=TestFlight upload skipped::DEVELOPMENT_TEAM in apps/ios/project.yml is still '${team:-missing}'. Nothing is signed or uploaded until the real Team ID is committed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! [[ "$team" =~ ^[A-Z0-9]{10}$ ]]; then
+            echo "::error title=Team ID::DEVELOPMENT_TEAM '$team' in apps/ios/project.yml is not a 10-character Apple Team ID."
+            exit 1
+          fi
+          missing=""
+          [ "$HAS_KEY_ID" = "true" ] || missing="$missing APP_STORE_CONNECT_KEY_ID"
+          [ "$HAS_ISSUER_ID" = "true" ] || missing="$missing APP_STORE_CONNECT_ISSUER_ID"
+          [ "$HAS_KEY" = "true" ] || missing="$missing APP_STORE_CONNECT_KEY"
+          if [ -n "$missing" ]; then
+            echo "::error title=Secrets missing::Repository secrets not set:$missing"
+            exit 1
+          fi
+          echo "team=$team" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  upload:
+    name: Archive, sign and upload to TestFlight
+    needs: preflight
+    if: needs.preflight.outputs.ready == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/ios
+    env:
+      XCODE_APP: /Applications/Xcode_16.4.app
+      TEAM_ID: ${{ needs.preflight.outputs.team }}
+      BUILD_NUMBER: ${{ github.run_number }}
+      KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select --switch "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          brew install xcodegen
+          xcodegen --version
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      # The key exists only on this runner, only for this job, readable only by
+      # the runner user; it is never echoed and is deleted in the last step.
+      - name: Write the App Store Connect API key
+        env:
+          KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_directory="$RUNNER_TEMP/app-store-connect"
+          mkdir -p "$key_directory"
+          key_path="$key_directory/AuthKey_${KEY_ID}.p8"
+          if [[ "$KEY" == *"BEGIN PRIVATE KEY"* ]]; then
+            printf '%s\n' "$KEY" > "$key_path"
+          else
+            printf '%s' "$KEY" | base64 --decode > "$key_path"
+          fi
+          if ! grep -q "BEGIN PRIVATE KEY" "$key_path"; then
+            echo "::error title=API key::APP_STORE_CONNECT_KEY is neither the .p8 file content nor its base64."
+            exit 1
+          fi
+          echo "AUTH_KEY_PATH=$key_path" >> "$GITHUB_ENV"
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project DatoReceipt.xcodeproj \
+            -scheme DatoReceipt \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/DatoReceipt.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$AUTH_KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID" \
+            -quiet \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Automatic \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Check the archived app
+        run: |
+          set -euo pipefail
+          plist="$RUNNER_TEMP/DatoReceipt.xcarchive/Products/Applications/DatoReceipt.app/Info.plist"
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$plist")
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
+          encryption=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$plist")
+          echo "$bundle_id $version ($build), ITSAppUsesNonExemptEncryption=$encryption"
+          [ "$bundle_id" = "com.zajdasoft.dato.receipt" ]
+          [ "$build" = "$BUILD_NUMBER" ]
+          [ "$encryption" = "false" ]
+
+      - name: Export and upload
+        run: |
+          set -euo pipefail
+          options="$RUNNER_TEMP/ExportOptions.plist"
+          cat > "$options" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><true/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          EOF
+          plutil -lint "$options"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/DatoReceipt.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$AUTH_KEY_PATH" \
+            -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+          {
+            echo "### TestFlight"
+            echo
+            echo "Uploaded \`com.zajdasoft.dato.receipt\` build **$BUILD_NUMBER** (run ${{ github.run_number }}, \`${GITHUB_SHA::7}\`)."
+            echo "App Store Connect processes it before it shows in TestFlight (usually 5–30 minutes)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete the API key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/app-store-connect"
