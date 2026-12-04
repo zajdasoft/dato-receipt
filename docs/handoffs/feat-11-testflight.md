@@ -48,6 +48,10 @@ CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green
 - [x] Placeholder app icon (scope addition approved 2026-12-04) — test `2589983`, catalog `78de549`, archive check `a4fb1cb`
 - Trigger pattern `testflight/**` + `feat/11-testflight` and the archive icon check — `a4fb1cb`
 
+
+Runs after the Team ID push `c260fb6` (2026-12-04):
+- TestFlight run 47405373264 (build 2): preflight green; **archive failed** — API key authentication worked, but automatic signing at archive time wanted an iOS App Development profile: `Communication with Apple failed: Your team has no devices from which to generate a provisioning profile` / `No profiles for 'com.zajdasoft.dato.receipt' were found`. Fix attempt 1 `8a9bc3c`: archive with `CODE_SIGNING_ALLOWED=NO`, sign for distribution only in `-exportArchive` (cloud-managed distribution certificate, App Store profile, no device needed). This supersedes the development-certificate risk noted below.
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -76,7 +80,8 @@ CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green
 
 - **Signing/upload choice (2026-12-04).** `xcodebuild archive` + `xcodebuild -exportArchive` with `-allowProvisioningUpdates -authenticationKeyPath/-ID/-IssuerID`, export options `method app-store-connect`, `destination upload`, `signingStyle automatic`, `manageAppVersionAndBuildNumber false`, `testFlightInternalTestingOnly true`. With `destination upload` the export step uploads through the same API key, so no altool/Transporter step and no `~/.appstoreconnect/private_keys` copy; all of this is supported by the pinned Xcode 16.4 (`app-store-connect` is the 15.3+ name). Unverified until the first run.
 - **Placeholder guard.** A Linux `preflight` job reads `DEVELOPMENT_TEAM` from `project.yml`: `TEAMID_PENDING` → notice, `ready=false`, macOS job skipped, run green; malformed Team ID or a missing secret → named error. So pushes before the Team ID arrives cost one short Linux job and upload nothing.
-- **Known risk: development certificates.** Automatic signing at archive time on a fresh runner may make Xcode create a new Apple Development certificate on each run (the private key dies with the runner). If App Store Connect starts refusing with a certificate limit, revoke the stale CI-created development certificates in the developer portal; a lasting fix (archive unsigned and sign only at export, or a stored certificate) would be its own ticket.
+- ~~**Known risk: development certificates.**~~ — superseded 2026-12-04: the archive is unsigned since `8a9bc3c`, no development certificate is created.
+  - **Known risk: development certificates.** Automatic signing at archive time on a fresh runner may make Xcode create a new Apple Development certificate on each run (the private key dies with the runner). If App Store Connect starts refusing with a certificate limit, revoke the stale CI-created development certificates in the developer portal; a lasting fix (archive unsigned and sign only at export, or a stored certificate) would be its own ticket.
 - **ios.yml does run on PR #12.** Its `pull_request` trigger has a paths filter but no branches filter, so a PR against `feat/9-ios-skeleton` that touches `apps/ios/**` runs it too; the `AppIdentityTests` there are this ticket's evidence for Acceptance 4.
 - **Build number = run number** of `testflight.yml`. Preflight-only runs also consume numbers (harmless, still increasing). Renaming/re-creating the workflow resets the counter and would collide with uploaded builds unless `MARKETING_VERSION` is bumped.
 - Test bundles renamed to `com.zajdasoft.dato.receipt.tests` / `.uitests` and `bundleIdPrefix` to `com.zajdasoft` to follow the new App ID (no signing impact; they are not archived).
