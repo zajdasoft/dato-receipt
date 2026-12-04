@@ -11,6 +11,14 @@ final class AppIdentityTests: XCTestCase {
     XCTAssertEqual(declared, false)
   }
 
+  func testTheAppCarriesTheAppIcon() {
+    let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
+    let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
+
+    XCTAssertEqual(primary?["CFBundleIconName"] as? String, "AppIcon")
+    XCTAssertNotNil(Bundle.main.url(forResource: "Assets", withExtension: "car"))
+  }
+
   func testTheGeneratedInfoPlistKeysSurviveTheMerge() {
     XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle") as? String, "Light")
     XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen"))
