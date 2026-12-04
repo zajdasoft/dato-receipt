@@ -6,17 +6,24 @@ final class MainFlowUITests: XCTestCase {
 
   func testMainFlowCapturesEveryScreen() {
     continueAfterFailure = false
-    let app = launchApp()
+    walkMainFlow(in: launchApp(), screenshotSuffix: "")
+  }
 
+  func testMainFlowCapturesEveryScreenInDarkMode() {
+    continueAfterFailure = false
+    walkMainFlow(in: launchApp(appearance: .dark), screenshotSuffix: "-dark")
+  }
+
+  private func walkMainFlow(in app: XCUIApplication, screenshotSuffix suffix: String) {
     let scanWithScanner = app.buttons[AccessibilityIdentifier.Receipts.scanWithScanner]
     XCTAssertTrue(scanWithScanner.waitForExistence(timeout: timeout))
     XCTAssertTrue(app.staticTexts["Účtenky"].exists)
-    captureScreenshot(of: app, named: "01-ucty")
+    captureScreenshot(of: app, named: "01-ucty" + suffix)
 
     app.buttons[AccessibilityIdentifier.Receipts.scannerChip].tap()
     let connect = app.buttons[AccessibilityIdentifier.Scanner.connect]
     XCTAssertTrue(connect.waitForExistence(timeout: timeout))
-    captureScreenshot(of: app, named: "06-skener")
+    captureScreenshot(of: app, named: "06-skener" + suffix)
     app.buttons[AccessibilityIdentifier.Scanner.back].tap()
 
     XCTAssertTrue(scanWithScanner.waitForExistence(timeout: timeout))
@@ -24,29 +31,29 @@ final class MainFlowUITests: XCTestCase {
     let simulateInsert = app.buttons[AccessibilityIdentifier.Scan.simulateInsert]
     XCTAssertTrue(simulateInsert.waitForExistence(timeout: timeout))
     XCTAssertTrue(app.staticTexts["Vlož účtenku do skeneru"].exists)
-    captureScreenshot(of: app, named: "02-skenovani")
+    captureScreenshot(of: app, named: "02-skenovani" + suffix)
     simulateInsert.tap()
 
     let toReview = app.buttons[AccessibilityIdentifier.Reading.toReview]
     XCTAssertTrue(toReview.waitForExistence(timeout: timeout))
     XCTAssertTrue(app.staticTexts["Čtu účtenku"].exists)
-    captureScreenshot(of: app, named: "03-cteni")
+    captureScreenshot(of: app, named: "03-cteni" + suffix)
     toReview.tap()
 
     let confirm = app.buttons[AccessibilityIdentifier.Verification.confirm]
     XCTAssertTrue(confirm.waitForExistence(timeout: timeout))
     XCTAssertFalse(confirm.isEnabled)
-    captureScreenshot(of: app, named: "04-kontrola")
+    captureScreenshot(of: app, named: "04-kontrola" + suffix)
 
     doubtfulField(in: app).tap()
     XCTAssertTrue(confirm.isEnabled)
-    captureScreenshot(of: app, named: "04-kontrola-zkontrolovano")
+    captureScreenshot(of: app, named: "04-kontrola-zkontrolovano" + suffix)
     confirm.tap()
 
     let message = app.staticTexts[AccessibilityIdentifier.Saved.message]
     XCTAssertTrue(message.waitForExistence(timeout: timeout))
     XCTAssertTrue(app.staticTexts[AccessibilityIdentifier.Saved.title].label.contains("Papír můžeš vyhodit"))
-    captureScreenshot(of: app, named: "05-ulozeno")
+    captureScreenshot(of: app, named: "05-ulozeno" + suffix)
 
     app.buttons[AccessibilityIdentifier.Saved.backToReceipts].tap()
     XCTAssertTrue(scanWithScanner.waitForExistence(timeout: timeout))
@@ -123,8 +130,10 @@ final class MainFlowUITests: XCTestCase {
   private func launchApp(
     language: String = "cs",
     locale: String = "cs_CZ",
+    appearance: XCUIDevice.Appearance = .light,
     extraArguments: [String] = []
   ) -> XCUIApplication {
+    XCUIDevice.shared.appearance = appearance
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extraArguments
     app.launch()
