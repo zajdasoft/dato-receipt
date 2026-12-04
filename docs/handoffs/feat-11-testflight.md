@@ -51,6 +51,9 @@ CI on `1d670b7` (2026-12-04): iOS run 47402008531 (`pull_request`, PR #12) green
 
 Runs after the Team ID push `c260fb6` (2026-12-04):
 - TestFlight run 47405373264 (build 2): preflight green; **archive failed** — API key authentication worked, but automatic signing at archive time wanted an iOS App Development profile: `Communication with Apple failed: Your team has no devices from which to generate a provisioning profile` / `No profiles for 'com.zajdasoft.dato.receipt' were found`. Fix attempt 1 `8a9bc3c`: archive with `CODE_SIGNING_ALLOWED=NO`, sign for distribution only in `-exportArchive` (cloud-managed distribution certificate, App Store profile, no device needed). This supersedes the development-certificate risk noted below.
+- iOS run 47405379125 (`c260fb6`): **simulator job failed** on `MainFlowUITests.testAnyOtherLanguageFallsBackToEnglish()`. Root cause from the `ios-xcresult` artifact (TestIssues): `Failed to terminate com.zajdasoft.dato.receipt:4524: Failed to terminate com.zajdasoft.dato.receipt:0` after 62 s inside `XCUIApplication.launch()` — XCTest could not stop the instance left by the previous UI test. No assertion of the test failed; all unit, localization, icon and identity tests passed. Simulator/XCTest flake, not localization; the test is left unchanged and re-checked on the next run.
+- iOS run 47407439038 (`862e863`): green (macOS job skipped — no `apps/ios` change).
+- TestFlight run 47407429081 (build 3): archive and cloud signing **worked**; the export reached App Store Connect and **validation rejected** it: (1) `Invalid bundle. No orientations were specified in the com.zajdasoft.dato.receipt bundle.` (2) `SDK version issue. This app was built with the iOS 18.5 SDK. iOS and iPadOS apps must be built with the iOS 26 SDK or later, included in Xcode 26 or later`. Fix attempt 2 (last, approved by the coordinator): test `b1b67b2`, plain `UISupportedInterfaceOrientations` = portrait `5444fb6` (iPhone-only was already `TARGETED_DEVICE_FAMILY 1`), Xcode 26.3 in both workflows + simulator on the iOS 26 runtime `2dede15`.
 
 ## Questions
 
@@ -75,6 +78,13 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - `2589983` test(ios): the built app carries the AppIcon (failing)
 - `78de549` feat(ios): placeholder app icon in an AppIcon asset catalog
 - `a4fb1cb` ci(ios): TestFlight on testflight/** too; check the archived app's icon
+- `21208e1` chore(handoff): #11 operator answers recorded; icon and trigger ticked
+- `c260fb6` feat(ios): Team ID 7Q9KG56GU6
+- `8a9bc3c` fix(ci): archive unsigned; sign for distribution only at export
+- `862e863` chore(handoff): #11 TestFlight run 2 failure and fix attempt 1
+- `b1b67b2` test(ios): the app declares iPhone-only and portrait (failing)
+- `5444fb6` fix(ios): declare portrait in the plain UISupportedInterfaceOrientations
+- `2dede15` ci(ios): build with Xcode 26.3 in the TestFlight and simulator workflows
 
 ## Notes back to analysis
 
