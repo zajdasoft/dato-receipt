@@ -68,6 +68,9 @@ Merge of #9's dark-mode rework (2026-12-04, coordinator; operator asked for dark
 - `docs/workflow.md`, `apps/ios/README.md`: #9's two-pass test command and dark-walk note on #11's iPhone 17 / Xcode 26 line; the TestFlight notes kept.
 - Semantic conflict outside the textual ones: #11's `AppIdentityTests` asserted `UIUserInterfaceStyle == Light`; now asserts it is absent (`testTheGeneratedInfoPlistSurvivesTheMergeAndForcesNoAppearance`).
 The merge push touches `apps/ios`, so it starts TestFlight build 6 and the simulator CI.
+- **TestFlight run 47445240955 (build 6, merge `4232112`): success.** Archive check `com.zajdasoft.dato.receipt 0.1.0 (6), ITSAppUsesNonExemptEncryption=false, icon=AppIcon, orientation=UIInterfaceOrientationPortrait, SDK=26.2, UIDeviceFamily=[1]`; `Upload succeeded.` / `Uploaded package is processing.` / `** EXPORT SUCCEEDED **` — accepted by App Store Connect (same iOS 27 SDK warning for April 2027). No key material in the log.
+- **iOS run 47445246990 (`4232112`): success** on Xcode 26.3, iOS 26.2 simulator (iPhone 16; the image has no iPhone 17 on iOS 26): build-for-testing, light pass, dark pass (`simctl ui … appearance` printed `dark`) with #9's in-test brightness check passing. Re-measured from the `ios-screenshots` artifact: the seven dark screenshots have median brightness 0.07–0.12, the light ones 0.96.
+- Waiting for the operator: build 6 in TestFlight, UAT on the phone (dark mode included). Status stays `in-progress`.
 
 ## Questions
 
@@ -103,6 +106,8 @@ The merge push touches `apps/ios`, so it starts TestFlight build 6 and the simul
 - `dfcc133` fix(ios): iPhone-only on the app target, not only at project level
 - `bb0374f` ci(ios): show failing tests from the result bundle; check the device family
 - `af52f25` chore(handoff): #11 run 4 and iOS run on 83e0a5b, fix attempt 3
+- `4ac451c` chore(handoff): #11 first TestFlight upload succeeded (build 5)
+- `4232112` Merge feat/9-ios-skeleton (dark mode) into feat/11-testflight — conflict resolutions in the ledger above; also renames/repoints `AppIdentityTests` to no forced appearance
 
 ## Notes back to analysis
 
