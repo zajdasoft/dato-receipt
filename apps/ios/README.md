@@ -12,13 +12,15 @@ scanner, camera, extraction or storage yet.
 - `DatoReceiptUITests/` — the clicked-through flow, one screenshot per screen.
 - `Shared/` — accessibility identifiers compiled into the app and the UI tests.
 
-Build and test on a Mac with Xcode 16 and XcodeGen:
+Build and test on a Mac with Xcode 26 and XcodeGen (App Store Connect accepts
+only builds made with the iOS 26 SDK or later; the deployment target stays
+iOS 17):
 
 ```sh
 cd apps/ios
 xcodegen generate
 xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt \
-  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
+  -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
 ```
 
 Without a Mac, `.github/workflows/ios.yml` does the same on every pull request

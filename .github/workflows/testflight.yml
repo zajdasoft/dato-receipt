@@ -73,7 +73,7 @@ jobs:
       run:
         working-directory: apps/ios
     env:
-      XCODE_APP: /Applications/Xcode_16.4.app
+      XCODE_APP: /Applications/Xcode_26.3.app
       TEAM_ID: ${{ needs.preflight.outputs.team }}
       BUILD_NUMBER: ${{ github.run_number }}
       KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
@@ -145,11 +145,15 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")
           encryption=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$plist")
           icon=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$plist")
-          echo "$bundle_id $version ($build), ITSAppUsesNonExemptEncryption=$encryption, icon=$icon"
+          orientation=$(/usr/libexec/PlistBuddy -c 'Print :UISupportedInterfaceOrientations:0' "$plist")
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print :DTPlatformVersion' "$plist")
+          echo "$bundle_id $version ($build), ITSAppUsesNonExemptEncryption=$encryption, icon=$icon, orientation=$orientation, SDK=$sdk"
           [ "$bundle_id" = "com.zajdasoft.dato.receipt" ]
           [ "$build" = "$BUILD_NUMBER" ]
           [ "$encryption" = "false" ]
           [ "$icon" = "AppIcon" ]
+          [ "$orientation" = "UIInterfaceOrientationPortrait" ]
+          [ "${sdk%%.*}" -ge 26 ]
           [ -f "$(dirname "$plist")/Assets.car" ]
 
       - name: Export and upload
