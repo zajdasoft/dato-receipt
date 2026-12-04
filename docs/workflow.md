@@ -11,7 +11,7 @@ declaration (`FLE-J3//t3/75`).
   - full suite: `cargo test --workspace`
   - single package/module: `cargo test -p <crate>`
   - affected-only: `n/a`
-  - iOS app (macOS, from `apps/ios`): `xcodegen generate && xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO`
+  - iOS app (macOS, from `apps/ios`): `xcodegen generate && xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO -skip-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode`; the dark walk runs alone with the simulator in dark appearance (`xcrun simctl ui booted appearance dark`, then the same command with `-only-testing:` instead of `-skip-testing:`)
   - CI: `.github/workflows/rust.yml` (Linux) and `.github/workflows/ios.yml` (macOS runner; the only iOS signal from a Linux session — UI-test screenshots land in the `ios-screenshots` artifact)
 - **BUILD_COMMANDS:** `cargo build --workspace`; the scanner tool alone: `cargo build --release -p scan-cli`; iOS (from `apps/ios`): `xcodegen generate && xcodebuild build -project DatoReceipt.xcodeproj -scheme DatoReceipt -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO`
 - **LINT_COMMANDS:** `cargo fmt --all --check`; `cargo clippy --workspace --all-targets -- -D warnings`

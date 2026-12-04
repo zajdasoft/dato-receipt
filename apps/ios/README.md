@@ -18,8 +18,13 @@ Build and test on a Mac with Xcode 16 and XcodeGen:
 cd apps/ios
 xcodegen generate
 xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt \
-  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO
+  -destination 'platform=iOS Simulator,name=iPhone 16' CODE_SIGNING_ALLOWED=NO \
+  -skip-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode
 ```
+
+The dark-mode walk checks that every screen really is dark, so it runs alone
+with the simulator switched to dark (`xcrun simctl ui booted appearance dark`)
+and `-only-testing:` in place of `-skip-testing:`; `ios.yml` does both passes.
 
 Without a Mac, `.github/workflows/ios.yml` does the same on every pull request
 that touches `apps/ios` and uploads the screenshots as the `ios-screenshots`
