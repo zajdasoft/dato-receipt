@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -62,8 +62,8 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Rework from UAT on TestFlight (operator, 2026-12-04)
 
-- [x] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11) — `9ffe0c5` (tests), `35719be`, 67878d9; CI pending
-- [x] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact — `9ffe0c5`, 67878d9; CI pending
+- [x] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11) — `9ffe0c5` (tests), `35719be`, `67878d9`; ~~CI pending~~ green at `f1124a7`, dark screenshots checked by the orchestrator (2026-12-04)
+- [x] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact — `9ffe0c5`, `67878d9`; ~~CI pending~~ green at `f1124a7`, artifact 15899296653 (2026-12-04)
 
 ## Questions
 
@@ -102,7 +102,9 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - pushed together with this ledger entry; **CI results pending**. Expected: the gate reports `ios=true` and the macOS job passes the new `ThemeTests`, `ThemeUsageTests` and the dark UI walk. `ios-screenshots` then holds 16 PNGs: the earlier 9 plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`.
 - 2026-12-04: run on `8ed6ab3` (iOS 47441933956, Rust 47441933993) green, but **acceptance 11 not met**: all seven `*-dark` screenshots were light, status bar included. Cause, with evidence: the device never switched. The status bar (drawn by the system, not the app) is dark-on-light; the app forces nothing (no `UIUserInterfaceStyle`, `preferredColorScheme` or `overrideUserInterfaceStyle`); and `ThemeTests.testPaletteColoursResolveByAppearance` passed, so every colour resolves to its dark hex. So `XCUIDevice.shared.appearance = .dark` in the UI test never reached the simulator on this runner.
   - `67878d9` fix(ios): run the dark walk with the simulator in dark appearance; fail on a light dark screenshot. `ios.yml` now does `build-for-testing`, then a light pass (`simctl ui … appearance light`, everything except the dark walk), then `simctl ui … appearance dark` and the dark walk alone. The UI test samples a background pixel of every walk screenshot: brightness must be < 0.25 for `-dark`, > 0.75 for light.
-  - pushed with this entry; **CI pending**. Expected: steps "Test in light appearance" and "Test the six screens in dark appearance" both green; the dark step's log prints `dark` from `simctl ui … appearance`; 16 PNGs, with the seven `-dark` ones dark, status bar included.
+  - pushed with this entry; ~~**CI pending**~~ green, see the next entry. Expected: steps "Test in light appearance" and "Test the six screens in dark appearance" both green; the dark step's log prints `dark` from `simctl ui … appearance`; 16 PNGs, with the seven `-dark` ones dark, status bar included.
+- 2026-12-04: **CI green at `f1124a7`**: iOS run 47443150772, with steps "Decide whether iOS changed", "Simulator build and tests" (light pass and dark pass; the dark step's log prints `dark` from `simctl ui … appearance`), and Rust run 47443150783 "fmt, clippy, tests". Artifact `ios-screenshots` (id 15899296653) holds 16 PNGs: the 9 light ones plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`. Every dark background pixel is (17, 20, 19) = `#111413`. The orchestrator viewed the dark contact sheet: all seven dark screens are dark and legible, the status colours are distinct, the illustrations are readable and the disabled Potvrdit is clear. Acceptance 11 met.
+- 2026-12-04: this ledger-only commit marks the dark-mode rework completed; the CI gate should skip the macOS job on it.
 
 ## Notes back to analysis
 
