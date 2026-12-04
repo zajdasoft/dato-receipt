@@ -36,9 +36,12 @@ the repository) and uploads it to TestFlight for internal testers. The build
 number is the workflow's run number; `MARKETING_VERSION` in `project.yml` is the
 version. `DatoReceipt/Info.plist` holds only what the generated Info.plist
 cannot: `ITSAppUsesNonExemptEncryption = NO`, so TestFlight does not ask about
-export compliance for every build.
+export compliance for every build. The app icon is a placeholder
+(`DatoReceipt/Resources/Assets.xcassets/AppIcon.appiconset`, one 1024 px image
+without alpha) until the final one is designed.
 
-It runs on manual dispatch and on a push to `feat/11-testflight` that touches
+It runs on manual dispatch and on a push to `feat/11-testflight` or a
+`testflight/**` branch that touches
 `apps/ios` or the workflow, never on pull requests. It needs:
 
 - `DEVELOPMENT_TEAM` in `project.yml` set to the Team ID (while it reads
