@@ -62,8 +62,8 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Rework from UAT on TestFlight (operator, 2026-12-04)
 
-- [ ] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11)
-- [ ] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact
+- [x] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11) — `9ffe0c5` (tests), `35719be`; CI pending
+- [x] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact — `9ffe0c5`; CI pending
 
 ## Questions
 
@@ -96,6 +96,10 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - pushed together with this ledger entry; **CI results pending** (the orchestrator reads them). Expected: iOS run with the gate job reporting `ios=true` and the macOS job running all unit tests (new: `LocalizationTests`, two R8 tests) and 5 UI tests (new: English, German fallback), artifact with 9 PNGs (new `07-receipts-en`); Rust workflow not triggered (no Rust or `rust.yml` change), ~~its last green run stays at `cd98eaa`~~ — correction 2026-12-03: it did run, because the `pull_request` paths filter sees the whole PR diff, which adds `rust.yml`.
 - 2026-12-03: **CI green at `015b32c`** (reported by the orchestrator, which read the runs): iOS run 46970865100, "Decide whether iOS changed" success and "Simulator build and tests" success (all unit and UI tests, including `LocalizationTests`, the R8 tests and the English/German UI tests); Rust run 46970865027 "fmt, clippy, tests" success. Artifact `ios-screenshots` (id 15653714932) holds 9 PNGs including `07-receipts-en`. Orchestrator's check: on `01-ucty` the chip "DS-80W připraven" and "Čeká na signál · papír si nech" are each on one line; `05-ulozeno` and `05-ulozeno-offline` show "Hornbach Baumarkt CS"; the English screen is correct.
 - 2026-12-03: this ledger-only commit is the **acceptance-8 demonstration push**: the gate should report `ios=false` and the macOS job "skipped", with the workflow green. Orchestrator to confirm.
+- 2026-12-04 dark-mode rework:
+  - `9ffe0c5` test(ios): dark-mode tests for #9 (failing)
+  - `35719be` feat(ios): dark mode — the app follows the system appearance
+  - pushed together with this ledger entry; **CI results pending**. Expected: the gate reports `ios=true` and the macOS job passes the new `ThemeTests`, `ThemeUsageTests` and the dark UI walk. `ios-screenshots` then holds 16 PNGs: the earlier 9 plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`.
 
 ## Notes back to analysis
 
@@ -123,6 +127,13 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 - Should-fix 1 (CI gate), 4 (R8 confirmer and edited fields) and 5 (one-line chips, short merchant name) are new Tasks above.
 - Not decided yet, leave as is: "Celý sken" and "Připojit skener k síti" without behaviour; design back links vs system navigation and swipe-back.
 - PR goes back to draft; implementer and reviewer re-run, reviewer un-drafts again.
+
+- **Dark-mode notes (2026-12-04, implementer):**
+  - Palette: the suggested dark values, with two changes. The dark status texts are stepped by lightness: in progress `#8AA9E0` (relative luminance 0.39), success `#82D3A4` (0.54), attention `#F6D58A` (0.69, was `#F0C36B`, which sat at 0.59 next to success). In progress also replaces the suggested `#A8C3EE` (0.54). The weakest text pair is 5.15:1 in dark (white on the accent button) and 5.39:1 in light. Non-text colours not in the suggestion: divider `#262B28`, bottom-bar border `#2B302D`, input border and paper lines `#4A524D`, muted marks `#5E6661`, ready dot `#4CC38A`, disabled fill `#2E3431`.
+  - The accent is split into `accent` (button fill, white text on it) and `accentText` (links, back links, tint), as the suggestion separated them.
+  - The literal-colour check (`ThemeUsageTests`) reads the app sources through `#filePath` from the simulator. It fails rather than passes silently if it finds fewer than 11 files. If the runner's simulator cannot read the checkout, the same regex can move to a workflow step.
+  - The light palette is unchanged from the design. Its status texts are close in lightness (luminance 0.07–0.11), as the design has them; only dark was asked to step them.
+  - CI pins unchanged (Xcode 16.4 on `macos-15`), as instructed.
 
 ### Analysis, 2026-12-04 — UAT on the phone
 
