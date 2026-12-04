@@ -11,6 +11,14 @@ final class AppIdentityTests: XCTestCase {
     XCTAssertEqual(declared, false)
   }
 
+  func testTheAppIsIPhoneOnlyInPortrait() {
+    XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "UIDeviceFamily") as? [Int], [1])
+    XCTAssertEqual(
+      Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String],
+      ["UIInterfaceOrientationPortrait"]
+    )
+  }
+
   func testTheAppCarriesTheAppIcon() {
     let icons = Bundle.main.object(forInfoDictionaryKey: "CFBundleIcons") as? [String: Any]
     let primary = icons?["CFBundlePrimaryIcon"] as? [String: Any]
