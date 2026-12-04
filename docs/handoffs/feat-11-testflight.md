@@ -35,23 +35,39 @@ Out of scope: CarPlay scene/entitlement, App Store submission, external testers,
 
 ## Tasks
 
-- [ ] Bundle id `com.zajdasoft.dato.receipt` and Team ID (placeholder until provided) in `project.yml`; #9 tests and CI still green
-- [ ] `Info.plist`: `ITSAppUsesNonExemptEncryption = NO`
-- [ ] `.github/workflows/testflight.yml`: API key from secrets, archive, export, upload, build number from run number
-- [ ] Trigger: manual dispatch + push to this branch (and the agreed test-branch pattern)
-- [ ] Docs: `docs/workflow.md`, `apps/ios/README.md`
+- [ ] Bundle id `com.zajdasoft.dato.receipt` and Team ID (placeholder until provided) in `project.yml`; #9 tests and CI still green — written in `f63c310` (Team ID `TEAMID_PENDING`); stays open until the ios.yml run on PR #12 is green and the real Team ID is in
+- [x] `Info.plist`: `ITSAppUsesNonExemptEncryption = NO` — `066ad9b` (partial `DatoReceipt/Info.plist` merged into the generated one; checked by `AppIdentityTests` and by the archive check step)
+- [x] `.github/workflows/testflight.yml`: API key from secrets, archive, export, upload, build number from run number — `926c3ab` (written and actionlint-clean; not yet run against Apple — see Acceptance 1)
+- [ ] Trigger: manual dispatch + push to this branch (and the agreed test-branch pattern) — dispatch + push to `feat/11-testflight` (paths `apps/ios/**`, the workflow) in `926c3ab`; test-branch pattern open, see Questions
+- [x] Docs: `docs/workflow.md`, `apps/ios/README.md` — `dc02a46`
+
+Upload not yet run: waiting for the Team ID and the operator's go (2026-12-04).
 
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
+- Q (2026-12-04): Team ID? `DEVELOPMENT_TEAM: TEAMID_PENDING` in `apps/ios/project.yml` (project-level `settings.base`). Replacing it with the 10-character Team ID in a commit touching `apps/ios/**` is what starts the first upload (see Notes back).
+- Q (2026-12-04): Which test-branch pattern was agreed for the push trigger? Nothing in the issue or handoff names one, so only `feat/11-testflight` is in `on.push.branches`. Proposal: `testflight/**`. Note that after #11 merges the branch name is dead and only manual dispatch (from `main`) remains.
+- Q (2026-12-04): **App icon.** The app has none (`ASSETCATALOG_COMPILER_APPICON_NAME: ""`, no asset catalog). App Store Connect rejects uploads without an iPhone app icon (`Missing required icon file … 120x120`, `Missing Info.plist value … CFBundleIconName`), TestFlight included, so Acceptance 1 most likely fails at the upload step until an icon is added. An icon is a design asset and outside this ticket's Scope; not added. Needs a decision: a placeholder icon on this branch (scope addition) or a separate ticket ahead of the upload.
+
 ## Commit log
 
-- (none yet)
+- `078725a` test(ios): app identity tests for #11 (failing) — bundle id and ITSAppUsesNonExemptEncryption asserted on Bundle.main; run by ios.yml on PR #12
+- `f63c310` feat(ios): bundle id com.zajdasoft.dato.receipt, automatic signing, team placeholder
+- `066ad9b` feat(ios): declare ITSAppUsesNonExemptEncryption = NO
+- `926c3ab` ci(ios): TestFlight workflow: archive, sign with the API key, upload
+- `dc02a46` docs(ios): TestFlight workflow, bundle id and the secrets it needs
 
 ## Notes back to analysis
 
-(none yet)
+- **Signing/upload choice (2026-12-04).** `xcodebuild archive` + `xcodebuild -exportArchive` with `-allowProvisioningUpdates -authenticationKeyPath/-ID/-IssuerID`, export options `method app-store-connect`, `destination upload`, `signingStyle automatic`, `manageAppVersionAndBuildNumber false`, `testFlightInternalTestingOnly true`. With `destination upload` the export step uploads through the same API key, so no altool/Transporter step and no `~/.appstoreconnect/private_keys` copy; all of this is supported by the pinned Xcode 16.4 (`app-store-connect` is the 15.3+ name). Unverified until the first run.
+- **Placeholder guard.** A Linux `preflight` job reads `DEVELOPMENT_TEAM` from `project.yml`: `TEAMID_PENDING` → notice, `ready=false`, macOS job skipped, run green; malformed Team ID or a missing secret → named error. So pushes before the Team ID arrives cost one short Linux job and upload nothing.
+- **Known risk: development certificates.** Automatic signing at archive time on a fresh runner may make Xcode create a new Apple Development certificate on each run (the private key dies with the runner). If App Store Connect starts refusing with a certificate limit, revoke the stale CI-created development certificates in the developer portal; a lasting fix (archive unsigned and sign only at export, or a stored certificate) would be its own ticket.
+- **ios.yml does run on PR #12.** Its `pull_request` trigger has a paths filter but no branches filter, so a PR against `feat/9-ios-skeleton` that touches `apps/ios/**` runs it too; the `AppIdentityTests` there are this ticket's evidence for Acceptance 4.
+- **Build number = run number** of `testflight.yml`. Preflight-only runs also consume numbers (harmless, still increasing). Renaming/re-creating the workflow resets the counter and would collide with uploaded builds unless `MARKETING_VERSION` is bumped.
+- Test bundles renamed to `com.zajdasoft.dato.receipt.tests` / `.uitests` and `bundleIdPrefix` to `com.zajdasoft` to follow the new App ID (no signing impact; they are not archived).
+- `.claude/review-rules.core.md` / `.claude/workflow.config.md` are not in this repository (canon lives in `zajdasoft/ops`); built to `docs/review-rules.md` and `docs/workflow.md`.
 
 ## Review
 
