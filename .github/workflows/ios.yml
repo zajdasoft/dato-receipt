@@ -86,7 +86,6 @@ jobs:
         working-directory: apps/ios
     env:
       XCODE_APP: /Applications/Xcode_26.3.app
-      RESULT_BUNDLE: build/DatoReceipt.xcresult
     steps:
       - uses: actions/checkout@v4
 
@@ -119,40 +118,86 @@ jobs:
           fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
 
-      - name: Build and test
+      - name: Build for testing
+        id: build
         run: |
           mkdir -p build
-          xcodebuild test \
+          xcodebuild build-for-testing \
             -project DatoReceipt.xcodeproj \
             -scheme DatoReceipt \
-            -destination "id=${{ steps.simulator.outputs.udid }}" \
-            -resultBundlePath "$RESULT_BUNDLE" \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build/DerivedData \
             -quiet \
             CODE_SIGNING_ALLOWED=NO
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+
+      # The simulator's own appearance is set from here: XCUIDevice.appearance
+      # set inside the UI test did not reach the device on this runner.
+      - name: Test in light appearance
+        id: light
+        run: |
+          xcrun simctl boot "$SIMULATOR" || true
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          xcrun simctl ui "$SIMULATOR" appearance light
+          xcodebuild test-without-building \
+            -project DatoReceipt.xcodeproj \
+            -scheme DatoReceipt \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Light.xcresult \
+            -skip-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+
+      - name: Test the six screens in dark appearance
+        if: always() && steps.build.outcome == 'success'
+        run: |
+          xcrun simctl ui "$SIMULATOR" appearance dark
+          xcrun simctl ui "$SIMULATOR" appearance
+          xcodebuild test-without-building \
+            -project DatoReceipt.xcodeproj \
+            -scheme DatoReceipt \
+            -destination "id=$SIMULATOR" \
+            -derivedDataPath build/DerivedData \
+            -resultBundlePath build/Dark.xcresult \
+            -only-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
 
       - name: List the failing tests
         if: failure()
         run: |
-          if [ ! -d "$RESULT_BUNDLE" ]; then
-            echo "No result bundle."
-            exit 0
-          fi
-          xcrun xcresulttool get test-results summary --path "$RESULT_BUNDLE" \
-            | jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}'
+          for bundle in build/Light.xcresult build/Dark.xcresult; do
+            if [ ! -d "$bundle" ]; then
+              echo "No result bundle at $bundle."
+              continue
+            fi
+            echo "$bundle:"
+            xcrun xcresulttool get test-results summary --path "$bundle" \
+              | jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}'
+          done
 
       - name: Export screenshots
         if: always()
         run: |
-          if [ ! -d "$RESULT_BUNDLE" ]; then
-            echo "No result bundle."
-            exit 0
-          fi
-          xcrun xcresulttool export attachments --path "$RESULT_BUNDLE" --output-path build/attachments
           mkdir -p build/screenshots
-          jq -r '.[].attachments[] | "\(.exportedFileName)\t\(.suggestedHumanReadableName)"' build/attachments/manifest.json \
-            | while IFS=$'\t' read -r exported readable; do
-                cp "build/attachments/$exported" "build/screenshots/$readable"
-              done
+          for bundle in build/Light.xcresult build/Dark.xcresult; do
+            if [ ! -d "$bundle" ]; then
+              echo "No result bundle at $bundle."
+              continue
+            fi
+            output="build/attachments/$(basename "$bundle" .xcresult)"
+            xcrun xcresulttool export attachments --path "$bundle" --output-path "$output"
+            jq -r '.[].attachments[] | "\(.exportedFileName)\t\(.suggestedHumanReadableName)"' "$output/manifest.json" \
+              | while IFS=$'\t' read -r exported readable; do
+                  cp "$output/$exported" "build/screenshots/$readable"
+                done
+          done
           ls -l build/screenshots
 
       - name: Upload screenshots
@@ -163,10 +208,12 @@ jobs:
           path: apps/ios/build/screenshots
           if-no-files-found: warn
 
-      - name: Upload the result bundle
+      - name: Upload the result bundles
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ios-xcresult
-          path: apps/ios/build/DatoReceipt.xcresult
+          path: |
+            apps/ios/build/Light.xcresult
+            apps/ios/build/Dark.xcresult
           if-no-files-found: ignore

@@ -60,6 +60,11 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] Cosmetic: scanner chip "DS-80W připraven" and badge "Čeká na signál · papír si nech" on one line; the Uloženo card shows the short merchant name ("Hornbach Baumarkt CS") as in the design (acceptance 10) — `34c6576`; ~~CI pending~~ green at `015b32c`, screenshots checked by the orchestrator (2026-12-03)
 - [x] `docs/workflow.md`: identifiers may use commonly known abbreviations (`info`, `url`, `id`, …); project-made shortenings (`repo`, `svc`, `doc`, `config`, …) stay forbidden. `ScannerInfo` stays. — `0f87c77`
 
+### Rework from UAT on TestFlight (operator, 2026-12-04)
+
+- [x] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11) — `9ffe0c5` (tests), `35719be`, `67878d9`; ~~CI pending~~ green at `f1124a7`, dark screenshots checked by the orchestrator (2026-12-04)
+- [x] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact — `9ffe0c5`, `67878d9`; ~~CI pending~~ green at `f1124a7`, artifact 15899296653 (2026-12-04)
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -91,6 +96,15 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - pushed together with this ledger entry; **CI results pending** (the orchestrator reads them). Expected: iOS run with the gate job reporting `ios=true` and the macOS job running all unit tests (new: `LocalizationTests`, two R8 tests) and 5 UI tests (new: English, German fallback), artifact with 9 PNGs (new `07-receipts-en`); Rust workflow not triggered (no Rust or `rust.yml` change), ~~its last green run stays at `cd98eaa`~~ — correction 2026-12-03: it did run, because the `pull_request` paths filter sees the whole PR diff, which adds `rust.yml`.
 - 2026-12-03: **CI green at `015b32c`** (reported by the orchestrator, which read the runs): iOS run 46970865100, "Decide whether iOS changed" success and "Simulator build and tests" success (all unit and UI tests, including `LocalizationTests`, the R8 tests and the English/German UI tests); Rust run 46970865027 "fmt, clippy, tests" success. Artifact `ios-screenshots` (id 15653714932) holds 9 PNGs including `07-receipts-en`. Orchestrator's check: on `01-ucty` the chip "DS-80W připraven" and "Čeká na signál · papír si nech" are each on one line; `05-ulozeno` and `05-ulozeno-offline` show "Hornbach Baumarkt CS"; the English screen is correct.
 - 2026-12-03: this ledger-only commit is the **acceptance-8 demonstration push**: the gate should report `ios=false` and the macOS job "skipped", with the workflow green. Orchestrator to confirm.
+- 2026-12-04 dark-mode rework:
+  - `9ffe0c5` test(ios): dark-mode tests for #9 (failing)
+  - `35719be` feat(ios): dark mode — the app follows the system appearance
+  - pushed together with this ledger entry; **CI results pending**. Expected: the gate reports `ios=true` and the macOS job passes the new `ThemeTests`, `ThemeUsageTests` and the dark UI walk. `ios-screenshots` then holds 16 PNGs: the earlier 9 plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`.
+- 2026-12-04: run on `8ed6ab3` (iOS 47441933956, Rust 47441933993) green, but **acceptance 11 not met**: all seven `*-dark` screenshots were light, status bar included. Cause, with evidence: the device never switched. The status bar (drawn by the system, not the app) is dark-on-light; the app forces nothing (no `UIUserInterfaceStyle`, `preferredColorScheme` or `overrideUserInterfaceStyle`); and `ThemeTests.testPaletteColoursResolveByAppearance` passed, so every colour resolves to its dark hex. So `XCUIDevice.shared.appearance = .dark` in the UI test never reached the simulator on this runner.
+  - `67878d9` fix(ios): run the dark walk with the simulator in dark appearance; fail on a light dark screenshot. `ios.yml` now does `build-for-testing`, then a light pass (`simctl ui … appearance light`, everything except the dark walk), then `simctl ui … appearance dark` and the dark walk alone. The UI test samples a background pixel of every walk screenshot: brightness must be < 0.25 for `-dark`, > 0.75 for light.
+  - pushed with this entry; ~~**CI pending**~~ green, see the next entry. Expected: steps "Test in light appearance" and "Test the six screens in dark appearance" both green; the dark step's log prints `dark` from `simctl ui … appearance`; 16 PNGs, with the seven `-dark` ones dark, status bar included.
+- 2026-12-04: **CI green at `f1124a7`**: iOS run 47443150772, with steps "Decide whether iOS changed", "Simulator build and tests" (light pass and dark pass; the dark step's log prints `dark` from `simctl ui … appearance`), and Rust run 47443150783 "fmt, clippy, tests". Artifact `ios-screenshots` (id 15899296653) holds 16 PNGs: the 9 light ones plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`. Every dark background pixel is (17, 20, 19) = `#111413`. The orchestrator viewed the dark contact sheet: all seven dark screens are dark and legible, the status colours are distinct, the illustrations are readable and the disabled Potvrdit is clear. Acceptance 11 met.
+- 2026-12-04: this ledger-only commit marks the dark-mode rework completed; the CI gate should skip the macOS job on it.
 
 ## Notes back to analysis
 
@@ -118,6 +132,17 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 - Should-fix 1 (CI gate), 4 (R8 confirmer and edited fields) and 5 (one-line chips, short merchant name) are new Tasks above.
 - Not decided yet, leave as is: "Celý sken" and "Připojit skener k síti" without behaviour; design back links vs system navigation and swipe-back.
 - PR goes back to draft; implementer and reviewer re-run, reviewer un-drafts again.
+
+- **Dark-mode notes (2026-12-04, implementer):**
+  - Palette: the suggested dark values, with two changes. The dark status texts are stepped by lightness: in progress `#8AA9E0` (relative luminance 0.39), success `#82D3A4` (0.54), attention `#F6D58A` (0.69, was `#F0C36B`, which sat at 0.59 next to success). In progress also replaces the suggested `#A8C3EE` (0.54). The weakest text pair is 5.15:1 in dark (white on the accent button) and 5.39:1 in light. Non-text colours not in the suggestion: divider `#262B28`, bottom-bar border `#2B302D`, input border and paper lines `#4A524D`, muted marks `#5E6661`, ready dot `#4CC38A`, disabled fill `#2E3431`.
+  - The accent is split into `accent` (button fill, white text on it) and `accentText` (links, back links, tint), as the suggestion separated them.
+  - The literal-colour check (`ThemeUsageTests`) reads the app sources through `#filePath` from the simulator. It fails rather than passes silently if it finds fewer than 11 files. If the runner's simulator cannot read the checkout, the same regex can move to a workflow step.
+  - The light palette is unchanged from the design. Its status texts are close in lightness (luminance 0.07–0.11), as the design has them; only dark was asked to step them.
+  - CI pins unchanged (Xcode 16.4 on `macos-15`), as instructed.
+
+### Analysis, 2026-12-04 — UAT on the phone
+
+The operator installed build 0.1.0 (5) from TestFlight (built from `feat/11-testflight`, stacked on this branch) and asked for dark mode in this PR ("it is almost midnight"). Issue #9 body updated ("Change approved by the operator (2026-12-04, UAT on TestFlight)", acceptance 11). After this rework is green and reviewed, `feat/9-ios-skeleton` is merged into `feat/11-testflight` so a new TestFlight build carries it.
 
 ## Review
 
@@ -310,6 +335,120 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 - Still undecided from 2026-12-02, to settle in UAT or later: "Celý sken" and "Připojit skener k síti" have no behaviour, and the design's back links replace system navigation and swipe-back.
 
 **Looks good.** The rework is small and well aimed. The gate fails safe when it cannot see the range. The R8 record is a plain value type the storage ticket can persist as is. The language decision is pinned by tests rather than assumed.
+
+### Review (2026-12-04), round 3 at `9bc86e5` (dark-mode rework `47cbb53..9bc86e5`)
+
+**Verdict: clean pass, no blockers, no security findings.** As instructed, this session does not touch labels, the PR body, draft state or GitHub comments. The PR is still a draft with `status:awaiting-review`. Should-fix 2 below (the PR body's Evidence) has to be done before UAT resumes.
+
+**Evidence used.**
+- iOS run 47443150772 at `f1124a7`, the last commit that changes code. I read the job log through `gh api`:
+  - Build for testing took 40 s.
+  - "Test in light appearance" ran `simctl ui … appearance light` with `-skip-testing:` of the dark walk (4 m 29 s, including a 77 s simulator boot).
+  - "Test the six screens in dark appearance" printed `dark` from `simctl ui … appearance` and ran only the dark walk (63 s).
+  - The result bundles list every `ThemeTests` case and `ThemeUsageTests`, and the job succeeded, so they passed.
+  - The bundles export 16 PNGs: 7 from the light walk, 7 from the dark walk, `05-ulozeno-offline` and `07-receipts-en`.
+- Rust run 47443150783 at `f1124a7` succeeded.
+- At `9bc86e5` (handoff only), the gate succeeded, "Simulator build and tests" was **skipped**, and Rust succeeded.
+- Locally on `9bc86e5`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` are all green. No `FOUNDATIONAL_PATHS` were touched.
+- Artifact 15899296653:
+  - I sampled pixels myself. Every `-dark` PNG has background `(17, 20, 19)` = `#111413` at the left edge and in the status-bar row, and no bright regions (0.00–0.01 of the image above 200/255).
+  - Every light PNG has `(245, 246, 243)` = `#F5F6F3`.
+  - I viewed the dark contact sheet: all seven screens are dark and legible. The badges are told apart, the scanner and receipt drawings read well, and the disabled Potvrdit with its hint is clear.
+- I recomputed every contrast ratio from the hex values in `Theme.swift` with the WCAG formula. Figures are below.
+
+**Acceptance 11**
+- Met.
+- No forced light mode remains:
+  - `INFOPLIST_KEY_UIUserInterfaceStyle` is gone from `project.yml`, and `.preferredColorScheme(.light)` is gone from `RootView`.
+  - `grep` finds no `preferredColorScheme`, `UIUserInterfaceStyle`, `overrideUserInterfaceStyle` or `colorScheme` anywhere under `apps/ios`.
+- All colours are dynamic:
+  - Every `Theme` colour is a `PaletteColor` resolved through a `UIColor { traits in … }` provider.
+  - Every palette entry except `onAccent` (white on the accent in both appearances) has its own dark value (`testEveryPaletteColourHasItsOwnDarkVariant`).
+  - `testPaletteColoursResolveByAppearance` checks that each colour resolves to its hex.
+  - `ThemeUsageTests` fails on a literal `Color(`, `UIColor(` or `.white`/`.black`/… outside `Theme.swift`. It also fails if it finds 10 or fewer files, so it cannot pass silently.
+- Screenshots of all six screens in dark mode sit next to the light ones in the artifact.
+
+**Contrast claims (recomputed)**
+- All 16 text pairs in `ThemeTests` reach at least 4.5:1 in both appearances.
+  - The weakest dark pair is `onAccent` on `accent` at 5.15:1.
+  - The weakest light pair is `success` on `successBackground` at 5.39:1.
+  - Both match the implementer's note.
+- Text pairs used in views but missing from the test:
+  - `secondaryText` on `disabledFill` (disabled Potvrdit): 5.93 light, 5.79 dark.
+  - `ink` on `attentionBackground` (doubtful line) is tested: 11.70 dark.
+- Dark status colours are told apart by lightness. Relative luminance is in progress 0.39, success 0.54 and attention 0.69. The steps are 0.15, and the test asserts more than 0.1.
+- Light status colours are not stepped: in progress 0.073, success 0.112, attention 0.105. These are the design's own values, and the implementer flagged them. See the operator decisions.
+
+**Two-pass CI**
+- Sound. The build is shared (`build-for-testing` once, then two `test-without-building` runs on the same booted simulator).
+- The appearance is set on the device from the host, so it no longer depends on `XCUIDevice.appearance` reaching the device.
+- The dark step runs `if: always() && steps.build.outcome == 'success'`, so a red light pass still yields dark screenshots, and the job still fails.
+- It cannot pass with light screenshots in the dark pass:
+  - `captureScreenshot(…, expectDark: true)` asserts that the background brightness is below 0.25. A light screenshot measures about 0.96 (`#F5F6F3`).
+  - The light walk asserts above 0.75, so the reverse fails too.
+  - Renaming the dark test also fails: `-skip-testing:` would no longer exclude it, so it would run in the light pass and fail its dark check.
+  - The sample point (x = 4 px, half height) is inside the 20 pt padding, and even a card there (`surface`) passes in both appearances.
+  - One fail-open path in the helper itself is described in should-fix 1.
+
+**macOS minutes**
+- Reasonable. The dark step adds 63 s.
+- Job wall time: 8 m 06 s, against 6 m 15 s (`8ed6ab3`, one pass) and 6 m 34 s (`015b32c`). Part of the difference is runner variance (simulator boot and data migration, the "Complete job" step).
+- At the 10× macOS multiplier, that is roughly 10–20 billed minutes more per iOS-changing push.
+- Handoff-only pushes still skip the job (shown at `9bc86e5`).
+
+**Core rules**
+- B1 (tests): pass.
+  - The tests came first (`9ffe0c5`, before `35719be`).
+  - CI is green at the last code commit, and Rust is green locally.
+  - Acceptance 11 is covered by `ThemeTests` (5), `ThemeUsageTests` and the pixel-checked dark walk.
+- B2 (handoff and commits): pass.
+  - `Status: completed`. Both dark-mode Tasks are ticked, and their hashes (`9ffe0c5`, `35719be`, `67878d9`) match `47cbb53..HEAD`.
+  - `8ed6ab3`, `f1124a7` and `9bc86e5` are handoff-only.
+  - The `docs/workflow.md` TEST_COMMANDS and `apps/ios/README.md` edits in `67878d9` document the two-pass run that the screenshot Task needs. That is in scope.
+  - Handoff and issue agree on acceptance 11.
+  - The ledger is append-only: superseded "CI pending" lines are struck through, not deleted.
+- B3 (secrets): pass. Nothing new.
+- B4 (branches and PRs): pass. There is one branch, `feat/9-ios-skeleton`, at `9bc86e5`, based on `origin/main`, and one PR, #10 (open, draft). `feat/11-testflight` belongs to another ticket.
+
+**Project rules**
+- R1, R8: pass, unchanged. No logic or copy changed. The R1 split and the Potvrdit gating are asserted again in the dark walk.
+- R2, R3, R4, R5, R9: not triggered. There is no persistence, Rust, scanner or external-service change.
+- R6: no new or changed user-facing text. `Localizable.xcstrings` is untouched.
+  - Contrast intent: pass. Body text is at least 4.5:1 in both appearances, and status is never colour alone, because every badge carries its text label.
+- R7: should-fix 2 below.
+
+**Should fix (not blockers)**
+1. **The brightness check fails open on its own error paths.**
+   - In `MainFlowUITests.backgroundBrightness(of:)` (`apps/ios/DatoReceiptUITests/MainFlowUITests.swift`), a `nil` `cgImage` returns `-1`.
+   - A failed `CGContext` leaves the pixel `[0, 0, 0, 0]`, which gives brightness 0.
+   - Both values satisfy the dark assertion (`< 0.25`). If either path ever triggered, the dark walk would pass without measuring anything.
+   - Fix: `XCTFail` on either path, or return `nil` and fail there.
+   - This run is not affected: I measured the PNGs myself.
+   - Cite: acceptance 11, B1 (a test must be able to fail).
+2. **The PR body does not show the dark-mode result.**
+   - Evidence still cites `015b32c` / run 46970865100 and 9 screenshots. "What changed" does not mention dark mode or the two-pass CI.
+   - Evidence should point at run 47443150772 / artifact 15899296653 (16 PNGs, seven of them `-dark`), and ideally show the dark contact sheet.
+   - The orchestrator does this, because this session was told not to edit the body. Cite: R7.
+
+**Nits**
+- `ThemeTests.textPairs()` lacks `secondaryText` on `disabledFill`, the label of the disabled Potvrdit (5.93 / 5.79 today). Adding it pins the one text pair the operator has to read on Kontrola. Cite: acceptance 11.
+- The waiting-step circle (`mutedMark` on `surface`) is 2.82:1 in dark, under the 3:1 that WCAG 1.4.11 asks of informative graphics. The light design value is 2.65:1, so dark is no worse than the design, and the step text carries the state. Input borders are 2.07:1 in dark and 1.60:1 in light, also as designed. Cite: issue #9 technical frame ("contrast as in the design").
+- `launchApp` still sets `XCUIDevice.shared.appearance`, which the handoff shows does not reach the device on the runner. It is harmless and may help on a local Mac. One line of comment, or removing it, would stop it from misleading.
+- There is no dark screenshot of `05-ulozeno-offline`, the attention-toned variant. Acceptance 11 asks for the six screens, and those are covered. The attention palette is visible in dark on Účtenky and Kontrola.
+- Round-1 and round-2 nits still open, and out of scope:
+  - Doubts render only on line items.
+  - The Kontrola spinner never stops on `nil`.
+  - `brew install xcodegen` runs on every build.
+  - The handoff `### Acceptance` lists only 1–5.
+
+**Operator decisions**
+- Light status colours sit close in lightness (0.07–0.11), as the design has them. Acceptance 11 asks for lightness steps "with the same contrast rules", and only the dark palette meets that. Either accept this, because the badges carry text, or ask for a light step in a follow-up.
+- Carried over from round 2:
+  - R6 still says "not Czech". It should be reworded to "the phone's language (cs, en fallback)".
+  - Document that a green head after a handoff-only push means "skipped", not "built".
+  - "Celý sken" and "Připojit skener k síti" have no behaviour, and the design's back links replace system navigation and swipe-back.
+
+**Looks good.** This is a clean dark-mode rework. The palette is one table with light and dark values side by side, and every pair the design relies on is tested. The implementer found the root cause of the light "dark" screenshots with evidence instead of guessing, and the CI change both fixes it and guards against a repeat.
 
 ## UAT
 

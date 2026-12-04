@@ -51,7 +51,7 @@ struct BackLink: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .foregroundStyle(Theme.accent)
+    .foregroundStyle(Theme.accentText)
   }
 }
 

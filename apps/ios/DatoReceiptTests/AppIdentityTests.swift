@@ -27,8 +27,8 @@ final class AppIdentityTests: XCTestCase {
     XCTAssertNotNil(Bundle.main.url(forResource: "Assets", withExtension: "car"))
   }
 
-  func testTheGeneratedInfoPlistKeysSurviveTheMerge() {
-    XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle") as? String, "Light")
+  func testTheGeneratedInfoPlistSurvivesTheMergeAndForcesNoAppearance() {
+    XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "UIUserInterfaceStyle"))
     XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "UILaunchScreen"))
   }
 }

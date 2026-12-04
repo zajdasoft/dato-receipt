@@ -22,8 +22,7 @@ struct RootView: View {
       )
       .navigationDestination(for: Route.self) { route in destination(for: route) }
     }
-    .tint(Theme.accent)
-    .preferredColorScheme(.light)
+    .tint(Theme.accentText)
   }
 
   @ViewBuilder

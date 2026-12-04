@@ -62,6 +62,13 @@ Runs after the Team ID push `c260fb6` (2026-12-04):
 - Acceptance 3 check (2026-12-04): the saved logs of TestFlight runs 2–5 and the iOS runs contain no key material; the key ID shows masked (`AuthKey_***.p8`).
 - Waiting for the operator to confirm build 5 in App Store Connect → TestFlight (Acceptance 1) and to install it (Acceptance 2, UAT). Status stays `in-progress` until then.
 
+Merge of #9's dark-mode rework (2026-12-04, coordinator; operator asked for dark mode during UAT on the phone): `origin/feat/9-ios-skeleton` at `018ec11` (review-clean, PR #10 ready-for-uat) merged into this branch with a merge commit (no rebase, no force). Conflict resolutions:
+- `.github/workflows/ios.yml`: #9's version (build-for-testing, light pass with `simctl ui … appearance light`, dark walk alone with `appearance dark`, both result bundles exported/uploaded; gate job unchanged) plus #11's Xcode 26.3 pin, iOS 26 simulator selection (iPhone 17, else 16) and the failure-only test-summary step, now looping over `Light.xcresult` and `Dark.xcresult`.
+- `apps/ios/project.yml`: #11's version (bundle id, Team ID, target-level iPhone-only, plain portrait, AppIcon, `Info.plist`) minus `INFOPLIST_KEY_UIUserInterfaceStyle: Light` (#9: no forced appearance).
+- `docs/workflow.md`, `apps/ios/README.md`: #9's two-pass test command and dark-walk note on #11's iPhone 17 / Xcode 26 line; the TestFlight notes kept.
+- Semantic conflict outside the textual ones: #11's `AppIdentityTests` asserted `UIUserInterfaceStyle == Light`; now asserts it is absent (`testTheGeneratedInfoPlistSurvivesTheMergeAndForcesNoAppearance`).
+The merge push touches `apps/ios`, so it starts TestFlight build 6 and the simulator CI.
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
