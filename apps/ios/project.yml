@@ -21,12 +21,27 @@ settings:
     CODE_SIGN_STYLE: Automatic
 
 targets:
+  DesignSystem:
+    type: framework
+    platform: iOS
+    sources:
+      - path: DesignSystem
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zajdasoft.dato.receipt.designsystem
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+        SUPPORTS_MACCATALYST: NO
+
   DatoReceipt:
     type: application
     platform: iOS
     sources:
       - path: DatoReceipt
       - path: Shared
+    dependencies:
+      - target: DesignSystem
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zajdasoft.dato.receipt
@@ -51,6 +66,8 @@ targets:
       - path: DatoReceiptTests
     dependencies:
       - target: DatoReceipt
+      - target: DesignSystem
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zajdasoft.dato.receipt.tests

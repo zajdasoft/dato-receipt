@@ -1,24 +1,364 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "check.totalsMatch" : {
+    "date.today %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Součet položek i DPH sedí"
+            "value" : "Dnes %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The items and the VAT add up"
+            "value" : "Today %@"
           }
         }
       }
     },
-    "common.scanAnother" : {
+    "date.yesterday %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Včera %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yesterday %@"
+          }
+        }
+      }
+    },
+    "describe.back" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "describe.backToScan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět na sken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the scan"
+          }
+        }
+      }
+    },
+    "describe.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co jsi koupil a k čemu to je. Uloží se k účtence."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What you bought and what it's for. It's saved with the receipt."
+          }
+        }
+      }
+    },
+    "describe.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Např. lana a karabiny na zakázku Novák"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E.g. ropes and carabiners for the Novák job"
+          }
+        }
+      }
+    },
+    "describe.save" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
+    "describe.saveFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účtenku se teď nepodařilo uložit. Zkus to prosím znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The receipt couldn't be saved just now. Please try again."
+          }
+        }
+      }
+    },
+    "describe.saveNeedsText" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez popisu nejde uložit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a description to save"
+          }
+        }
+      }
+    },
+    "describe.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popiš svůj nákup"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe your purchase"
+          }
+        }
+      }
+    },
+    "detail.delete" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "detail.delete.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nechat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep it"
+          }
+        }
+      }
+    },
+    "detail.delete.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "detail.delete.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaže se z telefonu i z OneDrive."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It will be removed from your phone and from OneDrive."
+          }
+        }
+      }
+    },
+    "detail.delete.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odstranit účtenku?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this receipt?"
+          }
+        }
+      }
+    },
+    "detail.deleteFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účtenku se teď nepodařilo odstranit. Zkus to znovu, až bude signál."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The receipt couldn't be deleted just now. Try again when there's signal."
+          }
+        }
+      }
+    },
+    "detail.editDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opravit popis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit the description"
+          }
+        }
+      }
+    },
+    "detail.moreActions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Další akce"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More actions"
+          }
+        }
+      }
+    },
+    "detail.rescan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naskenovat znovu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan again"
+          }
+        }
+      }
+    },
+    "done.backToReceipts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zpět na účtenky"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to receipts"
+          }
+        }
+      }
+    },
+    "done.illustration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        }
+      }
+    },
+    "done.scanAnother" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -35,19 +375,70 @@
         }
       }
     },
-    "doubt.quantityUncertain" : {
+    "done.stored.message" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Počet kusů přečten nejistě. Sedí s papírem? Klepni pro potvrzení."
+            "value" : "Sken je v telefonu a na OneDrive."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The quantity was read uncertainly. Does it match the paper? Tap to confirm."
+            "value" : "The scan is on your phone and on OneDrive."
+          }
+        }
+      }
+    },
+    "done.stored.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo.\nPapír můžeš vyhodit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved.\nYou can throw the paper away."
+          }
+        }
+      }
+    },
+    "done.waiting.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahraju, až bude signál. Papír si zatím nech."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'll upload it when there's signal. Keep the paper for now."
+          }
+        }
+      }
+    },
+    "done.waiting.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo v telefonu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved on your phone."
           }
         }
       }
@@ -69,410 +460,138 @@
         }
       }
     },
-    "payment.card" : {
+    "photo.failed" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kartou"
+            "value" : "Fotka se nepovedla. Zkus to prosím znovu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "By card"
+            "value" : "The photo didn't work out. Please try again."
           }
         }
       }
     },
-    "payment.cash" : {
+    "receipt.preview" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hotově"
+            "value" : "Náhled naskenované účtenky"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In cash"
+            "value" : "Preview of the scanned receipt"
           }
         }
       }
     },
-    "reading.message" : {
+    "receipts.empty" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pár vteřin. Mezitím můžeš vložit další."
+            "value" : "Zatím tu nic není. Naskenuj první účtenku."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A few seconds. You can insert the next one meanwhile."
+            "value" : "Nothing here yet. Scan your first receipt."
           }
         }
       }
     },
-    "reading.step.itemsAndVat" : {
+    "receipts.history" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Položky a DPH"
+            "value" : "Historie"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Items and VAT"
+            "value" : "History"
           }
         }
       }
     },
-    "reading.step.merchantFromRegister" : {
+    "receipts.scan" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obchodník podle IČO v ARES"
+            "value" : "Skenovat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Merchant by IČO in ARES"
+            "value" : "Scan"
           }
         }
       }
     },
-    "reading.step.scanComplete %lld" : {
+    "receipts.scanner.connected %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sken celý, %lld cm"
+            "value" : "%@ připojen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan complete, %lld cm"
+            "value" : "%@ connected"
           }
         }
       }
     },
-    "reading.step.textRecognized" : {
+    "receipts.scanner.notConnected" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text rozpoznán"
+            "value" : "Skener není připojený"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text recognized"
+            "value" : "The scanner is not connected"
           }
         }
       }
     },
-    "reading.stepState.done" : {
+    "receipts.scanner.searching" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hotovo"
+            "value" : "Hledám skener…"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Done"
-          }
-        }
-      }
-    },
-    "reading.stepState.inProgress" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probíhá"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In progress"
-          }
-        }
-      }
-    },
-    "reading.stepState.waiting" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Čeká"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting"
-          }
-        }
-      }
-    },
-    "reading.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Čtu účtenku"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading the receipt"
-          }
-        }
-      }
-    },
-    "reading.toReview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ke kontrole"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To review"
-          }
-        }
-      }
-    },
-    "receipt.status.needsReview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zkontroluj"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Review"
-          }
-        }
-      }
-    },
-    "receipt.status.reading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Čte se…"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reading…"
-          }
-        }
-      }
-    },
-    "receipt.status.storedOnPhone" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Čeká na signál · papír si nech"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for signal · keep the paper"
-          }
-        }
-      }
-    },
-    "receipt.status.uploaded" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nahráno"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uploaded"
-          }
-        }
-      }
-    },
-    "receipts.row.justNow" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "před chvílí"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "just now"
-          }
-        }
-      }
-    },
-    "receipts.row.newReceipt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nová účtenka"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New receipt"
-          }
-        }
-      }
-    },
-    "receipts.scanWithScanner" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Skenovat skenerem"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan with the scanner"
-          }
-        }
-      }
-    },
-    "receipts.scanWithScanner.hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stačí vložit účtenku, začne samo"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just insert the receipt, it starts on its own"
-          }
-        }
-      }
-    },
-    "receipts.scannerChip.accessibilityLabel" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nastavení skeneru"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanner settings"
-          }
-        }
-      }
-    },
-    "receipts.scannerChip.ready %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ připraven"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ ready"
-          }
-        }
-      }
-    },
-    "receipts.section.done" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hotové"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done"
-          }
-        }
-      }
-    },
-    "receipts.section.toReview %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ke kontrole · %lld"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To review · %lld"
+            "value" : "Looking for the scanner…"
           }
         }
       }
@@ -483,13 +602,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vyfotit telefonem"
+            "value" : "Vyfotit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take a photo with the phone"
+            "value" : "Take a photo"
           }
         }
       }
@@ -511,121 +630,138 @@
         }
       }
     },
-    "saved.backToReceipts" : {
+    "remote.folder %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zpět na účtenky"
+            "value" : "OneDrive › %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Back to receipts"
+            "value" : "OneDrive › %@"
           }
         }
       }
     },
-    "saved.confirmedByYou %@" : {
+    "review.accept" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · potvrdil(a) jsi ty"
+            "value" : "Ano, pokračovat"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · confirmed by you"
+            "value" : "Yes, continue"
           }
         }
       }
     },
-    "saved.illustration.accessibilityLabel" : {
+    "review.discard" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uloženo"
+            "value" : "Zahodit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved"
+            "value" : "Discard"
           }
         }
       }
     },
-    "saved.offline.message" : {
+    "review.lengthAndZoomHint %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nahraju, až bude signál. Papír si zatím nech."
+            "value" : "%lld cm · přibliž prsty"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'll upload it when there's signal. Keep the paper for now."
+            "value" : "%lld cm · pinch to zoom"
           }
         }
       }
     },
-    "saved.offline.title" : {
+    "review.question" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uloženo v telefonu."
+            "value" : "Je účtenka celá a čitelná?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved on the phone."
+            "value" : "Is the whole receipt there and readable?"
           }
         }
       }
     },
-    "saved.online.message" : {
+    "review.rescan" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sken i ISDOC jsou v telefonu a na OneDrive."
+            "value" : "Naskenovat znovu"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scan and the ISDOC are on the phone and on OneDrive."
+            "value" : "Scan again"
           }
         }
       }
     },
-    "saved.online.title" : {
+    "review.retakePhoto" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uloženo.\nPapír můžeš vyhodit."
+            "value" : "Vyfotit znovu"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved.\nYou can throw the paper away."
+            "value" : "Take it again"
+          }
+        }
+      }
+    },
+    "review.zoomHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přibliž prsty"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinch to zoom"
           }
         }
       }
@@ -647,24 +783,24 @@
         }
       }
     },
-    "scan.footnote" : {
+    "scan.failed" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Telefon je připojený k Wi-Fi skeneru jen po dobu skenu. Mobilní data běží dál."
+            "value" : "Sken se nepovedl. Vytáhni účtenku a vlož ji znovu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The phone joins the scanner's Wi-Fi only for the scan. Mobile data keeps working."
+            "value" : "That scan didn't work out. Take the receipt out and put it in again."
           }
         }
       }
     },
-    "scan.illustration.accessibilityLabel" : {
+    "scan.illustration" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -693,12 +829,12 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanning starts on its own as soon as the scanner catches it. Let a long receipt run all the way through."
+            "value" : "Scanning starts by itself as soon as the scanner catches it. Let a long receipt run all the way through."
           }
         }
       }
     },
-    "scan.simulateInsert" : {
+    "scan.sampleInsert" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -715,7 +851,24 @@
         }
       }
     },
-    "scan.status.waitingForPaper" : {
+    "scan.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vlož účtenku do skeneru"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put the receipt into the scanner"
+          }
+        }
+      }
+    },
+    "scan.waitingForPaper" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -732,41 +885,160 @@
         }
       }
     },
-    "scan.title" : {
+    "scan.wifiNote" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vlož účtenku do skeneru"
+            "value" : "Telefon je připojený k Wi-Fi skeneru jen po dobu skenu. Mobilní data běží dál."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Insert the receipt into the scanner"
+            "value" : "The phone joins the scanner's Wi-Fi only while scanning. Mobile data keeps working."
           }
         }
       }
     },
-    "scanner.connection" : {
+    "settings.oneDrive.account" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spojení"
+            "value" : "Účet"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connection"
+            "value" : "Account"
           }
         }
       }
     },
-    "scanner.connection.scannerWifi" : {
+    "settings.oneDrive.folder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        }
+      }
+    },
+    "settings.oneDrive.folderPattern %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ › rok › měsíc"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ › year › month"
+          }
+        }
+      }
+    },
+    "settings.oneDrive.heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OneDrive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OneDrive"
+          }
+        }
+      }
+    },
+    "settings.oneDrive.notSignedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepřihlášeno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in"
+          }
+        }
+      }
+    },
+    "settings.oneDrive.signOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odhlásit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        }
+      }
+    },
+    "settings.scanner.connectAnother" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojit jiný skener"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connect another scanner"
+          }
+        }
+      }
+    },
+    "settings.scanner.connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "settings.scanner.connection" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -783,194 +1055,7 @@
         }
       }
     },
-    "scanner.longestReceipt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nejdelší účtenka"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Longest receipt"
-          }
-        }
-      }
-    },
-    "scanner.longestReceipt.value %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ m"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ m"
-          }
-        }
-      }
-    },
-    "scanner.network.connect" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připojit skener k síti"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connect the scanner to the network"
-          }
-        }
-      }
-    },
-    "scanner.network.explanation" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "V autě stačí vlastní Wi-Fi skeneru. Doma nebo v kanceláři ho můžeš připojit do běžné sítě, aby na něj dosáhl i počítač."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In the car the scanner's own Wi-Fi is enough. At home or in the office you can connect it to your regular network so a computer can reach it too."
-          }
-        }
-      }
-    },
-    "scanner.network.footnote" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Název sítě appka předvyplní podle té, na které je telefon. Heslo telefon appce nedá, proto se zadává jednou ručně."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The app fills in the network the phone is on. The phone doesn't give the app the password, so you type it once by hand."
-          }
-        }
-      }
-    },
-    "scanner.network.heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Síť skeneru"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanner network"
-          }
-        }
-      }
-    },
-    "scanner.network.name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Síť"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Network"
-          }
-        }
-      }
-    },
-    "scanner.network.password" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heslo k síti"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Network password"
-          }
-        }
-      }
-    },
-    "scanner.network.passwordPrompt" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zadej heslo"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enter the password"
-          }
-        }
-      }
-    },
-    "scanner.power.carUsb" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Napájení z USB v autě"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Powered from the car's USB"
-          }
-        }
-      }
-    },
-    "scanner.state.ready" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připraven"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ready"
-          }
-        }
-      }
-    },
-    "scanner.title" : {
+    "settings.scanner.heading" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
@@ -987,259 +1072,138 @@
         }
       }
     },
-    "verification.confirm" : {
+    "settings.scanner.none" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Potvrdit"
+            "value" : "Žádný skener"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confirm"
+            "value" : "No scanner"
           }
         }
       }
     },
-    "verification.date" : {
+    "settings.scanner.notConnected" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datum"
+            "value" : "Nepřipojen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Date"
+            "value" : "Not connected"
           }
         }
       }
     },
-    "verification.fullScan" : {
+    "settings.scanner.searching" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Celý sken"
+            "value" : "Hledám…"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Full scan"
+            "value" : "Looking…"
           }
         }
       }
     },
-    "verification.item.quantity %@ %lld %@" : {
+    "settings.title" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · %2$lld × %3$@"
+            "value" : "Nastavení"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · %2$lld × %3$@"
+            "value" : "Settings"
           }
         }
       }
     },
-    "verification.item.single %@" : {
+    "settings.version %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@"
+            "value" : "Dato Účtenky %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@"
+            "value" : "Dato Receipts %@"
           }
         }
       }
     },
-    "verification.later" : {
+    "upload.state.uploaded" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Později"
+            "value" : "Uloženo"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Later"
+            "value" : "Saved"
           }
         }
       }
     },
-    "verification.merchant.companyNumber %@" : {
+    "upload.state.uploading" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IČO %@"
+            "value" : "Nahrává se…"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IČO %@"
+            "value" : "Uploading…"
           }
         }
       }
     },
-    "verification.merchant.verified %@" : {
+    "upload.state.waitingForUpload" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IČO %@ · ověřeno v ARES"
+            "value" : "Čeká na nahrání"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "IČO %@ · verified in ARES"
-          }
-        }
-      }
-    },
-    "verification.payment" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Platba"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Payment"
-          }
-        }
-      }
-    },
-    "verification.remainingFields %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Nejdřív zkontroluj %lld zvýrazněná pole"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Nejdřív zkontroluj %lld zvýrazněného pole"
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Nejdřív zkontroluj %lld zvýrazněné pole"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Nejdřív zkontroluj %lld zvýrazněných polí"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Review the %lld highlighted field first"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Review the %lld highlighted fields first"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "verification.total" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Celkem"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Total"
-          }
-        }
-      }
-    },
-    "verification.vat.amount %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DPH %lld %%"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VAT %lld %%"
-          }
-        }
-      }
-    },
-    "verification.vat.base %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Základ %lld %%"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Base %lld %%"
+            "value" : "Waiting to upload"
           }
         }
       }
