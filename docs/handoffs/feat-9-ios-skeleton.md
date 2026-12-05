@@ -3,7 +3,7 @@
 **Branch:** `feat/9-ios-skeleton`
 **Issue:** #9 — https://github.com/zajdasoft/dato-receipt/issues/9
 **Started:** 2026-11-25
-**Status:** completed
+**Status:** in-progress
 
 ## Scope (from issue body)
 
@@ -64,6 +64,16 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 - [x] Dark mode: follow the system appearance; dark variants for every palette colour (asset-catalog colours or a Theme with dynamic colours), contrast 4.5:1, status colours told apart by lightness; illustrations legible on dark. Remove any forced light mode (acceptance 11) — `9ffe0c5` (tests), `35719be`, `67878d9`; ~~CI pending~~ green at `f1124a7`, dark screenshots checked by the orchestrator (2026-12-04)
 - [x] UI test screenshots of all six screens in dark mode as well as light, in the CI artifact — `9ffe0c5`, `67878d9`; ~~CI pending~~ green at `f1124a7`, artifact 15899296653 (2026-12-04)
+
+### Rework: simplified app and code structure (operator, 2026-12-05)
+
+- [ ] Restructure the code: design system (tokens + reusable components with previews) / screens as MVVM (view + view model per screen, one navigation coordinator) / services behind protocols with sample implementations; folder map in `apps/ios/README.md` (acceptance 17)
+- [ ] Remove the reading/verification screens and their models (Čtení, Kontrola with fields/IČO/VAT) and the tests that only covered them
+- [ ] New screens per `docs/ui/mobile/`: Účtenky (history + Skenovat with scanner state + Vyfotit + gear), Skenování, Je čitelná?, Popiš svůj nákup, Uloženo, Detail with ⋯ menu, Nastavení (acceptance 12)
+- [ ] Describe: Uložit disabled for empty/whitespace text (acceptance 13)
+- [ ] File-name builder service with tests (acceptance 14)
+- [ ] Delete flow with confirmation, local + remote via protocols (acceptance 15); R1 message rule (acceptance 16)
+- [ ] UI tests and light/dark screenshots of all seven screens; keep localization (cs/en) and the dark-pass pixel check (fail on unmeasurable brightness — review round 3 should-fix 1)
 
 ## Questions
 
@@ -143,6 +153,10 @@ The operator answered the open questions and moved should-fix 1–5 into this ti
 ### Analysis, 2026-12-04 — UAT on the phone
 
 The operator installed build 0.1.0 (5) from TestFlight (built from `feat/11-testflight`, stacked on this branch) and asked for dark mode in this PR ("it is almost midnight"). Issue #9 body updated ("Change approved by the operator (2026-12-04, UAT on TestFlight)", acceptance 11). After this rework is green and reviewed, `feat/9-ios-skeleton` is merged into `feat/11-testflight` so a new TestFlight build carries it.
+
+### Analysis, 2026-12-05 — app cut down after the phone UAT
+
+The operator tested builds 5 and 6 on the iPhone and cut the app down: no reading of the receipt (needs a capable model and Dato's ingestion pipeline), just scan/photo → legible? → describe → PDF to OneDrive. Decisions: PDF; file name with underscores and no diacritics; Odstranit deletes locally and on OneDrive; this PR is UI with sample services for the whole flow; real scanner/camera/OneDrive later. Strong requirement on structure: design system, MVVM screens, services separate — code a programmer is happy to edit by hand. PR #12 (#11, TestFlight) is merged into this branch; TestFlight builds come from `testflight/*` branches. Photos and eIDAS: legally a photo and a scan are the same kind of electronic copy (see issue discussion); the user's legibility check applies to both.
 
 ## Review
 
