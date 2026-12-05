@@ -24,7 +24,8 @@ final class ScreenWalkUITests: UITestCase {
     captureScreenshot(of: app, named: "01-ucty" + suffix, appearance: appearance)
 
     app.buttons[AccessibilityIdentifier.Receipts.settings].tap()
-    _ = waitFor(app.staticTexts[AccessibilityIdentifier.Settings.version])
+    let version = waitFor(app.staticTexts[AccessibilityIdentifier.Settings.version])
+    XCTAssertEqual(version.label, "Dato Účtenky 0.2.0")
     XCTAssertTrue(app.staticTexts["Nastavení"].exists)
     captureScreenshot(of: app, named: "07-nastaveni" + suffix, appearance: appearance)
     app.buttons[AccessibilityIdentifier.Settings.back].tap()

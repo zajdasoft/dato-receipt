@@ -82,9 +82,10 @@ export compliance for every build. The app icon is a placeholder
 (`DatoReceipt/Resources/Assets.xcassets/AppIcon.appiconset`, one 1024 px image
 without alpha) until the final one is designed.
 
-It runs on manual dispatch and on a push to `feat/11-testflight` or a
-`testflight/**` branch that touches
-`apps/ios` or the workflow, never on pull requests. It needs:
+It runs on manual dispatch (once the workflow is on `main`) and on every push
+to a `testflight/**` branch, creating one at an existing commit included (there
+is no paths filter: these branches exist only to ship builds); never on pull
+requests. It needs:
 
 - `DEVELOPMENT_TEAM` in `project.yml` set to the Team ID (while it reads
   `TEAMID_PENDING` the run ends after the preflight job and uploads nothing);

@@ -5,15 +5,14 @@ name: TestFlight
 # macOS runner. The upload job runs only once DEVELOPMENT_TEAM in
 # apps/ios/project.yml carries the real Team ID; while it is TEAMID_PENDING the
 # run ends green after the preflight job with a notice and uploads nothing.
+# A testflight/** branch exists only to ship a build, so every push to one
+# uploads, without a paths filter: a new branch created at an existing commit
+# changes no files, and a paths filter would skip it.
 on:
   workflow_dispatch:
   push:
     branches:
-      - feat/11-testflight
       - "testflight/**"
-    paths:
-      - "apps/ios/**"
-      - ".github/workflows/testflight.yml"
 
 permissions:
   contents: read
