@@ -75,6 +75,11 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] Delete flow with confirmation, local + remote via protocols (acceptance 15); R1 message rule (acceptance 16) — `579a39c` (`DetailViewModelTests`, `ReceiptLibraryTests`, `DoneViewModelTests`, `FlowUITests`), `ed79b0b`; ~~CI pending~~ green at `a8f8fb0`
 - [x] UI tests and light/dark screenshots of all seven screens; keep localization (cs/en) and the dark-pass pixel check (fail on unmeasurable brightness — review round 3 should-fix 1) — `579a39c`, `7b8bdff`; ~~**CI pending**~~ green at `a8f8fb0`, iOS run 47517049458, artifact 15931449731 (2026-12-05)
 
+### Ship the simplified flow to TestFlight (operator-approved, 2026-12-05, via the orchestrator)
+
+- [x] Marketing version 0.1.0 → 0.2.0 in `apps/ios/project.yml` (app and DesignSystem framework; build number stays the run number); the screen walk checks "Dato Účtenky 0.2.0" on Nastavení — `3e320ad`; CI pending
+- [x] `testflight.yml`: a new `testflight/**` branch at an existing commit must upload — `3e320ad`; CI pending (the TestFlight run itself starts when the orchestrator fast-forwards `testflight/simplified-flow`)
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -133,6 +138,9 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 - 2026-12-05: **CI green at `a8f8fb0`** on the first push of the rework: iOS run 47517049458 — "Decide whether iOS changed" success, "Simulator build and tests" success (build for testing, "Test in light appearance" with every unit test and the light UI tests, "Test the seven screens in dark appearance" with `ScreenWalkUITests/testEveryScreenInDarkAppearance`; 12 m 56 s job time). Rust run 47517049454 success. Artifact `ios-screenshots` (id 15931449731) holds 19 PNGs: `01-ucty`, `02-skenovani`, `03-citelna`, `04-popis`, `05-ulozeno`, `06-detail`, `06-detail-menu`, `07-nastaveni`, the same eight `-dark`, plus `05-ulozeno-offline`, `06-detail-odstranit`, `08-receipts-en`. I sampled the background pixel of each: every `-dark` one `(17, 20, 19)` = `#111413`, every light one `(245, 246, 243)` = `#F5F6F3` (the alert one is dimmed by the system, as expected, and is not checked). I viewed all of them: layout and Czech copy follow `docs/ui/mobile/`; R1 reads "Uloženo. Papír můžeš vyhodit." online and "Uloženo v telefonu. / Nahraju, až bude signál. Papír si zatím nech." offline; Uložit is grey with "Bez popisu nejde uložit"; the delete alert asks first; the English list is complete. **Status stays `in-progress`** until the orchestrator has checked the screenshots.
 
+- 2026-12-05 TestFlight request (orchestrator): `testflight/simplified-flow` was pushed at `8521124` and no TestFlight run started, because the push trigger's `paths` filter sees no changed files on a new branch at an existing commit.
+  - `3e320ad` ci(ios): version 0.2.0; every push to a testflight/** branch uploads. Pushed with this entry; **iOS CI pending** (gate `ios=true` because `apps/ios/project.yml` and two test files changed).
+
 ## Notes back to analysis
 
 - **No TDD loop per task.** Without a Swift toolchain the RED→GREEN cycle could not run locally: the acceptance tests were committed first (`024be70`), the app after, and the first real run of all of them is CI. Every catalog key used in Swift was cross-checked against `Localizable.xcstrings` by a script (none missing, none unused).
@@ -186,6 +194,8 @@ The operator tested builds 5 and 6 on the iPhone and cut the app down: no readin
   - **Should-fix 1 of round 3** is fixed: `ScreenshotBrightness.background(of:)` returns `nil` when the image, the context or the pixel's alpha cannot be read, and `captureScreenshot` then fails the test.
   - Round-3 nits handled in passing: `secondaryText` on `disabledFill` is now a tested text pair; `launchApp` no longer sets `XCUIDevice.appearance`.
   - Debt, not fixed: `ios.yml` still runs `brew install xcodegen` on every build.
+
+- **TestFlight trigger (2026-12-05, implementer).** GitHub allows one `push:` block per workflow and `paths` applies to all its branches, so the filter cannot be dropped for `testflight/**` alone. A job-level `if` cannot see which paths changed without a diff step of its own, and on a brand-new branch at an existing commit that diff is empty too. So the `paths` filter is gone and the trigger lists only `testflight/**`: those branches exist only to ship builds, so every push to one, branch creation included, is meant to upload. `feat/11-testflight` is dropped from the trigger because PR #12 is merged and builds now come from `testflight/**` (Analysis, 2026-12-05). The branch itself still exists on the remote, and pushing to it no longer uploads. `workflow_dispatch` stays and works once the file is on `main`. `docs/workflow.md` and `apps/ios/README.md` say the same.
 
 ## Review
 
