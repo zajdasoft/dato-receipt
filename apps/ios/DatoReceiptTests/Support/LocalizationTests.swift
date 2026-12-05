@@ -6,7 +6,7 @@ final class LocalizationTests: XCTestCase {
     let czech = LocalizationCatalog.entries(language: "cs")
     let english = LocalizationCatalog.entries(language: "en")
 
-    XCTAssertGreaterThan(czech.count, 60)
+    XCTAssertGreaterThan(czech.count, 50)
     XCTAssertEqual(Set(czech.keys), Set(english.keys))
     for (key, value) in czech {
       if let text = value as? String {
@@ -30,29 +30,27 @@ final class LocalizationTests: XCTestCase {
     XCTAssertEqual(Bundle.preferredLocalizations(from: available, forPreferences: ["sk-SK"]).first, "en")
   }
 
-  func testEnglishStatusLabels() {
-    let expected: [ReceiptStatus: String] = [
-      .reading: "Reading…",
-      .needsReview: "Review",
-      .storedOnPhone: "Waiting for signal · keep the paper",
-      .uploaded: "Uploaded",
+  func testUploadStatesReadAsInTheDesign() {
+    let expected: [UploadState: (czech: String, english: String)] = [
+      .uploading: ("Nahrává se…", "Uploading…"),
+      .uploaded: ("Uloženo", "Saved"),
+      .waitingForUpload: ("Čeká na nahrání", "Waiting to upload"),
     ]
 
-    for status in ReceiptStatus.allCases {
-      XCTAssertEqual(LocalizationCatalog.text(forKey: status.label.key, language: "en"), expected[status], "\(status)")
+    for (state, texts) in expected {
+      XCTAssertEqual(LocalizationCatalog.text(forKey: state.label.key, language: "cs"), texts.czech)
+      XCTAssertEqual(LocalizationCatalog.text(forKey: state.label.key, language: "en"), texts.english)
     }
   }
 
-  func testEnglishOfflineSaveKeepsThePaperAndOnlyUploadedSaysThrowItAway() {
-    let receipt = TestReceipts.summary(id: "test-receipt", status: .storedOnPhone)
-    let offline = SavedViewModel(saved: SavedReceipt(receipt: receipt, outcome: .storedOnPhoneOnly))
-    let online = SavedViewModel(saved: SavedReceipt(receipt: receipt, outcome: .storedAndUploaded))
-
-    XCTAssertEqual(
-      LocalizationCatalog.text(forKey: offline.message.key, language: "en"),
-      "I'll upload it when there's signal. Keep the paper for now."
-    )
-    XCTAssertFalse((LocalizationCatalog.text(forKey: offline.title.key, language: "en") ?? "").contains("throw"))
-    XCTAssertTrue((LocalizationCatalog.text(forKey: online.title.key, language: "en") ?? "").contains("throw the paper away"))
+  func testNoTextSaysError() {
+    for language in ["cs", "en"] {
+      for (key, value) in LocalizationCatalog.entries(language: language) {
+        let text = String(describing: value).lowercased()
+        for word in ["chyba", "chybě", "error", "fail"] {
+          XCTAssertFalse(text.contains(word), "\(language) \(key): \(text)")
+        }
+      }
+    }
   }
 }

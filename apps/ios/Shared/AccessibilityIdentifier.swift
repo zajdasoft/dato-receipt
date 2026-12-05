@@ -1,9 +1,10 @@
 /// Accessibility identifiers shared by the app and its UI tests. They are not user-facing.
 enum AccessibilityIdentifier {
   enum Receipts {
-    static let scannerChip = "receipts.scannerChip"
-    static let scanWithScanner = "receipts.scanWithScanner"
+    static let settings = "receipts.settings"
+    static let scan = "receipts.scan"
     static let takePhoto = "receipts.takePhoto"
+    static let photoFailed = "receipts.photoFailed"
     static let rowPrefix = "receipts.row."
 
     static func row(receiptId: String) -> String {
@@ -13,43 +14,47 @@ enum AccessibilityIdentifier {
 
   enum Scan {
     static let cancel = "scan.cancel"
-    static let simulateInsert = "scan.simulateInsert"
+    static let sampleInsert = "scan.sampleInsert"
+    static let scanFailed = "scan.scanFailed"
   }
 
-  enum Reading {
-    static let back = "reading.back"
-    static let toReview = "reading.toReview"
-    static let scanAnother = "reading.scanAnother"
+  enum Review {
+    static let discard = "review.discard"
+    static let preview = "review.preview"
+    static let accept = "review.accept"
+    static let retake = "review.retake"
   }
 
-  enum Verification {
-    static let later = "verification.later"
-    static let fullScan = "verification.fullScan"
-    static let doubtfulFieldPrefix = "verification.doubtfulField."
-    static let confirm = "verification.confirm"
-    static let remainingHint = "verification.remainingHint"
-
-    static func doubtfulField(lineItemId: Int) -> String {
-      doubtfulFieldPrefix + String(lineItemId)
-    }
+  enum Describe {
+    static let back = "describe.back"
+    static let text = "describe.text"
+    static let save = "describe.save"
+    static let saveHint = "describe.saveHint"
+    static let saveFailed = "describe.saveFailed"
   }
 
-  enum Saved {
-    static let title = "saved.title"
-    static let message = "saved.message"
-    static let scanAnother = "saved.scanAnother"
-    static let backToReceipts = "saved.backToReceipts"
+  enum Done {
+    static let title = "done.title"
+    static let message = "done.message"
+    static let scanAnother = "done.scanAnother"
+    static let backToReceipts = "done.backToReceipts"
   }
 
-  enum Scanner {
-    static let back = "scanner.back"
-    static let networkName = "scanner.networkName"
-    static let password = "scanner.password"
-    static let connect = "scanner.connect"
+  enum Detail {
+    static let back = "detail.back"
+    static let title = "detail.title"
+    static let moreActions = "detail.moreActions"
+    static let deleteFailed = "detail.deleteFailed"
+  }
+
+  enum Settings {
+    static let back = "settings.back"
+    static let version = "settings.version"
   }
 }
 
-/// Launch arguments the UI tests use to pick a sample-data variant.
+/// Launch arguments the UI tests use to pick a sample-service variant.
 enum LaunchArgument {
+  /// The sample OneDrive has no connection: uploads wait.
   static let sampleOffline = "--sample-offline"
 }

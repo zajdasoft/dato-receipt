@@ -1,0 +1,62 @@
+import Foundation
+@testable import DatoReceipt
+
+enum TestData {
+  static let timeZone = TimeZone(identifier: "Europe/Prague") ?? .current
+  static let fileNaming = ReceiptFileNameBuilder(timeZone: timeZone)
+
+  /// A date in Prague time.
+  static func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = timeZone
+    let components = DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)
+    return calendar.date(from: components) ?? Date(timeIntervalSince1970: 0)
+  }
+
+  static let saturdayEvening = date(2026, 12, 5, 18, 21)
+
+  static func scan(at capturedAt: Date = saturdayEvening, lengthInCentimetres: Int = 33) -> ScannedPage {
+    ScannedPage(id: UUID(), source: .scanner, capturedAt: capturedAt, lengthInCentimetres: lengthInCentimetres)
+  }
+
+  static func photo(at capturedAt: Date = saturdayEvening) -> ScannedPage {
+    ScannedPage(id: UUID(), source: .camera, capturedAt: capturedAt, lengthInCentimetres: nil)
+  }
+
+  static func receipt(
+    _ purchaseDescription: String = "Lana a karabiny na zakázku Novák",
+    createdAt: Date = saturdayEvening,
+    uploadState: UploadState = .uploaded
+  ) -> Receipt {
+    Receipt(
+      id: UUID(),
+      purchaseDescription: purchaseDescription,
+      createdAt: createdAt,
+      page: scan(at: createdAt),
+      remoteFile: RemoteFile(
+        folder: fileNaming.folder(for: createdAt),
+        name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: [])
+      ),
+      uploadState: uploadState
+    )
+  }
+}
+
+/// A library over fakes, with the fakes at hand for assertions.
+@MainActor
+struct LibraryFixture {
+  let store: FakeReceiptStore
+  let remoteStore = FakeRemoteStore()
+  let pdfComposer = FakePDFComposer()
+  let library: ReceiptLibrary
+
+  init(receipts: [Receipt] = []) {
+    store = FakeReceiptStore(receipts: receipts)
+    library = ReceiptLibrary(
+      store: store,
+      pdfComposer: pdfComposer,
+      remoteStore: remoteStore,
+      fileNaming: TestData.fileNaming
+    )
+  }
+}

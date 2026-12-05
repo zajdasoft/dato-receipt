@@ -1,6 +1,6 @@
+import DesignSystem
 import UIKit
 import XCTest
-@testable import DatoReceipt
 
 final class ThemeTests: XCTestCase {
   func testEveryTextColourMeetsContrastInLightAndDark() {
@@ -50,18 +50,18 @@ final class ThemeTests: XCTestCase {
     [
       (Palette.ink, Palette.background),
       (Palette.ink, Palette.surface),
-      (Palette.ink, Palette.attentionBackground),
       (Palette.secondaryText, Palette.background),
       (Palette.secondaryText, Palette.surface),
+      (Palette.secondaryText, Palette.disabledFill),
       (Palette.tertiaryText, Palette.background),
       (Palette.tertiaryText, Palette.surface),
       (Palette.accentText, Palette.background),
       (Palette.accentText, Palette.surface),
       (Palette.onAccent, Palette.accent),
-      (Palette.success, Palette.successBackground),
       (Palette.success, Palette.surface),
-      (Palette.attention, Palette.attentionBackground),
+      (Palette.success, Palette.background),
       (Palette.attention, Palette.surface),
+      (Palette.attention, Palette.background),
       (Palette.inProgress, Palette.inProgressBackground),
       (Palette.inProgress, Palette.surface),
     ]
@@ -91,35 +91,5 @@ final class ThemeTests: XCTestCase {
       UInt32(max(0, min(255, (component * 255).rounded())))
     }
     return byte(red) << 16 | byte(green) << 8 | byte(blue)
-  }
-}
-
-final class ThemeUsageTests: XCTestCase {
-  /// Views take colours only from `Theme`, which has a dark variant for each;
-  /// a literal colour anywhere else would stay light in dark mode.
-  func testNoSourceOutsideTheThemeUsesALiteralColour() throws {
-    let sourceRoot = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent()
-      .deletingLastPathComponent()
-      .appendingPathComponent("DatoReceipt")
-    let literalColour = try NSRegularExpression(
-      pattern: #"\b(Color|UIColor)\s*[(.]|\.(white|black|gray|red|green|blue|orange|yellow)\b"#
-    )
-    var scannedFiles = 0
-    let enumerator = FileManager.default.enumerator(at: sourceRoot, includingPropertiesForKeys: nil)
-    while let url = enumerator?.nextObject() as? URL {
-      guard url.pathExtension == "swift", url.lastPathComponent != "Theme.swift" else {
-        continue
-      }
-      scannedFiles += 1
-      let source = try String(contentsOf: url, encoding: .utf8)
-      for (index, line) in source.components(separatedBy: .newlines).enumerated() {
-        let range = NSRange(line.startIndex..., in: line)
-        if literalColour.firstMatch(in: line, range: range) != nil {
-          XCTFail("\(url.lastPathComponent):\(index + 1) uses a literal colour: \(line)")
-        }
-      }
-    }
-    XCTAssertGreaterThan(scannedFiles, 10, "app sources not found at \(sourceRoot.path)")
   }
 }

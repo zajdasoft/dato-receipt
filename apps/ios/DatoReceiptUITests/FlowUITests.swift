@@ -1,0 +1,78 @@
+import XCTest
+
+/// The rules of the flow, clicked through against the sample services.
+final class FlowUITests: UITestCase {
+  /// Acceptance 13: Uložit stays disabled for empty or whitespace-only text.
+  func testSaveStaysDisabledUntilTheDescriptionHoldsText() {
+    continueAfterFailure = false
+    let app = launchApp()
+    scanUpToTheDescription(in: app)
+    let save = app.buttons[AccessibilityIdentifier.Describe.save]
+
+    XCTAssertFalse(save.isEnabled)
+    XCTAssertTrue(app.staticTexts[AccessibilityIdentifier.Describe.saveHint].exists)
+    save.tap()
+    XCTAssertFalse(app.staticTexts[AccessibilityIdentifier.Done.title].exists)
+
+    type("   ", in: app)
+    XCTAssertFalse(save.isEnabled)
+
+    type("Kava", in: app)
+    XCTAssertTrue(save.isEnabled)
+    XCTAssertFalse(app.staticTexts[AccessibilityIdentifier.Describe.saveHint].exists)
+  }
+
+  /// R1, acceptance 16: without the remote copy the paper stays.
+  func testWithoutAConnectionTheUserKeepsThePaper() {
+    continueAfterFailure = false
+    let app = launchApp(extraArguments: [LaunchArgument.sampleOffline])
+    scanUpToTheDescription(in: app)
+    type("Kancelarske potreby", in: app)
+    app.buttons[AccessibilityIdentifier.Describe.save].tap()
+
+    let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
+    let message = app.staticTexts[AccessibilityIdentifier.Done.message]
+    XCTAssertTrue(message.label.contains("Papír si zatím nech"), message.label)
+    XCTAssertFalse(title.label.contains("vyhodit"), title.label)
+    XCTAssertFalse(message.label.contains("vyhodit"), message.label)
+    captureScreenshot(of: app, named: "05-ulozeno-offline")
+
+    app.buttons[AccessibilityIdentifier.Done.backToReceipts].tap()
+    XCTAssertTrue(waitFor(row(containing: "Kancelarske potreby", in: app)).label.contains("Čeká na nahrání"))
+  }
+
+  /// Acceptance 15: Odstranit asks first; keeping changes nothing, confirming removes the receipt.
+  func testDeletingAsksFirst() {
+    continueAfterFailure = false
+    let app = launchApp()
+    waitFor(row(containing: "Tankování", in: app)).tap()
+    let moreActions = waitFor(app.buttons[AccessibilityIdentifier.Detail.moreActions])
+
+    moreActions.tap()
+    waitFor(app.buttons["Odstranit"]).tap()
+    let alert = waitFor(app.alerts.firstMatch)
+    captureScreenshot(of: app, named: "06-detail-odstranit")
+    alert.buttons["Nechat"].tap()
+    XCTAssertTrue(waitFor(moreActions).exists)
+
+    moreActions.tap()
+    waitFor(app.buttons["Odstranit"]).tap()
+    waitFor(app.alerts.firstMatch).buttons["Odstranit"].tap()
+
+    _ = waitFor(app.buttons[AccessibilityIdentifier.Receipts.scan])
+    XCTAssertFalse(row(containing: "Tankování", in: app).exists)
+    XCTAssertTrue(row(containing: "Kancelářské potřeby", in: app).exists)
+  }
+
+  func testAPhotoGoesStraightToTheLegibilityCheck() {
+    continueAfterFailure = false
+    let app = launchApp()
+
+    waitFor(app.buttons[AccessibilityIdentifier.Receipts.takePhoto]).tap()
+
+    _ = waitFor(app.buttons[AccessibilityIdentifier.Review.accept])
+    XCTAssertEqual(app.buttons[AccessibilityIdentifier.Review.retake].label, "Vyfotit znovu")
+    app.buttons[AccessibilityIdentifier.Review.discard].tap()
+    _ = waitFor(app.buttons[AccessibilityIdentifier.Receipts.scan])
+  }
+}

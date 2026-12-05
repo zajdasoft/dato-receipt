@@ -1,0 +1,89 @@
+import XCTest
+@testable import DatoReceipt
+
+@MainActor
+final class DetailViewModelTests: XCTestCase {
+  private let receipt = TestData.receipt()
+
+  private func makeViewModel(fixture: LibraryFixture) -> (DetailViewModel, RecordingNavigation) {
+    let navigation = RecordingNavigation()
+    let viewModel = DetailViewModel(
+      receiptId: receipt.id,
+      library: fixture.library,
+      navigation: navigation,
+      dateFormatter: ReceiptDateFormatter(timeZone: TestData.timeZone, now: { TestData.saturdayEvening })
+    )
+    return (viewModel, navigation)
+  }
+
+  func testOdstranitAsksBeforeDeletingAnything() {
+    let fixture = LibraryFixture(receipts: [receipt])
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+
+    XCTAssertTrue(viewModel.isConfirmingDelete)
+    XCTAssertTrue(fixture.store.deletedIds.isEmpty)
+    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(navigation.calls.isEmpty)
+  }
+
+  func testCancellingTheConfirmationKeepsTheReceipt() {
+    let fixture = LibraryFixture(receipts: [receipt])
+    let (viewModel, _) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+    viewModel.cancelDelete()
+
+    XCTAssertFalse(viewModel.isConfirmingDelete)
+    XCTAssertTrue(fixture.store.deletedIds.isEmpty)
+    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertEqual(fixture.library.receipts, [receipt])
+  }
+
+  func testConfirmingDeletesOnThePhoneAndOnTheRemoteStore() async {
+    let fixture = LibraryFixture(receipts: [receipt])
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+    await viewModel.confirmDelete()
+
+    XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
+    XCTAssertEqual(fixture.remoteStore.deletedFiles, [receipt.remoteFile])
+    XCTAssertFalse(viewModel.isConfirmingDelete)
+    XCTAssertEqual(navigation.calls, [.goBack])
+  }
+
+  func testAFailedDeleteStaysAndSaysSo() async {
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.remoteStore.failsToDelete = true
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+    await viewModel.confirmDelete()
+
+    XCTAssertTrue(viewModel.deleteFailed)
+    XCTAssertTrue(navigation.calls.isEmpty)
+    XCTAssertEqual(fixture.library.receipts, [receipt])
+  }
+
+  func testTheDetailShowsTheReceipt() {
+    let (viewModel, _) = makeViewModel(fixture: LibraryFixture(receipts: [receipt]))
+
+    XCTAssertEqual(viewModel.title, "Lana a karabiny na zakázku Novák")
+    XCTAssertTrue(viewModel.date.hasSuffix("18:21"))
+    XCTAssertEqual(viewModel.uploadState, .uploaded)
+  }
+
+  func testTheMenuActionsOpenTheirScreens() {
+    let (viewModel, navigation) = makeViewModel(fixture: LibraryFixture(receipts: [receipt]))
+
+    viewModel.rescan()
+    viewModel.editDescription()
+
+    XCTAssertEqual(
+      navigation.calls,
+      [.show(.scan(.replacement(of: receipt.id))), .show(.describe(.correction(of: receipt.id)))]
+    )
+  }
+}
