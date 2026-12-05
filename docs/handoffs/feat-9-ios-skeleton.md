@@ -67,13 +67,13 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Rework: simplified app and code structure (operator, 2026-12-05)
 
-- [ ] Restructure the code: design system (tokens + reusable components with previews) / screens as MVVM (view + view model per screen, one navigation coordinator) / services behind protocols with sample implementations; folder map in `apps/ios/README.md` (acceptance 17)
-- [ ] Remove the reading/verification screens and their models (Čtení, Kontrola with fields/IČO/VAT) and the tests that only covered them
-- [ ] New screens per `docs/ui/mobile/`: Účtenky (history + Skenovat with scanner state + Vyfotit + gear), Skenování, Je čitelná?, Popiš svůj nákup, Uloženo, Detail with ⋯ menu, Nastavení (acceptance 12)
-- [ ] Describe: Uložit disabled for empty/whitespace text (acceptance 13)
-- [ ] File-name builder service with tests (acceptance 14)
-- [ ] Delete flow with confirmation, local + remote via protocols (acceptance 15); R1 message rule (acceptance 16)
-- [ ] UI tests and light/dark screenshots of all seven screens; keep localization (cs/en) and the dark-pass pixel check (fail on unmeasurable brightness — review round 3 should-fix 1)
+- [x] Restructure the code: design system (tokens + reusable components with previews) / screens as MVVM (view + view model per screen, one navigation coordinator) / services behind protocols with sample implementations; folder map in `apps/ios/README.md` (acceptance 17) — `579a39c` (tests), `d788b2f`, `ed79b0b`, `7b8bdff`; CI pending
+- [x] Remove the reading/verification screens and their models (Čtení, Kontrola with fields/IČO/VAT) and the tests that only covered them — `579a39c`, `ed79b0b`
+- [x] New screens per `docs/ui/mobile/`: Účtenky (history + Skenovat with scanner state + Vyfotit + gear), Skenování, Je čitelná?, Popiš svůj nákup, Uloženo, Detail with ⋯ menu, Nastavení (acceptance 12) — `ed79b0b`; screenshots pending CI
+- [x] Describe: Uložit disabled for empty/whitespace text (acceptance 13) — `579a39c` (`DescribeViewModelTests`, `FlowUITests`), `ed79b0b`; CI pending
+- [x] File-name builder service with tests (acceptance 14) — `579a39c` (`ReceiptFileNameBuilderTests`), `ed79b0b`; CI pending
+- [x] Delete flow with confirmation, local + remote via protocols (acceptance 15); R1 message rule (acceptance 16) — `579a39c` (`DetailViewModelTests`, `ReceiptLibraryTests`, `DoneViewModelTests`, `FlowUITests`), `ed79b0b`; CI pending
+- [ ] UI tests and light/dark screenshots of all seven screens; keep localization (cs/en) and the dark-pass pixel check (fail on unmeasurable brightness — review round 3 should-fix 1) — `579a39c`, `7b8bdff`; **CI pending**
 
 ## Questions
 
@@ -85,6 +85,13 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - Q (2026-11-25): Home-screen name chosen as `Účtenky` (cs) / `Receipts` (en), and bundle id `cz.zajdasoft.DatoReceipt` as a placeholder until the signing ticket. Confirm or name them.
 - Q (2026-11-25): Two controls have no behaviour yet because their backends are out of scope: **Celý sken** on Kontrola (no scan image exists) does nothing; **Připojit skener k síti** calls `ReceiptDataProvider.joinNetwork`, which the sample provider ignores (it is enabled only when name and password are filled). Leave as is, hide, or disable?
 - Q (2026-11-25): CI pins `macos-15` + `/Applications/Xcode_16.4.app` + an iPhone 16 / iOS 18 simulator, unverified against the current image (cannot read it from here). If the image moved on, the "Select Xcode" / "Pick a simulator" steps print what is installed.
+
+- Q (2026-12-05): **File-name fallback.** When nothing of the description survives sanitising (e.g. "!!!"), the name becomes `YYYY-MM-DD_HH-MM_receipt.pdf`. English like the code; `uctenka` would match the Czech folder. Keep `receipt`?
+- Q (2026-12-05): **Length cap = 80 characters** for the description part (whole name ≤ 17 + 80 + `_N` + `.pdf`, far under OneDrive's 255 and its 400-character path). Cut at a word boundary; a single longer word is cut hard. Confirm or name another cap.
+- Q (2026-12-05): **Time zone** of the file name and of the history dates is the phone's own (the user's local time); the earlier screens forced Europe/Prague. Prague always, or the phone's zone?
+- Q (2026-12-05): **Controls without behaviour yet**, as before: "Připojit jiný skener" (Wi-Fi setup, #7), "Odhlásit" and the "Složka" row (OneDrive ticket) do nothing on tap. Leave, hide or disable?
+- Q (2026-12-05): **Opravit popis** reuses the Popiš screen with the saved text, back link "Zpět", and returns to the Detail after Uložit (no Uloženo screen). The PDF is uploaded again under the new name and the old remote file deleted. **Naskenovat znovu** from Detail goes Skenování → Je čitelná? → Popiš (pre-filled) → Uloženo, keeping the receipt and its date. Is that the intended flow?
+- Q (2026-12-05): **⋯ menu** is the system iOS menu (it looks like every iOS menu, not exactly like the canvas popover; Odstranit in system red). The confirmation is a system alert "Odstranit účtenku? / Smaže se z telefonu i z OneDrive." with Odstranit / Nechat. OK?
 
 ## Commit log
 
@@ -115,6 +122,14 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - pushed with this entry; ~~**CI pending**~~ green, see the next entry. Expected: steps "Test in light appearance" and "Test the six screens in dark appearance" both green; the dark step's log prints `dark` from `simctl ui … appearance`; 16 PNGs, with the seven `-dark` ones dark, status bar included.
 - 2026-12-04: **CI green at `f1124a7`**: iOS run 47443150772, with steps "Decide whether iOS changed", "Simulator build and tests" (light pass and dark pass; the dark step's log prints `dark` from `simctl ui … appearance`), and Rust run 47443150783 "fmt, clippy, tests". Artifact `ios-screenshots` (id 15899296653) holds 16 PNGs: the 9 light ones plus `01-ucty-dark`, `02-skenovani-dark`, `03-cteni-dark`, `04-kontrola-dark`, `04-kontrola-zkontrolovano-dark`, `05-ulozeno-dark`, `06-skener-dark`. Every dark background pixel is (17, 20, 19) = `#111413`. The orchestrator viewed the dark contact sheet: all seven dark screens are dark and legible, the status colours are distinct, the illustrations are readable and the disabled Potvrdit is clear. Acceptance 11 met.
 - 2026-12-04: this ledger-only commit marks the dark-mode rework completed; the CI gate should skip the macOS job on it.
+
+- 2026-12-05 rework (simplified app and code structure):
+  - `579a39c` test(ios): tests for the simplified flow and code structure, #9 rework (failing)
+  - `d788b2f` feat(ios): DesignSystem framework with tokens, components and previews
+  - `ed79b0b` feat(ios): seven screens as MVVM over injected services; old reading and verification removed
+  - `7b8bdff` docs(ios): folder map in apps/ios/README.md; CI runs the renamed dark walk
+  - Locally (Linux, Swift 6.2.1 toolchain in a scratch SwiftPM harness, Swift 6 language mode): `Model/`, `Services/`, `Navigation/` state and all view models compile without warnings, and the 65 unit tests over them pass (file names, library, view models, coordinator, date formatting, R1 texts against the catalog JSON). SwiftUI, the DesignSystem, theme, architecture and UI tests need the macOS CI.
+  - pushed with this entry; **CI pending**. Expected: gate `ios=true`; light pass runs all unit tests and the UI tests except the dark walk; dark pass runs `ScreenWalkUITests/testEveryScreenInDarkAppearance`. `ios-screenshots` then holds `01-ucty`, `02-skenovani`, `03-citelna`, `04-popis`, `05-ulozeno`, `06-detail`, `07-nastaveni` and `06-detail-menu`, each also `-dark`, plus `05-ulozeno-offline`, `06-detail-odstranit`, `08-receipts-en`.
 
 ## Notes back to analysis
 
