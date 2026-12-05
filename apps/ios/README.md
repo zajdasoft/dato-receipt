@@ -1,16 +1,51 @@
 # iOS app
 
-The iOS app (SwiftUI): scan, verify, ISDOC — the first piece of mobile Dato.
-So far the six designed screens (`docs/ui/mobile/`) over sample data; no
-scanner, camera, extraction or storage yet.
+The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
+describe the purchase, save it as a PDF on the phone and on OneDrive. The
+screens are in `docs/ui/mobile/`. This build runs on sample services: no real
+scanner, camera, PDF or OneDrive yet.
 
-- `project.yml` — XcodeGen spec; the `.xcodeproj` is generated, never committed.
-- `DatoReceipt/` — the app: `Model`, `Data` (the `ReceiptDataProvider` seam and
-  its sample implementation), `ViewModels`, `Views`, `Resources`
-  (`Localizable.xcstrings`: every user-facing string, Czech translations).
-- `DatoReceiptTests/` — unit tests against fakes of `ReceiptDataProvider`.
-- `DatoReceiptUITests/` — the clicked-through flow, one screenshot per screen.
-- `Shared/` — accessibility identifiers compiled into the app and the UI tests.
+## Where things are
+
+```
+apps/ios/
+├── project.yml              XcodeGen spec; the .xcodeproj is generated, never committed
+├── DesignSystem/            framework: look only, no app logic, a #Preview per file
+│   ├── Tokens/              Palette (light + dark hex), Theme (colours), Typography, Layout (spacing, radii, sizes)
+│   ├── Components/          buttons, back link, round icon button, card, list row, status badge,
+│   │                        scanner-state chip, scan button, text area, ⋯ menu, zoomable preview, receipt paper
+│   └── Illustrations/       scanner, saved tick
+├── DatoReceipt/             the app
+│   ├── App/                 composition root: DatoReceiptApp, AppServices (+Sample: which implementations run)
+│   ├── Navigation/          Route, AppNavigation (protocol), AppCoordinator (the path), RootView, ScreenFactory
+│   ├── Screens/<Name>/      one folder per screen: <Name>View (layout, binds) + <Name>ViewModel (logic)
+│   │                        Receipts, Scan, Review, Describe, Done, Detail, Settings
+│   ├── Screens/Shared/      date formatting, upload-state labels and badge, used by several screens
+│   ├── Model/               Receipt, ScannedPage, RemoteFile, UploadState, Scanner — plain values
+│   ├── Services/Protocols/  ScannerService, CameraCapture, ReceiptStore, PDFComposer, RemoteStore, FileNaming
+│   ├── Services/Library/    ReceiptLibrary: save, re-scan, correct, delete — the receipt rules over the services
+│   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in Účtenky/<year>/<month>
+│   ├── Services/Sample/     sample implementations, wired only in App/AppServices+Sample.swift
+│   └── Resources/           Localizable.xcstrings (every user-facing string, en + cs), app icon
+├── DatoReceiptTests/        unit tests: view models and services against Fakes/, theme contrast, folder rules
+├── DatoReceiptUITests/      the seven screens clicked through, screenshots in light and dark
+└── Shared/                  accessibility identifiers compiled into the app and the UI tests
+```
+
+Rules the tests hold (`DatoReceiptTests/Support/ArchitectureTests.swift`,
+`DatoReceiptTests/DesignSystem/ThemeUsageTests.swift`):
+
+- Every `Screens/<Name>/` has `<Name>View.swift` and `<Name>ViewModel.swift`.
+- View models, `Model/`, `Services/` and the navigation state import neither
+  SwiftUI, UIKit nor `DesignSystem`; they are unit-tested without a screen.
+- Sample services are built only in `App/`.
+- No literal colour outside `DesignSystem/Tokens/PaletteColor.swift`; every colour
+  has a dark variant.
+
+To change what a screen shows, edit its view; what it does, its view model;
+how something is stored or talked to, a service (and its fake in
+`DatoReceiptTests/Fakes`). A real scanner, camera, PDF composer or OneDrive
+client is a new type conforming to the protocol, swapped in `App/`.
 
 Build and test on a Mac with Xcode 26 and XcodeGen (App Store Connect accepts
 only builds made with the iOS 26 SDK or later; the deployment target stays
@@ -21,7 +56,7 @@ cd apps/ios
 xcodegen generate
 xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt \
   -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO \
-  -skip-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode
+  -skip-testing:DatoReceiptUITests/ScreenWalkUITests/testEveryScreenInDarkAppearance
 ```
 
 The dark-mode walk checks that every screen really is dark, so it runs alone

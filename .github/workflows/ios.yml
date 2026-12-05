@@ -146,13 +146,13 @@ jobs:
             -destination "id=$SIMULATOR" \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/Light.xcresult \
-            -skip-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode \
+            -skip-testing:DatoReceiptUITests/ScreenWalkUITests/testEveryScreenInDarkAppearance \
             -quiet \
             CODE_SIGNING_ALLOWED=NO
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
 
-      - name: Test the six screens in dark appearance
+      - name: Test the seven screens in dark appearance
         if: always() && steps.build.outcome == 'success'
         run: |
           xcrun simctl ui "$SIMULATOR" appearance dark
@@ -163,7 +163,7 @@ jobs:
             -destination "id=$SIMULATOR" \
             -derivedDataPath build/DerivedData \
             -resultBundlePath build/Dark.xcresult \
-            -only-testing:DatoReceiptUITests/MainFlowUITests/testMainFlowCapturesEveryScreenInDarkMode \
+            -only-testing:DatoReceiptUITests/ScreenWalkUITests/testEveryScreenInDarkAppearance \
             -quiet \
             CODE_SIGNING_ALLOWED=NO
         env:
