@@ -85,7 +85,7 @@ jobs:
       run:
         working-directory: apps/ios
     env:
-      XCODE_APP: /Applications/Xcode_16.4.app
+      XCODE_APP: /Applications/Xcode_26.3.app
     steps:
       - uses: actions/checkout@v4
 
@@ -110,9 +110,9 @@ jobs:
         id: simulator
         run: |
           udid=$(xcrun simctl list devices available --json \
-            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-18")) | .value[] | select(.name == "iPhone 16")] | last | .udid // empty')
+            | jq -r '[.devices | to_entries[] | select(.key | contains("iOS-26")) | .value[] | select(.name == "iPhone 17" or .name == "iPhone 16")] | last | .udid // empty')
           if [ -z "$udid" ]; then
-            echo "No iPhone 16 simulator on iOS 18; available devices:"
+            echo "No iPhone 17 or iPhone 16 simulator on iOS 26; available devices:"
             xcrun simctl list devices available
             exit 1
           fi
@@ -168,6 +168,19 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
+
+      - name: List the failing tests
+        if: failure()
+        run: |
+          for bundle in build/Light.xcresult build/Dark.xcresult; do
+            if [ ! -d "$bundle" ]; then
+              echo "No result bundle at $bundle."
+              continue
+            fi
+            echo "$bundle:"
+            xcrun xcresulttool get test-results summary --path "$bundle" \
+              | jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}'
+          done
 
       - name: Export screenshots
         if: always()
