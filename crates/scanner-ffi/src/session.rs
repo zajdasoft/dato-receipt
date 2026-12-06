@@ -1,7 +1,10 @@
-//! One scan session as the app drives it: open, wait for paper (cancellable),
-//! scan one receipt, finish. Every call blocks; the app runs them off its
-//! main thread and may call `cancel` from any thread meanwhile.
+//! One scan session as the app drives it: open, wait for paper (cancellable,
+//! reconnecting when the connection breaks), scan one receipt, finish. Every
+//! call blocks; the app runs them off its main thread and may call `cancel`
+//! from any thread meanwhile.
 
+use std::collections::VecDeque;
+use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -22,6 +25,11 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// only after the scanner has pulled in part of the paper.
 const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 const RECEIPT_JPEG_QUALITY: u8 = 85;
+/// How many times a broken connection is reopened while waiting for paper,
+/// after 2, 4, 8 and 16 poll intervals (1, 2, 4, 8 s): long enough for the
+/// scanner to let go of the broken session's lock. On the phone the DS-80W
+/// session broke after about two minutes of waiting (#14 UAT, 2026-12-06).
+const RECONNECT_ATTEMPTS: u32 = 4;
 
 type SessionTransport = RecordingTransport<Box<dyn Transport + Send>, SharedRecording>;
 
@@ -32,7 +40,8 @@ struct OpenScanner {
 
 enum Source {
   Address(String),
-  Transport(Option<Box<dyn Transport + Send>>),
+  /// One transport per connection, in order (fake scanners in tests).
+  Transports(VecDeque<Box<dyn Transport + Send>>),
 }
 
 /// A receipt cut to the paper: a gray JPEG and its size in pixels.
@@ -81,7 +90,16 @@ impl ScanSession {
     transport: Box<dyn Transport + Send>,
     poll_interval: Duration,
   ) -> Result<Arc<Self>, ScannerProblem> {
-    let session = ScanSession::with_source(Source::Transport(Some(transport)), poll_interval);
+    ScanSession::over_connections(vec![transport], poll_interval)
+  }
+
+  /// Opens a session over the first of `transports`; each reconnection
+  /// takes the next one.
+  pub fn over_connections(
+    transports: Vec<Box<dyn Transport + Send>>,
+    poll_interval: Duration,
+  ) -> Result<Arc<Self>, ScannerProblem> {
+    let session = ScanSession::with_source(Source::Transports(transports.into()), poll_interval);
     session.open()?;
     Ok(session)
   }
@@ -89,7 +107,13 @@ impl ScanSession {
   fn transport(&self) -> Result<Box<dyn Transport + Send>, ScannerProblem> {
     let mut source = lock(&self.source);
     match &mut *source {
-      Source::Transport(transport) => transport.take().ok_or(ScannerProblem::NotOpen),
+      Source::Transports(transports) => {
+        transports
+          .pop_front()
+          .ok_or_else(|| ScannerProblem::NotReachable {
+            detail: "no more connections".to_string(),
+          })
+      }
       Source::Address(address) => {
         let not_reachable = |error: &dyn std::fmt::Display| ScannerProblem::NotReachable {
           detail: format!("{address}: {error}"),
@@ -105,8 +129,40 @@ impl ScanSession {
     }
   }
 
+  /// Connects, locks the scanner and reads what it can do.
+  fn connect_scanner(&self) -> Result<OpenScanner, ScannerProblem> {
+    let transport = RecordingTransport::new(self.transport()?, self.recording.clone());
+    let mut scanner = Scanner::open(transport)?;
+    let capabilities = scanner.capabilities()?;
+    *lock(&self.product) = capabilities.product.clone();
+    scan_parameters(&capabilities, &self.settings)?;
+    Ok(OpenScanner {
+      scanner,
+      capabilities,
+    })
+  }
+
+  fn cancelled(&self) -> bool {
+    self.cancelled.load(Ordering::SeqCst)
+  }
+
   fn pause(&self) {
     std::thread::sleep(self.poll_interval);
+  }
+
+  /// Waits `polls` poll intervals, returning early when cancelled.
+  fn pause_for(&self, polls: u32) {
+    for _ in 0..polls {
+      if self.cancelled() {
+        return;
+      }
+      self.pause();
+    }
+  }
+
+  fn note(&self, text: &str) {
+    let mut recording = self.recording.clone();
+    let _ = writeln!(recording, "# {text}");
   }
 }
 
@@ -121,15 +177,8 @@ impl ScanSession {
 
   /// Connects, locks the scanner for this session and reads what it can do.
   pub fn open(&self) -> Result<(), ScannerProblem> {
-    let transport = RecordingTransport::new(self.transport()?, self.recording.clone());
-    let mut scanner = Scanner::open(transport)?;
-    let capabilities = scanner.capabilities()?;
-    *lock(&self.product) = capabilities.product.clone();
-    scan_parameters(&capabilities, &self.settings)?;
-    *lock(&self.open) = Some(OpenScanner {
-      scanner,
-      capabilities,
-    });
+    let scanner = self.connect_scanner()?;
+    *lock(&self.open) = Some(scanner);
     Ok(())
   }
 
@@ -139,19 +188,49 @@ impl ScanSession {
   }
 
   /// Asks the feeder for paper until it is in, the scanner reports a
-  /// problem, or `cancel` is called.
+  /// problem, or `cancel` is called. A busy scanner (pulling in a sheet) is
+  /// asked again. A broken connection is reopened up to four times, with
+  /// growing pauses, before it is reported.
   pub fn wait_for_paper(&self) -> Result<(), ScannerProblem> {
     let mut open = lock(&self.open);
-    let open = open.as_mut().ok_or(ScannerProblem::NotOpen)?;
+    if open.is_none() {
+      return Err(ScannerProblem::NotOpen);
+    }
+    let mut reconnects = 0;
     loop {
-      if self.cancelled.load(Ordering::SeqCst) {
+      if self.cancelled() {
         return Err(ScannerProblem::Cancelled);
       }
-      match open.scanner.feeder_state()? {
-        FeederState::Ready => return Ok(()),
-        FeederState::Empty => self.pause(),
-        FeederState::CoverOpen => return Err(ScannerProblem::CoverOpen),
-        FeederState::Other(detail) => return Err(ScannerProblem::ScannerReport { detail }),
+      let state = match open.as_mut() {
+        Some(current) => current.scanner.feeder_state().map_err(ScannerProblem::from),
+        None => Err(ScannerProblem::ConnectionLost {
+          detail: "reconnecting".to_string(),
+        }),
+      };
+      match state {
+        Ok(FeederState::Ready) => return Ok(()),
+        Ok(FeederState::Empty | FeederState::Busy) => {
+          reconnects = 0;
+          self.pause();
+        }
+        Ok(FeederState::CoverOpen) => return Err(ScannerProblem::CoverOpen),
+        Ok(FeederState::Other(detail)) => return Err(ScannerProblem::ScannerReport { detail }),
+        Err(ScannerProblem::ConnectionLost { detail }) if reconnects < RECONNECT_ATTEMPTS => {
+          reconnects += 1;
+          *open = None;
+          self.note(&format!(
+            "connection lost ({detail}); reconnecting, attempt {reconnects} of {RECONNECT_ATTEMPTS}"
+          ));
+          self.pause_for(1 << reconnects);
+          if self.cancelled() {
+            return Err(ScannerProblem::Cancelled);
+          }
+          match self.connect_scanner() {
+            Ok(scanner) => *open = Some(scanner),
+            Err(problem) => self.note(&format!("reconnecting: {problem}")),
+          }
+        }
+        Err(problem) => return Err(problem),
       }
     }
   }

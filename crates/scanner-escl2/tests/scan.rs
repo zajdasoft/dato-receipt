@@ -3,7 +3,9 @@ mod support;
 use std::time::Duration;
 
 use scanner_escl2::fake::FakeScanner;
-use scanner_escl2::{ScanError, ScanSettings, Scanner, SessionError, crop_to_paper, decode_page};
+use scanner_escl2::{
+  BusyRetry, ScanError, ScanSettings, Scanner, SessionError, crop_to_paper, decode_page,
+};
 use support::{BACKGROUND, Paper, millimetres, pixels, scanned_page};
 
 const RESOLUTION: u32 = 200;
@@ -283,4 +285,73 @@ fn a_quality_outside_the_scanner_range_is_refused_before_scanning() {
   );
   let fake = scanner.close().expect("session closes");
   assert!(fake.parameters().is_none());
+}
+
+fn no_wait(attempts: u32) -> BusyRetry {
+  BusyRetry {
+    attempts,
+    interval: Duration::ZERO,
+  }
+}
+
+#[test]
+fn a_scan_the_scanner_is_briefly_busy_for_is_sent_again() {
+  let paper = Paper::Straight {
+    width: millimetres(80.0, RESOLUTION),
+    height: 300,
+  };
+  let page = scanned_page(pixels(MAXIMUM_WIDTH, RESOLUTION), 320, 320, &paper, 300);
+  let fake = FakeScanner::ds80w()
+    .with_busy("PARA", 2)
+    .with_busy("TRDT", 1)
+    .with_page(page);
+  let mut scanner = Scanner::open(fake)
+    .expect("scanner opens")
+    .with_busy_retry(no_wait(3));
+  let capabilities = scanner.capabilities().expect("capabilities are read");
+
+  let scanned = scanner.scan(&capabilities, &settings());
+
+  assert!(scanned.is_ok(), "{:?}", scanned.err());
+}
+
+#[test]
+fn waiting_asks_again_while_the_scanner_pulls_the_paper_in() {
+  let page = scanned_page(
+    pixels(MAXIMUM_WIDTH, RESOLUTION),
+    100,
+    100,
+    &Paper::Straight {
+      width: 100,
+      height: 100,
+    },
+    100,
+  );
+  let fake = FakeScanner::ds80w()
+    .with_empty_polls(2)
+    .with_busy("STAT", 3)
+    .with_page(page);
+  let mut scanner = Scanner::open(fake).expect("scanner opens");
+  let mut pauses = 0;
+
+  let waited = scanner.wait_for_paper(Duration::ZERO, &mut |_| pauses += 1);
+
+  assert!(waited.is_ok(), "{waited:?}");
+  assert_eq!(pauses, 5);
+}
+
+#[test]
+fn a_scanner_that_stays_busy_is_reported_busy() {
+  let fake = FakeScanner::ds80w().with_busy("INFO", 10);
+  let mut scanner = Scanner::open(fake)
+    .expect("scanner opens")
+    .with_busy_retry(no_wait(2));
+
+  let result = scanner.capabilities();
+
+  assert!(
+    matches!(result, Err(SessionError::Busy)),
+    "{:?}",
+    result.err()
+  );
 }

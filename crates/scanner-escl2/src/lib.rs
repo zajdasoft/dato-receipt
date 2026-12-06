@@ -17,6 +17,7 @@ pub use network::{DEFAULT_PORT, NetworkTransport};
 pub use page_image::{GrayImage, ImageError, crop_to_paper, decode_page};
 pub use recording::{Exchange, RecordingError, RecordingTransport, ScriptedTransport};
 pub use session::{
-  FeederState, Gamma, ScanError, ScanSettings, ScannedPage, Scanner, SessionError, scan_parameters,
+  BusyRetry, FeederState, Gamma, ScanError, ScanSettings, ScannedPage, Scanner, SessionError,
+  scan_parameters,
 };
 pub use transport::{Transport, TransportError};

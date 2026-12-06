@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use scanner_escl2::fake::FakeScanner;
-use scanner_escl2::{ScannedPage, decode_page};
+use scanner_escl2::{ScannedPage, Transport, TransportError, decode_page};
 use scanner_ffi::{ScanSession, ScannerProblem, scanner_address, scanner_is_reachable};
 use support::{RESOLUTION, hex, receipt_page};
 
@@ -150,4 +150,100 @@ fn the_scanner_port_is_added_when_the_address_has_none() {
   assert_eq!(scanner_address(" 192.168.223.1 "), "192.168.223.1:1865");
   assert_eq!(scanner_address("10.0.0.5:9000"), "10.0.0.5:9000");
   assert_eq!(scanner_address("scanner.local"), "scanner.local:1865");
+}
+
+/// A connection that breaks after `exchanges` exchanges, as the phone's did
+/// after about two minutes of waiting: `Broken pipe (os error 32)`.
+struct BreakingConnection {
+  scanner: FakeScanner,
+  exchanges: usize,
+}
+
+impl Transport for BreakingConnection {
+  fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
+    if self.exchanges == 0 {
+      return Err(TransportError::Io(std::io::Error::new(
+        std::io::ErrorKind::BrokenPipe,
+        "Broken pipe (os error 32)",
+      )));
+    }
+    self.exchanges -= 1;
+    self.scanner.exchange(request, reply_length)
+  }
+}
+
+/// Lock (1), INFO and CAPA with their data (4), then three empty polls (6).
+const EXCHANGES_BEFORE_THE_BREAK: usize = 11;
+
+fn breaking_after_three_polls() -> Box<dyn Transport + Send> {
+  Box::new(BreakingConnection {
+    scanner: FakeScanner::ds80w(),
+    exchanges: EXCHANGES_BEFORE_THE_BREAK,
+  })
+}
+
+#[test]
+fn a_connection_that_breaks_while_waiting_is_reopened_and_the_wait_goes_on() {
+  let session = ScanSession::over_connections(
+    vec![
+      breaking_after_three_polls(),
+      Box::new(
+        FakeScanner::ds80w()
+          .with_empty_polls(1)
+          .with_page(receipt_page(945, 600)),
+      ),
+    ],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  session
+    .wait_for_paper()
+    .expect("paper arrives after reconnecting");
+  let receipt = session.scan();
+  session.finish();
+
+  assert!(receipt.is_ok(), "{:?}", receipt.err());
+  let recording = session.recording();
+  assert!(
+    recording.contains("connection lost (Broken pipe (os error 32)); reconnecting, attempt 1 of 4"),
+    "{recording}"
+  );
+  assert_eq!(
+    recording.matches(&hex(&[0x1C, b'X'])).count(),
+    2,
+    "locked twice"
+  );
+}
+
+#[test]
+fn a_connection_that_cannot_be_reopened_is_reported_after_the_attempts() {
+  let session = ScanSession::over_connections(vec![breaking_after_three_polls()], POLL)
+    .expect("the first connection opens");
+
+  let result = session.wait_for_paper();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::ConnectionLost { .. })),
+    "{result:?}"
+  );
+  assert!(session.recording().contains("attempt 4 of 4"));
+}
+
+#[test]
+fn a_scanner_busy_pulling_in_the_paper_is_asked_again() {
+  let session = open(
+    FakeScanner::ds80w()
+      .with_empty_polls(2)
+      .with_busy("STAT", 3)
+      .with_page(receipt_page(945, 600)),
+  );
+
+  session
+    .wait_for_paper()
+    .expect("the paper is in once the scanner is no longer busy");
+  let receipt = session.scan();
+
+  assert!(receipt.is_ok(), "{:?}", receipt.err());
+  assert!(session.recording().contains(&hex(b"#nrdBUSY")));
 }

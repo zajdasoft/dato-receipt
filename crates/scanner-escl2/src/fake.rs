@@ -2,7 +2,7 @@
 //! was observed to (`docs/spikes/2026-11-20-ds80w-network.md`), so the
 //! session can be proven without hardware (R4).
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use crate::message::{BLOCK_HEADER_LENGTH, REPLY_BLOCK_LENGTH};
 use crate::transport::{Transport, TransportError};
@@ -46,6 +46,7 @@ pub struct FakeScanner {
   parameters: Option<Vec<u8>>,
   commands: Vec<String>,
   status_polls: usize,
+  busy: HashMap<String, usize>,
 }
 
 impl FakeScanner {
@@ -64,12 +65,21 @@ impl FakeScanner {
       parameters: None,
       commands: Vec::new(),
       status_polls: 0,
+      busy: HashMap::new(),
     }
   }
 
   /// Reports an empty feeder for the first `polls` status requests.
   pub fn with_empty_polls(mut self, polls: usize) -> Self {
     self.empty_polls = polls;
+    self
+  }
+
+  /// Answers the next `times` requests of `code` (e.g. `PARA`) with
+  /// `#nrdBUSY`, as the DS-80W does for a moment. For `STAT` the busy answers
+  /// come after the empty polls: the scanner is pulling in the sheet.
+  pub fn with_busy(mut self, code: &str, times: usize) -> Self {
+    self.busy.insert(code.to_string(), times);
     self
   }
 
@@ -119,10 +129,16 @@ impl FakeScanner {
     if self.pending_parameters {
       self.pending_parameters = false;
       self.parameters = Some(request.to_vec());
+      if self.take_busy("PARA") {
+        return Ok(reply_block("PARA", 0, "#nrdBUSY#---"));
+      }
       return Ok(reply_block("PARA", 0, "#nrdNONE#parOK  #---"));
     }
     let code = String::from_utf8_lossy(&request[..request.len().min(4)]).into_owned();
     self.commands.push(code.clone());
+    if !matches!(code.as_str(), "STAT" | "PARA") && self.take_busy(&code) {
+      return Ok(reply_block(&code, 0, "#nrdBUSY#---"));
+    }
     match code.as_str() {
       "INFO" => Ok(self.with_data("INFO", self.information.clone().into_bytes(), "")),
       "CAPA" => Ok(self.with_data("CAPA", self.capabilities.clone().into_bytes(), "")),
@@ -147,8 +163,21 @@ impl FakeScanner {
     block
   }
 
+  fn take_busy(&mut self, code: &str) -> bool {
+    match self.busy.get_mut(code) {
+      Some(times) if *times > 0 => {
+        *times -= 1;
+        true
+      }
+      _ => false,
+    }
+  }
+
   fn status(&mut self) -> Vec<u8> {
     self.status_polls += 1;
+    if self.empty_polls == 0 && self.take_busy("STAT") {
+      return reply_block("STAT", 0, "#nrdBUSY#---");
+    }
     let empty = if self.empty_polls > 0 {
       self.empty_polls -= 1;
       true

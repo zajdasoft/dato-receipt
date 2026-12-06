@@ -101,6 +101,9 @@ impl Default for ScanSettings {
 pub enum FeederState {
   Ready,
   Empty,
+  /// The scanner answers `#nrdBUSY`, as the DS-80W does while it pulls in
+  /// a sheet just inserted: ask again.
+  Busy,
   CoverOpen,
   Other(String),
 }
@@ -115,9 +118,28 @@ pub struct ScannedPage {
   pub resolution: u32,
 }
 
+/// How often a command the scanner answers `#nrdBUSY` is sent again, and
+/// how long apart. The scanner is busy only for a moment (SANE's epsonds
+/// backend retries too); `STAT` is not retried, it reports `FeederState::Busy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BusyRetry {
+  pub attempts: u32,
+  pub interval: Duration,
+}
+
+impl Default for BusyRetry {
+  fn default() -> Self {
+    BusyRetry {
+      attempts: 10,
+      interval: Duration::from_millis(500),
+    }
+  }
+}
+
 /// A locked session with one scanner.
 pub struct Scanner<T: Transport> {
   transport: T,
+  busy_retry: BusyRetry,
 }
 
 impl<T: Transport> Scanner<T> {
@@ -127,7 +149,16 @@ impl<T: Transport> Scanner<T> {
     if answer.first() != Some(&ACKNOWLEDGE) {
       return Err(SessionError::LockRefused);
     }
-    Ok(Scanner { transport })
+    Ok(Scanner {
+      transport,
+      busy_retry: BusyRetry::default(),
+    })
+  }
+
+  /// Retries busy commands with `busy_retry` instead of the default.
+  pub fn with_busy_retry(mut self, busy_retry: BusyRetry) -> Self {
+    self.busy_retry = busy_retry;
+    self
   }
 
   /// Reads what the scanner can do.
@@ -139,8 +170,11 @@ impl<T: Transport> Scanner<T> {
 
   /// Asks the scanner whether paper is in the feeder.
   pub fn feeder_state(&mut self) -> Result<FeederState, SessionError> {
-    let (reply, _) = self.command(Command::Status, None)?;
-    Ok(feeder_state(&reply))
+    match self.command(Command::Status, None) {
+      Ok((reply, _)) => Ok(feeder_state(&reply)),
+      Err(SessionError::Busy) => Ok(FeederState::Busy),
+      Err(error) => Err(error),
+    }
   }
 
   /// Polls the feeder every `interval` until paper is in, calling `pause`
@@ -153,7 +187,7 @@ impl<T: Transport> Scanner<T> {
     loop {
       match self.feeder_state()? {
         FeederState::Ready => return Ok(()),
-        FeederState::Empty => pause(interval),
+        FeederState::Empty | FeederState::Busy => pause(interval),
         FeederState::CoverOpen => return Err(ScanError::CoverOpen.into()),
         FeederState::Other(report) => return Err(ScanError::Scanner(report).into()),
       }
@@ -232,6 +266,28 @@ impl<T: Transport> Scanner<T> {
     command: Command,
     parameters: Option<&[u8]>,
   ) -> Result<(Reply, Vec<u8>), SessionError> {
+    let mut retries_left = self.busy_retry.attempts;
+    loop {
+      let (reply, data) = self.command_once(command, parameters)?;
+      let busy = reply
+        .token("nrd")
+        .is_some_and(|token| token.value.starts_with(b"BUSY"));
+      if !busy {
+        return Ok((reply, data));
+      }
+      if command == Command::Status || retries_left == 0 {
+        return Err(SessionError::Busy);
+      }
+      retries_left -= 1;
+      std::thread::sleep(self.busy_retry.interval);
+    }
+  }
+
+  fn command_once(
+    &mut self,
+    command: Command,
+    parameters: Option<&[u8]>,
+  ) -> Result<(Reply, Vec<u8>), SessionError> {
     let block = match parameters {
       Some(parameters) => {
         self
@@ -244,12 +300,6 @@ impl<T: Transport> Scanner<T> {
         .exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
     };
     let mut reply = decode_reply(command, &block)?;
-    if reply
-      .token("nrd")
-      .is_some_and(|token| token.value.starts_with(b"BUSY"))
-    {
-      return Err(SessionError::Busy);
-    }
     if reply.data_length == 0 {
       return Ok((reply, Vec::new()));
     }
