@@ -15,64 +15,45 @@ final class CaptureViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.replaceCurrent(.review(page, .newReceipt))])
   }
 
-  func testAFailedScanIsReportedAndTheScannerWaitsAgain() async {
+  func testAFailedScanStopsAndSaysWhatHappened() async {
     let scanner = FakeScanner()
-    let page = TestData.scan()
-    scanner.results = [.failure(ScanProblem.paperJam), .success(page)]
+    scanner.results = [.failure(ScanProblem.paperJam), .success(TestData.scan())]
     let navigation = RecordingNavigation()
-    let viewModel = ScanViewModel(
-      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation, retryDelay: .milliseconds(1)
-    )
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation)
 
     await viewModel.waitForPaper()
 
     XCTAssertTrue(viewModel.scanFailed)
-    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.paperJam")
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.paperJam")
+    XCTAssertEqual(scanner.results.count, 1, "the screen must not start another scan on its own")
+    XCTAssertTrue(navigation.calls.isEmpty)
+  }
+
+  func testTryingAgainClearsTheProblemAndScansAgain() async {
+    let scanner = FakeScanner()
+    let page = TestData.scan()
+    scanner.results = [.failure(ScanProblem.notReachable), .success(page)]
+    let navigation = RecordingNavigation()
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation)
+    await viewModel.waitForPaper()
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.notReachable")
+
+    viewModel.retry()
+    XCTAssertNil(viewModel.problem)
+    XCTAssertEqual(viewModel.attempt, 1)
+    await viewModel.waitForPaper()
+
     XCTAssertEqual(navigation.calls, [.replaceCurrent(.review(page, .newReceipt))])
-  }
-
-  func testAnUnreachableScannerSaysWhatToDoUntilItAnswers() async {
-    let scanner = FakeScanner()
-    scanner.results = [.failure(ScanProblem.notReachable)]
-    let viewModel = ScanViewModel(
-      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
-    )
-
-    await viewModel.waitForPaper()
-
-    XCTAssertEqual(viewModel.visibleProblem, .notReachable)
-    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.notReachable")
-    scanner.activity = .connecting
-    XCTAssertEqual(viewModel.visibleProblem, .notReachable)
-    scanner.activity = .waitingForPaper
-    XCTAssertNil(viewModel.visibleProblem)
-  }
-
-  func testAPaperProblemStaysWhileTheScannerWaitsAgainAndGoesWhenTheScanStarts() async {
-    let scanner = FakeScanner()
-    scanner.results = [.failure(ScanProblem.coverOpen)]
-    let viewModel = ScanViewModel(
-      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
-    )
-
-    await viewModel.waitForPaper()
-    scanner.activity = .waitingForPaper
-
-    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.coverOpen")
-    scanner.activity = .scanning
-    XCTAssertNil(viewModel.visibleProblem)
   }
 
   func testAnUnexpectedProblemAsksToRestartTheScannerAndPointsToTheDiagnostics() async {
     let scanner = FakeScanner()
     scanner.results = [.failure(FakeFailure.unavailable)]
-    let viewModel = ScanViewModel(
-      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
-    )
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
 
     await viewModel.waitForPaper()
 
-    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.other")
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.other")
   }
 
   func testTheStateFollowsTheScanner() {

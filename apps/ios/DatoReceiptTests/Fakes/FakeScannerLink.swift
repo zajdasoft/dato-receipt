@@ -8,6 +8,15 @@ final class FakeScannerLink: ScannerLink, @unchecked Sendable {
   private var _upcoming: [FakeScannerLinkSession] = []
   private var _sessions: [FakeScannerLinkSession] = []
   private var _probedAddresses: [String] = []
+  private var _probeGate: DispatchSemaphore?
+  /// "probe started", "probe ended" and each session's "open", in order.
+  let events = FakeEventLog()
+
+  /// When set, a connection check waits for a signal before it answers.
+  var probeGate: DispatchSemaphore? {
+    get { lock.withLock { _probeGate } }
+    set { lock.withLock { _probeGate = newValue } }
+  }
 
   var reachable: Bool {
     get { lock.withLock { _reachable } }
@@ -29,7 +38,10 @@ final class FakeScannerLink: ScannerLink, @unchecked Sendable {
   }
 
   func isReachable(address: String) -> Bool {
-    lock.withLock {
+    events.append("probe started")
+    probeGate?.wait()
+    events.append("probe ended")
+    return lock.withLock {
       _probedAddresses.append(address)
       return _reachable
     }
@@ -39,6 +51,7 @@ final class FakeScannerLink: ScannerLink, @unchecked Sendable {
     lock.withLock {
       let session = _upcoming.isEmpty ? FakeScannerLinkSession() : _upcoming.removeFirst()
       session.address = address
+      session.events = events
       _sessions.append(session)
       return session
     }
@@ -58,6 +71,7 @@ final class FakeScannerLinkSession: ScannerLinkSession, @unchecked Sendable {
   var recordingText = "> 1c58 1\n< 06\n"
 
   private let lock = NSLock()
+  private var _events: FakeEventLog?
   private var _address = ""
   private var _cancelled = false
   private var _finishes = 0
@@ -65,6 +79,11 @@ final class FakeScannerLinkSession: ScannerLinkSession, @unchecked Sendable {
   var address: String {
     get { lock.withLock { _address } }
     set { lock.withLock { _address = newValue } }
+  }
+
+  var events: FakeEventLog? {
+    get { lock.withLock { _events } }
+    set { lock.withLock { _events = newValue } }
   }
 
   var cancelled: Bool {
@@ -76,6 +95,7 @@ final class FakeScannerLinkSession: ScannerLinkSession, @unchecked Sendable {
   }
 
   func open() throws {
+    events?.append("open")
     if let openFailure {
       throw openFailure
     }
@@ -107,5 +127,19 @@ final class FakeScannerLinkSession: ScannerLinkSession, @unchecked Sendable {
 
   func recording() -> String {
     recordingText
+  }
+}
+
+/// What happened across threads, in order.
+final class FakeEventLog: @unchecked Sendable {
+  private let lock = NSLock()
+  private var _entries: [String] = []
+
+  var entries: [String] {
+    lock.withLock { _entries }
+  }
+
+  func append(_ entry: String) {
+    lock.withLock { _entries.append(entry) }
   }
 }

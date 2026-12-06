@@ -26,6 +26,9 @@ final class NetworkScanner: ScannerService {
   @ObservationIgnored private let capturesFolder: URL
   @ObservationIgnored private let appVersion: String
   @ObservationIgnored private let now: () -> Date
+  /// The connection check in flight: a scan waits for it, so the probe's
+  /// connection never overlaps a session.
+  @ObservationIgnored private var probe: Task<Bool, Never>?
 
   init(
     link: any ScannerLink,
@@ -55,6 +58,9 @@ final class NetworkScanner: ScannerService {
     let startedAt = now()
     activity = .connecting
     defer { activity = .idle }
+    if let probe {
+      _ = await probe.value
+    }
     do {
       let image = try await withTaskCancellationHandler {
         try await run(session)
@@ -87,13 +93,17 @@ final class NetworkScanner: ScannerService {
     }
   }
 
+  /// Checks only between sessions, one check at a time.
   func checkConnection() async {
-    guard activity == .idle else {
+    guard activity == .idle, probe == nil else {
       return
     }
     let link = link
     let probed = address
-    let reachable = await Self.inBackground { link.isReachable(address: probed) }
+    let check = Task.detached { link.isReachable(address: probed) }
+    probe = check
+    let reachable = await check.value
+    probe = nil
     guard activity == .idle, probed == address else {
       return
     }

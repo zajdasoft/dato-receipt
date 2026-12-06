@@ -17,6 +17,7 @@ enum AccessibilityIdentifier {
     static let sampleInsert = "scan.sampleInsert"
     static let scanFailed = "scan.scanFailed"
     static let state = "scan.state"
+    static let retry = "scan.retry"
   }
 
   enum Review {

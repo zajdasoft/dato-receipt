@@ -40,7 +40,7 @@ struct ScanView: View {
       .screenPadding()
     }
     .screenStyle()
-    .task {
+    .task(id: viewModel.attempt) {
       await viewModel.waitForPaper()
     }
   }
@@ -57,22 +57,27 @@ struct ScanView: View {
           .foregroundStyle(Theme.secondaryText)
       }
       .multilineTextAlignment(.center)
-      if let problem = viewModel.visibleProblem {
+      if let problem = viewModel.problem {
         Text(problem.message)
           .font(Typography.supporting)
           .foregroundStyle(Theme.attention)
           .multilineTextAlignment(.center)
           .accessibilityIdentifier(AccessibilityIdentifier.Scan.scanFailed)
+        Button {
+          viewModel.retry()
+        } label: {
+          Text("scan.retry")
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .accessibilityIdentifier(AccessibilityIdentifier.Scan.retry)
+      } else {
+        ScannerStateChip(Text(viewModel.stateText), indicator: indicator, placement: .onSurface)
+          .accessibilityIdentifier(AccessibilityIdentifier.Scan.state)
       }
-      ScannerStateChip(Text(viewModel.stateText), indicator: indicator, placement: .onSurface)
-        .accessibilityIdentifier(AccessibilityIdentifier.Scan.state)
     }
   }
 
   private var indicator: ScannerIndicator {
-    if viewModel.visibleProblem?.isAboutTheConnection == true {
-      return .off
-    }
     switch viewModel.activity {
     case .idle, .waitingForPaper:
       return .ready

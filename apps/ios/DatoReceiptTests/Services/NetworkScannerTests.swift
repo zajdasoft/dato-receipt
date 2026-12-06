@@ -168,4 +168,40 @@ final class NetworkScannerTests: XCTestCase {
     XCTAssertEqual(scanner.connection, .connected)
     XCTAssertEqual(link.probedAddresses, ["192.168.223.1", "192.168.223.1"])
   }
+
+  func testAScanWaitsForAConnectionCheckInFlight() async throws {
+    let gate = DispatchSemaphore(value: 0)
+    link.probeGate = gate
+    let scanner = makeScanner()
+
+    let check = Task { await scanner.checkConnection() }
+    while !link.events.entries.contains("probe started") {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    let scan = Task { try await scanner.scan() }
+    try await Task.sleep(for: .milliseconds(50))
+    XCTAssertFalse(link.events.entries.contains("open"))
+    gate.signal()
+    _ = try await scan.value
+    await check.value
+
+    XCTAssertEqual(link.events.entries, ["probe started", "probe ended", "open"])
+  }
+
+  func testNoConnectionCheckRunsDuringAScan() async throws {
+    let session = FakeScannerLinkSession()
+    session.waitsForCancel = true
+    link.upcoming = [session]
+    let scanner = makeScanner()
+    let scan = Task { try await scanner.scan() }
+    while scanner.activity != .waitingForPaper {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+
+    await scanner.checkConnection()
+    scan.cancel()
+    _ = try? await scan.value
+
+    XCTAssertTrue(link.probedAddresses.isEmpty)
+  }
 }

@@ -46,17 +46,6 @@ enum ScanProblem: Error, Hashable, Sendable {
   case scannerTrouble
   /// The scanner sent something the app could not read.
   case unreadable
-
-  /// Problems with the connection rather than with the paper: they go away
-  /// once the scanner answers again.
-  var isAboutTheConnection: Bool {
-    switch self {
-    case .notReachable, .connectionLost, .busy:
-      true
-    case .noPaper, .paperJam, .coverOpen, .cancelledOnScanner, .unsupported, .scannerTrouble, .unreadable:
-      false
-    }
-  }
 }
 
 /// How a scan session ended.
