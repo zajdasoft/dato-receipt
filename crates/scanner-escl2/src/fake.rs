@@ -17,6 +17,11 @@ pub const DS80W_INFORMATION: &str = "#PRDh006DS-80W#ADFTYPEFEED#ADFFORDPF1N#ADFP
 pub const DS80W_CAPABILITIES: &str =
   "#COLLISTM001M008C024#FMTLISTJPG #JPGRANGd001d100#RSMLISTd200d300d400d600#---";
 
+/// The `STAT` data block of the DS-80W with an empty feeder: the state is in
+/// the data block, not in the reply block (recorded on the scanner's Wi-Fi,
+/// 2026-12-06).
+const FEEDER_EMPTY: &[u8; 12] = b"#ERRADF PE  ";
+
 /// A page the fake scanner will deliver: the JPEG stream as sent and the
 /// size it reports at page end, in pixels.
 #[derive(Debug, Clone)]
@@ -114,7 +119,7 @@ impl FakeScanner {
     if self.pending_parameters {
       self.pending_parameters = false;
       self.parameters = Some(request.to_vec());
-      return Ok(reply_block("PARA", 0, ""));
+      return Ok(reply_block("PARA", 0, "#nrdNONE#parOK  #---"));
     }
     let code = String::from_utf8_lossy(&request[..request.len().min(4)]).into_owned();
     self.commands.push(code.clone());
@@ -150,7 +155,10 @@ impl FakeScanner {
     } else {
       self.pages.is_empty() && self.scan_error.is_none()
     };
-    reply_block("STAT", 0, if empty { "#ERRADF PE " } else { "" })
+    if empty {
+      return self.with_data("STAT", FEEDER_EMPTY.to_vec(), "#nrdNONE#---");
+    }
+    reply_block("STAT", 0, "#nrdNONE#---")
   }
 
   fn image(&mut self) -> Vec<u8> {
@@ -227,10 +235,12 @@ mod tests {
       });
 
     let first = scanner.exchange(b"STATx0000000", 64).unwrap_or_default();
+    let first_data = scanner.exchange(&[], 12).unwrap_or_default();
     let second = scanner.exchange(b"STATx0000000", 64).unwrap_or_default();
 
-    assert!(first.windows(4).any(|window| window == b"#ERR"));
-    assert!(!second.windows(4).any(|window| window == b"#ERR"));
+    assert!(first.starts_with(b"STATx000000C#nrdNONE#---"));
+    assert_eq!(first_data, FEEDER_EMPTY);
+    assert!(second.starts_with(b"STATx0000000#nrdNONE#---"));
     assert_eq!(scanner.status_polls(), 2);
   }
 

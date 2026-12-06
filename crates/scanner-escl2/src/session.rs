@@ -220,12 +220,13 @@ impl<T: Transport> Scanner<T> {
     &mut self,
     command: Command,
   ) -> Result<Vec<crate::message::Token>, SessionError> {
-    let (reply, data) = self.command(command, None)?;
-    let mut tokens = reply.tokens;
-    tokens.extend(parse_tokens(&data));
-    Ok(tokens)
+    let (reply, _) = self.command(command, None)?;
+    Ok(reply.tokens)
   }
 
+  /// Sends `command` and reads its reply block and data. Except for image
+  /// data, the data block carries tokens too (the DS-80W reports the feeder
+  /// state in the `STAT` data block); they are added to the reply's tokens.
   fn command(
     &mut self,
     command: Command,
@@ -242,7 +243,7 @@ impl<T: Transport> Scanner<T> {
         .transport
         .exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
     };
-    let reply = decode_reply(command, &block)?;
+    let mut reply = decode_reply(command, &block)?;
     if reply
       .token("nrd")
       .is_some_and(|token| token.value.starts_with(b"BUSY"))
@@ -259,6 +260,9 @@ impl<T: Transport> Scanner<T> {
         data.len(),
         reply.data_length
       )));
+    }
+    if command != Command::Image {
+      reply.tokens.extend(parse_tokens(&data));
     }
     Ok((reply, data))
   }

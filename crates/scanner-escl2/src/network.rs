@@ -117,15 +117,19 @@ impl<S: Read + Write> NetworkTransport<S> {
 }
 
 impl<S: Read + Write> Transport for NetworkTransport<S> {
+  /// The scanner answers every passthrough frame with a frame, an empty one
+  /// when no reply is expected (a request block announcing parameters); it is
+  /// read here so the next reply belongs to the next request.
   fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
     self
       .stream
       .write_all(&encode_passthrough(request, reply_length)?)?;
     self.stream.flush()?;
+    let reply = self.read_frame()?;
     if reply_length == 0 {
       return Ok(Vec::new());
     }
-    self.read_frame()
+    Ok(reply)
   }
 }
 
