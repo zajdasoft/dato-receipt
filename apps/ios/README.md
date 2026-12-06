@@ -2,8 +2,11 @@
 
 The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
 describe the purchase, save it as a PDF on the phone and on OneDrive. The
-screens are in `docs/ui/mobile/`. This build runs on sample services: no real
-scanner, camera, PDF or OneDrive yet.
+screens are in `docs/ui/mobile/`. On the phone the app uses the camera
+(VisionKit document scanner), keeps the history and PDFs in Application
+Support, and writes to a OneDrive folder the user picks in Files; the DS-80W
+scanner is not supported yet ("Připravujeme"). The UI tests run on the sample
+services (`--sample-services`).
 
 ## Where things are
 
@@ -16,7 +19,7 @@ apps/ios/
 │   │                        scanner-state chip, scan button, text area, ⋯ menu, zoomable preview, receipt paper
 │   └── Illustrations/       scanner, saved tick
 ├── DatoReceipt/             the app
-│   ├── App/                 composition root: DatoReceiptApp, AppServices (+Sample: which implementations run)
+│   ├── App/                 composition root: DatoReceiptApp, AppServices (+Live, +Sample: which implementations run)
 │   ├── Navigation/          Route, AppNavigation (protocol), AppCoordinator (the path), RootView, ScreenFactory
 │   ├── Screens/<Name>/      one folder per screen: <Name>View (layout, binds) + <Name>ViewModel (logic)
 │   │                        Receipts, Scan, Review, Describe, Done, Detail, Settings
@@ -25,7 +28,11 @@ apps/ios/
 │   ├── Services/Protocols/  ScannerService, CameraCapture, ReceiptStore, PDFComposer, RemoteStore, FileNaming
 │   ├── Services/Library/    ReceiptLibrary: save, re-scan, correct, delete — the receipt rules over the services
 │   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in Účtenky/<year>/<month>
-│   ├── Services/Sample/     sample implementations, wired only in App/AppServices+Sample.swift
+│   ├── Services/Storage/    FileReceiptStore: index.json + one PDF per receipt, atomic writes
+│   ├── Services/Scanner/    ComingSoonScanner: the scanner of this build ("Připravujeme")
+│   ├── Services/Sample/     sample implementations, wired only in App/
+│   ├── Platform/            device implementations: DocumentCamera (VisionKit), ImagePDFComposer,
+│   │                        FolderRemoteStore (OneDrive via a Files folder, security-scoped bookmark)
 │   └── Resources/           Localizable.xcstrings (every user-facing string, en + cs), app icon
 ├── DatoReceiptTests/        unit tests: view models and services against Fakes/, theme contrast, folder rules
 ├── DatoReceiptUITests/      the seven screens clicked through, screenshots in light and dark
@@ -37,7 +44,8 @@ Rules the tests hold (`DatoReceiptTests/Support/ArchitectureTests.swift`,
 
 - Every `Screens/<Name>/` has `<Name>View.swift` and `<Name>ViewModel.swift`.
 - View models, `Model/`, `Services/` and the navigation state import neither
-  SwiftUI, UIKit nor `DesignSystem`; they are unit-tested without a screen.
+  SwiftUI, UIKit, VisionKit, PDFKit nor `DesignSystem`; they are unit-tested
+  without a screen. Device frameworks are used only in `Platform/` and views.
 - Sample services are built only in `App/`.
 - No literal colour outside `DesignSystem/Tokens/PaletteColor.swift`; every colour
   has a dark variant.
@@ -45,7 +53,8 @@ Rules the tests hold (`DatoReceiptTests/Support/ArchitectureTests.swift`,
 To change what a screen shows, edit its view; what it does, its view model;
 how something is stored or talked to, a service (and its fake in
 `DatoReceiptTests/Fakes`). A real scanner, camera, PDF composer or OneDrive
-client is a new type conforming to the protocol, swapped in `App/`.
+client is a new type conforming to the protocol (in `Platform/` when it needs a
+device framework), swapped in `App/`.
 
 Build and test on a Mac with Xcode 26 and XcodeGen (App Store Connect accepts
 only builds made with the iOS 26 SDK or later; the deployment target stays
