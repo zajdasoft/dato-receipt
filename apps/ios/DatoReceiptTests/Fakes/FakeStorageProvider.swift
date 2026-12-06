@@ -26,8 +26,8 @@ final class FakeStorageProvider: StorageProvider {
   var failsToUpload = false
   var failsToDelete = false
   var failsToSignIn = false
-  /// What `status(of:)` answers for a file (by location); an uploaded file not
-  /// listed answers as `uploadOutcome` said, any other file `.missing`.
+  /// What `status(of:)` answers for a file (by location); a file whose last
+  /// call was an upload answers as `uploadOutcome` said, any other `.missing`.
   var statuses: [RemoteFile: RemoteFileStatus] = [:]
   private(set) var signIns = 0
   private(set) var signOuts = 0
@@ -88,9 +88,13 @@ final class FakeStorageProvider: StorageProvider {
     if let status = statuses.first(where: { $0.key.isSameLocation(as: file) })?.value {
       return status
     }
-    let uploads = uploadedFiles.filter { $0.isSameLocation(as: file) }.count
-    let deletes = deletedFiles.filter { $0.isSameLocation(as: file) }.count
-    guard uploads > deletes else {
+    let lastCall = calls.last { call in
+      switch call {
+      case .upload(let called), .delete(let called):
+        called.isSameLocation(as: file)
+      }
+    }
+    guard case .upload = lastCall else {
       return .missing
     }
     switch uploadOutcome {

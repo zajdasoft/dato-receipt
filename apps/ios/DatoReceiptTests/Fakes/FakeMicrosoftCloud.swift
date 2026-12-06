@@ -60,7 +60,12 @@ final class FakeMicrosoftCloud: HTTPTransport {
     }
   }
 
+  /// Stores the file; replacing one keeps its item id, as Graph does.
   func store(_ data: Data, at path: String) {
+    if let existing = files[path] {
+      files[path] = DriveFile(id: existing.id, data: data)
+      return
+    }
     issuedItems += 1
     files[path] = DriveFile(id: "item-\(issuedItems)", data: data)
   }
