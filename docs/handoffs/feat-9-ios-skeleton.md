@@ -80,6 +80,16 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - [x] Marketing version 0.1.0 → 0.2.0 in `apps/ios/project.yml` (app and DesignSystem framework; build number stays the run number); the screen walk checks "Dato Účtenky 0.2.0" on Nastavení — `3e320ad`; CI pending
 - [x] `testflight.yml`: a new `testflight/**` branch at an existing commit must upload — `3e320ad`; CI pending (the TestFlight run itself starts when the orchestrator fast-forwards `testflight/simplified-flow`)
 
+### Working demo for the operator (2026-12-06)
+
+- [ ] Decisions: fallback name `uctenka`, 80-char cap, phone time zone, hide buttons without behaviour
+- [ ] Fix: on replace, store the new file first, delete the old only after it is confirmed stored (acceptance 19)
+- [ ] Real camera: VisionKit document scanner, multi-page, permission strings cs/en
+- [ ] Real PDF composer and persistent local store (PDFs + index survive restart)
+- [ ] OneDrive via iOS Files: folder picked once (security-scoped bookmark), write/rename/delete `Účtenky/<year>/<month>/…pdf`, upload state from the provider (R1)
+- [ ] Scanner button: "Připravujeme" disabled state; Nastavení shows the picked folder and lets the user change it
+- [ ] New TestFlight build via `testflight/simplified-flow`
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
