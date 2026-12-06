@@ -82,12 +82,12 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Working demo for the operator (2026-12-06)
 
-- [ ] Decisions: fallback name `uctenka`, 80-char cap, phone time zone, hide buttons without behaviour
-- [ ] Fix: on replace, store the new file first, delete the old only after it is confirmed stored (acceptance 19)
-- [ ] Real camera: VisionKit document scanner, multi-page, permission strings cs/en
-- [ ] Real PDF composer and persistent local store (PDFs + index survive restart)
-- [ ] OneDrive via iOS Files: folder picked once (security-scoped bookmark), write/rename/delete `Účtenky/<year>/<month>/…pdf`, upload state from the provider (R1)
-- [ ] Scanner button: "Připravujeme" disabled state; Nastavení shows the picked folder and lets the user change it
+- [x] Decisions: fallback name `uctenka`, 80-char cap, phone time zone, hide buttons without behaviour — `262172c` (tests), `d320c2a`; CI pending
+- [x] Fix: on replace, store the new file first, delete the old only after it is confirmed stored (acceptance 19) — `262172c` (`ReceiptLibraryTests`, incl. offline and failed upload), `d320c2a`; CI pending
+- [x] Real camera: VisionKit document scanner, multi-page, permission strings cs/en — `d320c2a`; device-only, operator checks on the phone
+- [x] Real PDF composer and persistent local store (PDFs + index survive restart) — `262172c` (`ImagePDFComposerTests`, `FileReceiptStoreTests`), `d320c2a`; CI pending
+- [x] OneDrive via iOS Files: folder picked once (security-scoped bookmark), write/rename/delete `Účtenky/<year>/<month>/…pdf`, upload state from the provider (R1) — `262172c` (`FolderRemoteStoreTests` against a plain folder), `d320c2a`; the OneDrive part is device-only
+- [x] Scanner button: "Připravujeme" disabled state; Nastavení shows the picked folder and lets the user change it — `c5361e3`, `d320c2a`; CI pending
 - [ ] New TestFlight build via `testflight/simplified-flow`
 
 ## Questions
@@ -151,6 +151,14 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 - 2026-12-05 TestFlight request (orchestrator): `testflight/simplified-flow` was pushed at `8521124` and no TestFlight run started, because the push trigger's `paths` filter sees no changed files on a new branch at an existing commit.
   - `3e320ad` ci(ios): version 0.2.0; every push to a testflight/** branch uploads. Pushed with this entry; **iOS CI pending** (gate `ios=true` because `apps/ios/project.yml` and two test files changed).
 
+- 2026-12-06 working demo (operator-approved, via the orchestrator):
+  - `262172c` test(ios): tests for the working demo, #9 (failing)
+  - `c5361e3` feat(ios): PDF preview, captured pages and a disabled scan button in the design system
+  - `d320c2a` feat(ios): working demo — camera, PDF, persistent history, OneDrive via Files
+  - `7dd2de1` docs(ios): folder map with Platform, Storage and live services
+  - Locally (Linux harness, Swift 6 mode): the non-UI layer compiles without warnings and its 86 unit tests pass, among them the acceptance-19 tests and `FileReceiptStoreTests`. `Platform/`, the views and the platform tests need the macOS CI.
+  - pushed with this entry; **CI pending**.
+
 ## Notes back to analysis
 
 - **No TDD loop per task.** Without a Swift toolchain the RED→GREEN cycle could not run locally: the acceptance tests were committed first (`024be70`), the app after, and the first real run of all of them is CI. Every catalog key used in Swift was cross-checked against `Localizable.xcstrings` by a script (none missing, none unused).
@@ -206,6 +214,19 @@ The operator tested builds 5 and 6 on the iPhone and cut the app down: no readin
   - Debt, not fixed: `ios.yml` still runs `brew install xcodegen` on every build.
 
 - **TestFlight trigger (2026-12-05, implementer).** GitHub allows one `push:` block per workflow and `paths` applies to all its branches, so the filter cannot be dropped for `testflight/**` alone. A job-level `if` cannot see which paths changed without a diff step of its own, and on a brand-new branch at an existing commit that diff is empty too. So the `paths` filter is gone and the trigger lists only `testflight/**`: those branches exist only to ship builds, so every push to one, branch creation included, is meant to upload. `feat/11-testflight` is dropped from the trigger because PR #12 is merged and builds now come from `testflight/**` (Analysis, 2026-12-05). The branch itself still exists on the remote, and pushing to it no longer uploads. `workflow_dispatch` stays and works once the file is on `main`. `docs/workflow.md` and `apps/ios/README.md` say the same.
+
+- **Working-demo notes (2026-12-06, implementer):**
+  - **Live vs sample.** `App/AppServices+Live.swift` wires `DocumentCamera`, `ImagePDFComposer`, `FileReceiptStore` (Application Support/Receipts) and `FolderRemoteStore`, with `ComingSoonScanner`. `--sample-services` (which the UI tests always pass) keeps the samples, so CI screenshots stay deterministic. If Application Support cannot be opened, the history falls back to the temporary folder, then to an empty in-memory store. It never falls back to the sample data.
+  - **Contract changes.** `ReceiptStore` gains `savePDF(_:of:)` and `pdfFile(of:)`. `RemoteStore` loses `accountName` and gains `folderName`, `needsFolder`, `chooseFolder(_:)` and `status(of:)`; `upload` now throws. `UploadOutcome` is `stored`, `pending` (was `waitingForConnection`) or `unconfirmed`. `UploadState` gains `unconfirmed` ("Ve složce"). `ScannerConnection` gains `notYetSupported`. `ScannedPage` carries `imageFiles: [URL]`: references to JPEGs in the temporary folder, never image bytes, so routes stay light.
+  - **Acceptance 19.** `Receipt.supersededRemoteFiles` lists earlier remote files. After a rename or a new scan, the new file is uploaded first. The old files are deleted only when the new one is `uploaded`, or `unconfirmed` (see below). While it is pending, or when the upload failed, they stay. `refreshUploads()` deletes them once a later status says stored. Deleting a receipt deletes its current and its superseded files.
+  - **R1 with Files.** `FolderRemoteStore` reads `isUbiquitousItem` and `ubiquitousItemIsUploaded`. If the item is ubiquitous and uploaded, it reports `stored`: "Uloženo. Papír můžeš vyhodit." If it is ubiquitous but not uploaded yet, it reports `pending`, and the Uloženo screen polls every 2 s and turns the message when the upload lands. If the provider does not report these keys, it reports `unconfirmed`: "Uloženo do složky. Nevím, jestli už je na OneDrive. Papír si zatím nech." **Whether the OneDrive File Provider reports `ubiquitousItemIsUploaded` is not known from here.** The demo will show which message appears. If it is always "Uloženo do složky", the provider does not report it, and R1 then needs the OneDrive API (follow-up).
+  - **Deviation, flagged for the operator:** with `unconfirmed`, the old file of a renamed receipt is deleted right after the new one is written into the folder. Otherwise, with a provider that never reports, renames would leave every old file on OneDrive. The OneDrive app syncs the write and the delete in the order they happened. If you want strict "only after confirmed", say so; then a rename keeps the old file until the provider confirms, which may be never.
+  - **Missing remote files are uploaded again.** The list refreshes every 3 s while it shows. A receipt whose remote file is missing (the first upload failed, e.g. before a folder existed) is uploaded again from its local PDF.
+  - **Folder choice.** The first Uložit opens the system folder picker (`.fileImporter`, folders only), with the hint "Při prvním uložení vyber složku na OneDrive…". The bookmark is `.minimalBookmark` in `UserDefaults`, resolved at launch and refreshed when stale. Nastavení → OneDrive → Složka shows "<folder> › Účtenky › rok › měsíc" and offers Vybrat/Změnit. The account row and "Odhlásit" are gone; the Files approach has no account.
+  - **Scanner.** Skenovat is grey with "Připravujeme". Nastavení shows "Epson DS-80W · Připravujeme". "Naskenovat další" (Uloženo) and "Naskenovat znovu" (Detail ⋯) become "Vyfotit další" / "Vyfotit znovu" and open the camera, so the demo never lands on a scanner that cannot scan.
+  - **Detail** shows the stored PDF with PDFKit (its own pinch zoom). Je čitelná? shows the camera shots, or the drawing for sample captures.
+  - **PDF.** One page per shot, A4 width (595 pt) with the shot's proportions. Shots are scaled to at most 2400 px on the long side and saved as JPEG at quality 0.7. The description is the PDF title.
+  - **R2.** Index and PDFs are written with `.atomic` (temporary file, then rename), so a power cut leaves the old or the new file. There is no explicit `fsync`.
 
 ## Review
 
