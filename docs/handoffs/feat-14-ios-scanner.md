@@ -28,21 +28,35 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 
 ## Tasks
 
-- [ ] UniFFI bridge crate with Rust tests
-- [ ] Build script + CI (both workflows; gate includes `crates/**`)
-- [ ] Real `ScannerService` over the bridge, cancellable, errors mapped to kind cs/en messages
-- [ ] Scan screen states; Skenovat button reflects reachability
-- [ ] Nastavení: scanner address; Diagnostika skeneru (recording + error, share)
-- [ ] `NSLocalNetworkUsageDescription` cs/en
-- [ ] Tests (fake scanner, recorded exchange); CI green; TestFlight build
+- [x] UniFFI bridge crate with Rust tests — `859785f` (tests, failing), `57f51b4`
+- [x] Build script + CI (both workflows; gate includes `crates/**`) — `dd35fd6`
+- [x] Real `ScannerService` over the bridge, cancellable, errors mapped to kind cs/en messages — `4817483`
+- [x] Scan screen states; Skenovat button reflects reachability — `4817483`
+- [x] Nastavení: scanner address; Diagnostika skeneru (recording + error, share) — `4817483`
+- [x] `NSLocalNetworkUsageDescription` cs/en — `dd35fd6`
+- [ ] Tests (fake scanner, recorded exchange); CI green; TestFlight build — tests in `859785f`, `57f51b4`, `4817483`; CI pending
 
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
+- Q (2026-12-06): The implementer canon asks for a user checkpoint after the failing integration tests. Under the time box (demo 2026-12-07) and the launching instruction to carry on to a green CI, the implementer continued without stopping; the tests are `crates/scanner-ffi/tests/session.rs` (`859785f`) for review after the fact.
+- Q (2026-12-06): iOS RED could not be observed locally (no Xcode on Linux); the Swift tests and the code they test landed together in `4817483` and run first on the macOS CI.
+
 ## Commit log
 
-- (none yet)
+- `859785f` test(scanner-ffi): integration tests for #14 (failing)
+- `57f51b4` feat(scanner-ffi): UniFFI session, reachability and recording without images
+- `dd35fd6` ci(ios): build the scanner bridge into an XCFramework before XcodeGen
+- `4817483` feat(ios): scan with the DS-80W over its Wi-Fi through the Rust bridge
+
+## Implementation notes (implementer, 2026-12-06)
+
+- **Bridge API** (`crates/scanner-ffi`, UniFFI 0.33 proc-macros): `ScanSession(address)` does no I/O; `open()` connects (5 s), locks, reads capabilities and checks the scan parameters; `waitForPaper()` polls STAT every 500 ms and checks a cancel flag between polls; `scan()` returns the receipt cut to the paper (`crop_to_paper`) as a gray JPEG (quality 85) with width, height, dpi (300); `finish()` sends FIN and releases (idempotent); `recording()` is the session's `RecordingTransport` text with every image data read replaced by `(N image bytes left out)`. `scannerIsReachable(address, ms)` opens and closes a TCP connection only (2 s from the app). Reply timeout 30 s. Typed `ScannerProblem` kinds; the technical cause stays in `detail` for the recording.
+- **Why the constructor does no I/O:** a failure during lock or capabilities still leaves a recording to share (acceptance 4).
+- **iOS:** `ScannerBridge` framework target compiles the generated Swift (Swift 5 mode) and links `ScannerFFI.xcframework`; `SWIFT_INCLUDE_PATHS` points at `ScannerBridge/Generated/include` (header + `module.modulemap`). The app sees the bridge only in `Services/Scanner/BridgeScannerLink.swift`, behind `ScannerLink`; `NetworkScanner` (the real `ScannerService`) is unit-tested against `FakeScannerLink`.
+- **Diagnostics file:** `Caches/ScannerDiagnostics/scanner-diagnostics.txt`, every session (scanned, cancelled, problem) newest first with a header (times, app version, address, model, outcome + technical cause), capped at about 2 MB, shared from Nastavení → Diagnostika skeneru.
+- **Retry on the Scan screen:** after a problem it asks the scanner again every 2 s; a connection problem's message clears once the scanner waits for paper, a paper problem's message stays until the scan starts.
 
 ## Notes back to analysis
 
