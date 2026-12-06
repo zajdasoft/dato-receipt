@@ -86,19 +86,19 @@
         }
       }
     },
-    "describe.needsFolder" : {
+    "describe.needsStorage" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Při prvním uložení vyber složku na OneDrive, kam se budou účtenky ukládat."
+            "value" : "Při prvním uložení vybereš, kam se budou účtenky ukládat."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the first save, choose the OneDrive folder where receipts go."
+            "value" : "On the first save you'll choose where receipts are kept."
           }
         }
       }
@@ -432,13 +432,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sken je v telefonu a na OneDrive."
+            "value" : "Sken je v telefonu i v úložišti."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scan is on your phone and on OneDrive."
+            "value" : "The scan is on your phone and in your storage."
           }
         }
       }
@@ -466,13 +466,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nevím, jestli už je na OneDrive. Papír si zatím nech."
+            "value" : "Kopie mimo telefon zatím není. Papír si zatím nech."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I can't tell whether it's on OneDrive yet. Keep the paper for now."
+            "value" : "There's no copy off your phone yet. Keep the paper for now."
           }
         }
       }
@@ -524,23 +524,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved on your phone."
-          }
-        }
-      }
-    },
-    "folder.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tuhle složku nejde použít. Vyber prosím jinou."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That folder can't be used. Please choose another one."
           }
         }
       }
@@ -755,13 +738,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OneDrive › %@"
+            "value" : "%@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OneDrive › %@"
+            "value" : "%@"
           }
         }
       }
@@ -1327,108 +1310,6 @@
         }
       }
     },
-    "settings.oneDrive.changeFolder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Změnit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Change"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.chooseFolder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vybrat"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.folder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Složka"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Folder"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.folderPattern %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ › rok › měsíc"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ › year › month"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.heading" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OneDrive"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OneDrive"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.noFolder" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zatím nevybraná"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not chosen yet"
-          }
-        }
-      }
-    },
     "settings.scanner.address" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1582,6 +1463,40 @@
         }
       }
     },
+    "settings.storage.heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úložiště"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage"
+          }
+        }
+      }
+    },
+    "settings.storage.location %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účtenky se ukládají do %@ › rok › měsíc"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receipts go to %@ › year › month"
+          }
+        }
+      }
+    },
     "settings.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1612,6 +1527,227 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dato Receipts %@"
+          }
+        }
+      }
+    },
+    "storage.account %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účet: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account: %@"
+          }
+        }
+      }
+    },
+    "storage.choice.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyber, kam se budou účtenky ukládat. Později to změníš v Nastavení."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose where your receipts are saved. You can change it later in Settings."
+          }
+        }
+      }
+    },
+    "storage.choice.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kam ukládat účtenky?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where should receipts go?"
+          }
+        }
+      }
+    },
+    "storage.choose" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybrat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
+          }
+        }
+      }
+    },
+    "storage.inUse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybráno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected"
+          }
+        }
+      }
+    },
+    "storage.onThisPhone.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na mém iPhonu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On My iPhone"
+          }
+        }
+      }
+    },
+    "storage.onThisPhone.summary" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubory › Na mém iPhonu › Účtenky"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files › On My iPhone › Účtenky"
+          }
+        }
+      }
+    },
+    "storage.oneDrive.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OneDrive"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OneDrive"
+          }
+        }
+      }
+    },
+    "storage.signIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlásit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in"
+          }
+        }
+      }
+    },
+    "storage.signInProblem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlášení se nedokončilo. Zkus to prosím znovu, nejlépe se silným signálem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in didn't go through. Please try again, ideally with a good signal."
+          }
+        }
+      }
+    },
+    "storage.signOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odhlásit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out"
+          }
+        }
+      }
+    },
+    "storage.signedIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přihlášeno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in"
+          }
+        }
+      }
+    },
+    "storage.signedOut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nepřihlášeno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not signed in"
           }
         }
       }

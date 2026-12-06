@@ -36,7 +36,12 @@ struct ScreenFactory {
       )
     case .describe(let request):
       DescribeView(
-        viewModel: DescribeViewModel(request: request, library: services.library, navigation: navigation)
+        viewModel: DescribeViewModel(
+          request: request,
+          library: services.library,
+          storageChoice: storageChoice(),
+          navigation: navigation
+        )
       )
     case .done(let saved):
       DoneView(
@@ -63,12 +68,15 @@ struct ScreenFactory {
       SettingsView(
         viewModel: SettingsViewModel(
           scanner: services.scanner,
-          remoteStore: services.remoteStore,
-          fileNaming: services.fileNaming,
+          storageChoice: storageChoice(),
           appVersion: services.appVersion,
           navigation: navigation
         )
       )
     }
+  }
+
+  private func storageChoice() -> StorageChoiceViewModel {
+    StorageChoiceViewModel(storage: services.storage, fileNaming: services.fileNaming)
   }
 }

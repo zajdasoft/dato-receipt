@@ -1,12 +1,12 @@
 # iOS app
 
 The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
-describe the purchase, save it as a PDF on the phone and on OneDrive. The
-screens are in `docs/ui/mobile/`. On the phone the app uses the camera
-(VisionKit document scanner), keeps the history and PDFs in Application
-Support, and writes to a OneDrive folder the user picks in Files; the DS-80W
-scanner is not supported yet ("Připravujeme"). The UI tests run on the sample
-services (`--sample-services`).
+describe the purchase, save it as a PDF on the phone and in the storage the
+user chooses. The screens are in `docs/ui/mobile/`. On the phone the app uses
+the DS-80W over its Wi-Fi or the camera (VisionKit document scanner), keeps
+the history and PDFs in Application Support, and stores each PDF with a
+storage provider: OneDrive (Microsoft Graph) or a folder on the phone. The UI
+tests run on the sample services (`--sample-services`).
 
 ## Where things are
 
@@ -22,21 +22,28 @@ apps/ios/
 │   │                        scanner-state chip, scan button, text area, ⋯ menu, zoomable preview, receipt paper
 │   └── Illustrations/       scanner, saved tick
 ├── DatoReceipt/             the app
-│   ├── App/                 composition root: DatoReceiptApp, AppServices (+Live, +Sample: which implementations run)
+│   ├── App/                 composition root: DatoReceiptApp, AppServices (+Live, +Sample: which implementations
+│   │                        run), OneDriveConfiguration+Live (the Entra app registration)
 │   ├── Navigation/          Route, AppNavigation (protocol), AppCoordinator (the path), RootView, ScreenFactory
 │   ├── Screens/<Name>/      one folder per screen: <Name>View (layout, binds) + <Name>ViewModel (logic)
 │   │                        Receipts, Scan, Review, Describe, Done, Detail, Settings
-│   ├── Screens/Shared/      date formatting, upload-state labels and badge, used by several screens
-│   ├── Model/               Receipt, ScannedPage, RemoteFile, UploadState, Scanner — plain values
-│   ├── Services/Protocols/  ScannerService, CameraCapture, ReceiptStore, PDFComposer, RemoteStore, FileNaming
+│   ├── Screens/Shared/      date formatting, upload-state labels and badge, the storage choice
+│   │                        (StorageChoiceViewModel + StorageChoiceList: Nastavení and the first save)
+│   ├── Model/               Receipt, ScannedPage, RemoteFile, UploadState, Scanner, Storage — plain values
+│   ├── Services/Protocols/  ScannerService, CameraCapture, ReceiptStore, PDFComposer, StorageProvider,
+│   │                        FileNaming, HTTPTransport, TokenStore, WebSignIn
 │   ├── Services/Library/    ReceiptLibrary: save, re-scan, correct, delete — the receipt rules over the services
 │   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in Účtenky/<year>/<month>
 │   ├── Services/Storage/    FileReceiptStore: index.json + one PDF per receipt, atomic writes
+│   ├── Services/StorageProviders/  StorageProviderRegistry (the providers, the chosen one),
+│   │                        LocalFolderProvider ("Na mém iPhonu"), OneDrive/ (MicrosoftSignIn: PKCE,
+│   │                        tokens, refresh; OneDriveProvider: Graph upload, status, delete)
+│   ├── Services/Network/    URLSessionTransport
 │   ├── Services/Scanner/    NetworkScanner (the DS-80W: sessions, address, diagnostics) over
 │   │                        ScannerLink; BridgeScannerLink is the only file that sees the bridge
 │   ├── Services/Sample/     sample implementations, wired only in App/
 │   ├── Platform/            device implementations: DocumentCamera (VisionKit), ImagePDFComposer,
-│   │                        FolderRemoteStore (OneDrive via a Files folder, security-scoped bookmark)
+│   │                        KeychainTokenStore, WebAuthenticationSignIn (ASWebAuthenticationSession)
 │   └── Resources/           Localizable.xcstrings (every user-facing string, en + cs), app icon
 ├── DatoReceiptTests/        unit tests: view models and services against Fakes/, theme contrast, folder rules
 ├── DatoReceiptUITests/      the seven screens clicked through, screenshots in light and dark
@@ -56,9 +63,54 @@ Rules the tests hold (`DatoReceiptTests/Support/ArchitectureTests.swift`,
 
 To change what a screen shows, edit its view; what it does, its view model;
 how something is stored or talked to, a service (and its fake in
-`DatoReceiptTests/Fakes`). A real scanner, camera, PDF composer or OneDrive
-client is a new type conforming to the protocol (in `Platform/` when it needs a
+`DatoReceiptTests/Fakes`). A real scanner, camera, PDF composer or storage
+provider is a new type conforming to the protocol (in `Platform/` when it needs a
 device framework), swapped in `App/`.
+
+## Storage providers
+
+Receipts go to the storage provider the user chooses in Nastavení → Úložiště
+(the first save asks). `StorageProvider` (`Services/Protocols/`) is the one
+protocol: identity, capabilities, sign-in, and upload/status/delete on
+`Účtenky/<year>/<month>/<file>.pdf`. Screens and `ReceiptLibrary` decide by
+capabilities only:
+
+- `needsSignIn`: Přihlásit/Odhlásit in Nastavení; a save while signed out asks first.
+- `confirmsStorage`: only then can Uloženo say "Papír můžeš vyhodit" (R1). The
+  folder on the phone does not have it: it is not a second place.
+- `deletes`: Odstranit and a rename (store the new file, then delete the old
+  one) reach the provider.
+
+Each receipt remembers its provider id and the provider's reference (the
+OneDrive item id) in `RemoteFile`, so a receipt stays with the provider it was
+saved to after the user switches. The offline queue is the history: every
+receipt not yet confirmed is asked about again while the list or Uloženo
+shows, and uploaded again from the phone's PDF when its provider does not
+have it.
+
+A new provider (iCloud Drive, Google Drive, Dropbox, WebDAV) is a new type
+conforming to `StorageProvider` that passes `StorageProviderContract`
+(`DatoReceiptTests/Storage/`), built and added to the registry in
+`App/AppServices+Live.swift`; nothing in the screens or `ReceiptLibrary` changes.
+
+**OneDrive** signs in with the OAuth 2.0 authorization code flow and PKCE in
+the system sign-in sheet (`ASWebAuthenticationSession`), as a public client of
+the Entra app registration in `App/OneDriveConfiguration+Live.swift` (client
+id, tenant, redirect `msauth.com.zajdasoft.dato.receipt://auth`; scopes
+`offline_access Files.ReadWrite User.Read`). Tokens live in the keychain
+(this device only); the access token is refreshed when it runs out and after
+a 401. Switching the authority to work, school and personal accounts is the
+one `tenant` value there (`common`), once the registration allows it. MSAL is
+not used: no package to resolve in CI, no keychain-sharing entitlement, and
+the whole flow runs against a fake Microsoft cloud in the tests.
+
+**Na mém iPhonu** writes to the app's Documents folder, visible in Files under
+On My iPhone › Účtenky (`UIFileSharingEnabled`, `LSSupportsOpeningDocumentsInPlace`).
+
+The Files folder picker of #9 is retired: OneDrive does not offer folder
+picking to other apps, and iCloud Drive gets a native provider of its own.
+
+## Build and test
 
 Build and test on a Mac with Xcode 26, XcodeGen and Rust (rustup; App Store
 Connect accepts only builds made with the iOS 26 SDK or later; the deployment

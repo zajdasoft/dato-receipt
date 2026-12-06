@@ -17,9 +17,9 @@ extension UploadState {
 }
 
 extension RemoteFile {
-  /// "OneDrive › Účtenky › 2026 › 12"
-  var folderLabel: LocalizedStringResource {
-    let path = folder.joined(separator: " › ")
+  /// "OneDrive › Účtenky › 2026 › 12": the storage's name, then the folders.
+  func folderLabel(storageName: String?) -> LocalizedStringResource {
+    let path = ([storageName].compactMap { $0 } + folder).joined(separator: " › ")
     return LocalizedStringResource("remote.folder \(path)")
   }
 }

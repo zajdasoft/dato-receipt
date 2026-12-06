@@ -8,17 +8,19 @@ final class DescribeViewModel {
   var text: String
   private(set) var isSaving = false
   private(set) var saveFailed = false
-  /// Whether the system folder picker is up (the first save asks for the remote folder).
-  var isChoosingFolder = false
-  private(set) var folderFailed = false
+  /// Whether the storage choice is up: the first save asks where receipts go,
+  /// and so does a save while the chosen provider is signed out.
+  var isChoosingStorage = false
+  let storageChoice: StorageChoiceViewModel
 
   private let request: DescribeRequest
   private let library: ReceiptLibrary
   private let navigation: any AppNavigation
 
-  init(request: DescribeRequest, library: ReceiptLibrary, navigation: any AppNavigation) {
+  init(request: DescribeRequest, library: ReceiptLibrary, storageChoice: StorageChoiceViewModel, navigation: any AppNavigation) {
     self.request = request
     self.library = library
+    self.storageChoice = storageChoice
     self.navigation = navigation
     switch request {
     case .newReceipt:
@@ -47,18 +49,17 @@ final class DescribeViewModel {
     }
   }
 
-  /// Whether saving will first ask for the remote folder.
-  var needsFolder: Bool {
-    library.needsFolder
+  /// Whether saving will first ask where receipts go.
+  var needsStorage: Bool {
+    library.needsStorage
   }
 
   func save() async {
     guard canSave else {
       return
     }
-    guard !library.needsFolder else {
-      folderFailed = false
-      isChoosingFolder = true
+    guard !library.needsStorage else {
+      isChoosingStorage = true
       return
     }
     isSaving = true
@@ -81,17 +82,13 @@ final class DescribeViewModel {
     }
   }
 
-  /// The picker's answer (`nil` when the choice could not be opened); a usable folder continues the save.
-  func folderChosen(_ folder: URL?) async {
-    do {
-      guard let folder else {
-        throw FolderChoiceError.unreadable
-      }
-      try library.chooseFolder(folder)
-    } catch {
-      folderFailed = true
+  /// The provider picked in the storage choice; once it is ready (signed in), the save goes on.
+  func chooseStorage(_ id: StorageProviderID) async {
+    await storageChoice.choose(id)
+    guard !library.needsStorage else {
       return
     }
+    isChoosingStorage = false
     await save()
   }
 

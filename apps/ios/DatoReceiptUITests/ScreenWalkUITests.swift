@@ -53,7 +53,8 @@ final class ScreenWalkUITests: UITestCase {
     let chooseOneDrive = waitFor(app.buttons[AccessibilityIdentifier.Storage.choose(SampleStorageIdentifier.oneDrive)])
     XCTAssertTrue(app.staticTexts["Kam ukládat účtenky?"].exists)
     XCTAssertTrue(app.buttons[AccessibilityIdentifier.Storage.choose(SampleStorageIdentifier.onThisPhone)].exists)
-    captureScreenshot(of: app, named: "04-popis-uloziste" + suffix, appearance: appearance)
+    // A sheet: the left-edge pixel the appearance check reads may be the dimmed screen behind it.
+    captureScreenshot(of: app, named: "04-popis-uloziste" + suffix)
     chooseOneDrive.tap()
 
     let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
@@ -63,7 +64,7 @@ final class ScreenWalkUITests: UITestCase {
 
     waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
     waitFor(app.buttons[AccessibilityIdentifier.Storage.signOut(SampleStorageIdentifier.oneDrive)])
-    XCTAssertTrue(app.staticTexts["Úložiště"].exists)
+    XCTAssertTrue(app.staticTexts[AccessibilityIdentifier.Storage.location].exists)
     captureScreenshot(of: app, named: "07-nastaveni-onedrive" + suffix, appearance: appearance)
     app.buttons[AccessibilityIdentifier.Settings.back].tap()
 

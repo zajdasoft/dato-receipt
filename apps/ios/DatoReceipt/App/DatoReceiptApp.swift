@@ -11,9 +11,12 @@ struct DatoReceiptApp: App {
   init() {
     let arguments = ProcessInfo.processInfo.arguments
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    let offline = arguments.contains(LaunchArgument.sampleOffline)
     if arguments.contains(LaunchArgument.sampleServices) {
-      services = AppServices.sample(offline: offline, appVersion: version)
+      services = AppServices.sample(
+        offline: arguments.contains(LaunchArgument.sampleOffline),
+        noStorage: arguments.contains(LaunchArgument.sampleNoStorage),
+        appVersion: version
+      )
     } else {
       services = AppServices.live(appVersion: version)
     }
