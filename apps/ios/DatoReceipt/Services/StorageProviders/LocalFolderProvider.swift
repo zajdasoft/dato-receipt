@@ -5,7 +5,7 @@ extension StorageProviderID {
   static let onThisPhone = StorageProviderID(rawValue: "local")
 }
 
-/// "Na mém iPhonu": PDFs in `<root>/Účtenky/<year>/<month>/`, where root is the
+/// "Na mém iPhonu": PDFs in `<root>/<folder>/` (its folder template), where root is the
 /// app's Documents folder, which the Files app shows under On My iPhone ›
 /// Účtenky. No account, always ready; it writes at once. It never confirms a
 /// copy off the phone (R1): the folder is on the same phone as the history.

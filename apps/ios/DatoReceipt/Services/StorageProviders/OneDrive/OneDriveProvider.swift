@@ -6,7 +6,7 @@ extension StorageProviderID {
 }
 
 /// OneDrive through Microsoft Graph. Files go to
-/// `/me/drive/root:/Účtenky/<year>/<month>/<name>.pdf` (each path segment
+/// `/me/drive/root:/<folder>/<name>.pdf` (its folder template; each path segment
 /// URL-encoded; Graph creates the folders); up to 4 MB in one PUT, larger
 /// files through an upload session. A 2xx with the drive item is a confirmed
 /// copy off the phone (R1), and the item id becomes the receipt's reference.

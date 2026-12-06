@@ -33,14 +33,16 @@ apps/ios/
 │   ├── Services/Protocols/  ScannerService, CameraCapture, ReceiptStore, PDFComposer, StorageProvider,
 │   │                        FileNaming, HTTPTransport, TokenStore, WebSignIn
 │   ├── Services/Library/    ReceiptLibrary: save, re-scan, correct, delete — the receipt rules over the services
-│   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in Účtenky/<year>/<month>
+│   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in the storage's
+│   │                        FolderTemplate (Účtenky/{YYYY}/{MM} unless the user set another)
 │   ├── Services/Storage/    FileReceiptStore: index.json + one PDF per receipt, atomic writes
 │   ├── Services/StorageProviders/  StorageProviderRegistry (the providers, the chosen one),
 │   │                        LocalFolderProvider ("Na mém iPhonu"), OneDrive/ (MicrosoftSignIn: PKCE,
 │   │                        tokens, refresh; OneDriveProvider: Graph upload, status, delete)
-│   ├── Services/Network/    URLSessionTransport
+│   ├── Services/Network/    URLSessionTransport, SystemNetworkInterfaces (getifaddrs)
 │   ├── Services/Scanner/    NetworkScanner (the DS-80W: sessions, address, diagnostics) over
-│   │                        ScannerLink; BridgeScannerLink is the only file that sees the bridge
+│   │                        ScannerLink; NetworkScannerDiscovery finds it without an address;
+│   │                        BridgeScannerLink is the only file that sees the bridge
 │   ├── Services/Sample/     sample implementations, wired only in App/
 │   ├── Platform/            device implementations: DocumentCamera (VisionKit), ImagePDFComposer,
 │   │                        KeychainTokenStore, WebAuthenticationSignIn (ASWebAuthenticationSession)
@@ -72,7 +74,9 @@ device framework), swapped in `App/`.
 Receipts go to the storage provider the user chooses in Nastavení → Úložiště
 (the first save asks). `StorageProvider` (`Services/Protocols/`) is the one
 protocol: identity, capabilities, sign-in, and upload/status/delete on
-`Účtenky/<year>/<month>/<file>.pdf`. Screens and `ReceiptLibrary` decide by
+`<folder>/<file>.pdf`, where the folder is the provider's template expanded
+for the receipt's month (`Účtenky/{YYYY}/{MM}` by default; set per provider
+in Nastavení → Úložiště, kept by `StorageProviderRegistry`). Screens and `ReceiptLibrary` decide by
 capabilities only:
 
 - `needsSignIn`: Přihlásit/Odhlásit in Nastavení; a save while signed out asks first.
@@ -132,6 +136,17 @@ and `-only-testing:` in place of `-skip-testing:`; `ios.yml` does both passes.
 Without a Mac, `.github/workflows/ios.yml` does the same on every pull request
 that touches `apps/ios`, `crates/` or the Cargo manifest, and uploads the
 screenshots as the `ios-screenshots` artifact.
+
+## Finding the scanner
+
+Without an address typed in Nastavení, `NetworkScannerDiscovery` looks for the
+DS-80W on TCP 1865: the last address where a session opened, then
+`192.168.223.1` (its own `DIRECT-…` Wi-Fi), then a sweep of the phone's
+subnets — the Personal Hotspot (`bridge…`) first, then Wi-Fi (`en0`), then the
+other interfaces, each capped at a /24 (cellular, VPN, loopback and link-local
+left out). The ESC/I-2 session that follows confirms it; only then is the
+address remembered. Plain TCP connections: no entitlement is needed, only the
+local network permission (`NSLocalNetworkUsageDescription`).
 
 ## Scanner diagnostics
 
