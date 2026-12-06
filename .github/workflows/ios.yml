@@ -5,10 +5,16 @@ on:
     branches: [main]
     paths:
       - "apps/ios/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/ios.yml"
   pull_request:
     paths:
       - "apps/ios/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - ".github/workflows/ios.yml"
 
 permissions:
@@ -30,7 +36,8 @@ jobs:
       # iOS pull request would wake the macOS runner. This job looks only at what
       # the triggering push changed (before..after on synchronize and on push to
       # main; the full pull request diff when it is opened or reopened) and lets
-      # the macOS job run only when apps/ios/** or this workflow changed. When it
+      # the macOS job run only when apps/ios/**, the Rust the app links
+      # (crates/**, the workspace manifest and lock) or this workflow changed. When it
       # cannot tell (first push, force push, missing commit), it runs the job.
       - name: Diff the push
         id: diff
@@ -64,10 +71,10 @@ jobs:
           changed=$(git diff --name-only "$range")
           echo "Changed in $range:"
           echo "$changed"
-          if grep -qE '^(apps/ios/|\.github/workflows/ios\.yml$)' <<< "$changed"; then
+          if grep -qE '^(apps/ios/|crates/|Cargo\.(toml|lock)$|\.github/workflows/ios\.yml$)' <<< "$changed"; then
             echo "ios=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Nothing under apps/ios or ios.yml changed; the macOS job is skipped."
+            echo "Nothing under apps/ios, crates, the Cargo manifest or ios.yml changed; the macOS job is skipped."
             echo "ios=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -102,6 +109,17 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen --version
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-scanner-ffi
+
+      - name: Build the scanner bridge (XCFramework and Swift bindings)
+        run: scripts/build-scanner-ffi.sh
 
       - name: Generate the Xcode project
         run: xcodegen generate

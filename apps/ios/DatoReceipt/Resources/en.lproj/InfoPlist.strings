@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "Receipts";
 "NSCameraUsageDescription" = "The app photographs receipts to save them as PDFs.";
+"NSLocalNetworkUsageDescription" = "The app talks to your receipt scanner over its Wi-Fi.";

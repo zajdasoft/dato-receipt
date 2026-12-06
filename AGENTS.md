@@ -18,6 +18,7 @@ This repository is worked under `FLE-J3`.
 
 - `crates/receipt-core` — shared, platform-independent receipt domain.
 - `crates/scanner-escl2` — the Epson ESC/I-2 scanner protocol (messages, session, page image).
+- `crates/scanner-ffi` — UniFFI bridge over `scanner-escl2` for the mobile apps.
 - `apps/ios` — the iOS app (SwiftUI, XcodeGen `project.yml`; not in the Cargo workspace).
 - `apps/android` — the Android app (Kotlin, Jetpack Compose, Gradle; not in the Cargo workspace).
 - `apps/desktop` — planned: macOS and Windows tray apps for connecting and setting up the scanner.

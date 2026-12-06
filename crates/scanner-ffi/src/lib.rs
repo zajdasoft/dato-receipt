@@ -6,7 +6,7 @@ mod diagnostics;
 mod problem;
 mod session;
 
-pub use address::{DIRECT_ADDRESS, default_scanner_address, scanner_address, scanner_is_reachable};
+pub use address::{scanner_address, scanner_is_reachable};
 pub use diagnostics::leave_out_images;
 pub use problem::ScannerProblem;
 pub use session::{ScanSession, ScannedReceipt};

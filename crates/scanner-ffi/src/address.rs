@@ -5,9 +5,6 @@ use std::time::Duration;
 
 use scanner_escl2::DEFAULT_PORT;
 
-/// The scanner's address on its own Wi-Fi Direct network.
-pub const DIRECT_ADDRESS: &str = "192.168.223.1";
-
 /// Adds the scanner's port to an address that has none.
 pub fn scanner_address(address: &str) -> String {
   let address = address.trim();
@@ -48,12 +45,6 @@ pub fn scanner_is_reachable(address: String, timeout_milliseconds: u32) -> bool 
     Duration::from_millis(u64::from(timeout_milliseconds)),
   )
   .is_ok()
-}
-
-/// The address the app starts with.
-#[uniffi::export]
-pub fn default_scanner_address() -> String {
-  DIRECT_ADDRESS.to_string()
 }
 
 #[cfg(test)]
