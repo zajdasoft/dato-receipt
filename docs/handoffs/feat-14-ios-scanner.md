@@ -54,7 +54,10 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - `2b8585d` fix(scanner-escl2): read the feeder state from the STAT data block and keep replies in step
 - `9ed3ef5` fix(ios): stop after a scan problem with Zkusit znovu; never probe during a session
 - `480b101` chore(handoff): #14 UAT finding 2026-12-06 fixed, CI pending
-- chore(handoff): #14 UAT fix CI green (this commit)
+- `663b9de` chore(handoff): #14 UAT fix CI green
+- `efa0c85` fix(scanner): treat #nrdBUSY as wait-and-ask-again; reconnect while waiting for paper
+- `d8c3599` fix(ios): leave the scanner a second after a connection check before scanning
+- chore(handoff): #14 UAT finding 2026-12-06 #2 fixed, CI pending (this commit)
 
 ## CI (2026-12-06)
 
@@ -90,3 +93,9 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
   - Regression tests: `crates/scanner-escl2/tests/ds80w_wifi.rs` replays the real exchange (`tests/fixtures/ds80w-wifi-2026-12-06.rec`: lock, INFO, CAPA, STAT; serial number zeroed, no image data) through `ScriptedTransport` (feeder reads Empty) and over `NetworkTransport` with the real frames plus the empty answer and the real PARA reply (the scan reaches IMG). Both fail on the previous code. `tests/network.rs` gains the empty-answer case; Swift tests cover stop-and-retry and probe/session ordering.
   - Not yet seen on hardware: a STAT with paper in, and the IMG transfer. The next build's diagnostics will show them.
   - CI on `480b101`: Rust run 47634043969 success (fmt, clippy, workspace tests); iOS run 47634043975 success (bridge, build, light tests, dark walk), the new stop-and-retry and probe-ordering tests among them. Ready for a TestFlight build.
+- **Finding 2026-12-06 #2, build 0.2.0 (10), operator's iPhone.** The scan **works end to end** on the real DS-80W (session 10:39:00Z, outcome scanned: PARA ok, TRDT, IMG polled with empty `IMG x0000000#---` replies until data, 5 image blocks of up to 262144 bytes, `#peni0002550i0002772`, FIN). Two problems remained (from the coordinator's excerpt of the operator's diagnostics; the full file was not passed to the implementer, the tests use the quoted bytes):
+  1. **`#nrdBUSY` while the paper is pulled in ended the session as Busy (10:38:50Z).** Waiting polled STAT (`#ERRADF PE  ` in the data block); at insertion STAT answered `STATx0000000#nrdBUSY#---` and the session ended Busy + FIN. Fix (`efa0c85`): `FeederState::Busy`, waiting asks again, the scan starts only when STAT shows neither ERR nor BUSY; any other command answered BUSY is sent again up to 10 × 500 ms (`BusyRetry`) before Busy is reported. Evidence: SANE epsonds retries INFO and FIN on BUSY (behaviour only, R9). How the DS-80W answers PARA/TRDT right after loading is not in the recordings seen; the retry covers it if it answers BUSY.
+  2. **Connection lost after ~2 min of waiting (10:36:31Z–10:38:26Z, ~25 empty STAT polls, `Broken pipe (os error 32)`).** Whether the scanner dropped the session or iOS suspended the socket cannot be told from the bytes. Fix (`efa0c85`): while waiting for paper the bridge reopens the connection (connect, lock, INFO, CAPA) up to 4 times after 1, 2, 4, 8 s (time for the scanner to drop the broken session's lock), writing `# connection lost (…); reconnecting, attempt n of 4` into the recording, then reports connectionLost. Lock released between polls: rejected for lack of evidence — SANE locks once per session and never polls; revisit if the recording shows reconnects failing with Busy.
+  - Also (`d8c3599`): a scan waits 1 s after a reachability check before connecting (SANE waits 1 s after probing a network scanner).
+  - Regression tests: `crates/scanner-escl2/tests/ds80w_wifi.rs` (the recorded BUSY STAT block after the real empty one: waiting asks again; feeder state Busy), `tests/scan.rs` (PARA/TRDT busy retried; INFO busy beyond the retries is Busy), `crates/scanner-ffi/tests/session.rs` (a connection breaking with the phone's error after three empty polls is reopened and the scan completes; give-up after 4 attempts; BUSY while loading), Swift settle-time test.
+
