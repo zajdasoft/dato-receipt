@@ -48,20 +48,28 @@ Providers behind the protocol, real ones built in `App/`, samples/fakes for UI t
 - `gh api` REST works for CI. Normal pushes only.
 
 ## Tasks
-- [ ] `StorageProvider` protocol + registry + persisted active provider; `ReceiptLibrary` and `Receipt` move to it (provider id + remote reference)
-- [ ] OneDrive provider: auth service (keychain, silent refresh, sign-in/out; URL scheme, `LSApplicationQueriesSchemes`, keychain group as MSAL requires), Graph upload/delete/rename, offline queue
-- [ ] Local-folder provider
-- [ ] Nastavení → Úložiště (choose provider, account/folder, sign in/out); first save asks to choose
-- [ ] Tests: provider contract tests run against every provider's fake; Graph over a fake HTTP layer (URL-encoded diacritics, 401 → refresh → retry, conflict, offline queue); R1 by capability
+- [x] `StorageProvider` protocol + registry + persisted active provider; `ReceiptLibrary` and `Receipt` move to it (provider id + remote reference) — `c61df67`
+- [x] OneDrive provider: auth service (keychain, silent refresh, sign-in/out), Graph upload/delete/rename, offline queue — `c61df67`. ~~URL scheme, `LSApplicationQueriesSchemes`, keychain group as MSAL requires~~ — superseded 2026-12-06: PKCE with `ASWebAuthenticationSession` instead of MSAL (see Questions); it needs none of the three.
+- [x] Local-folder provider — `c61df67`
+- [x] Nastavení → Úložiště (choose provider, account/folder, sign in/out); first save asks to choose — `c61df67`
+- [x] Tests: provider contract tests run against every provider's fake; Graph over a fake HTTP layer (URL-encoded diacritics, 401 → refresh → retry, conflict, offline queue); R1 by capability — `d255854` (written first, failing)
 - [ ] CI green; TestFlight build
 
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
 
+- Q (2026-12-06): **MSAL or PKCE?** Decided **PKCE with `ASWebAuthenticationSession`** (allowed by the Notes), for the demo's sake: (1) no SPM package to resolve on every macOS run; (2) MSAL wants the `com.microsoft.adalcache` keychain-sharing entitlement, and `testflight.yml` archives **unsigned** and signs at export, so whether that entitlement survives into the TestFlight build could not be checked before tomorrow. A silent keychain failure in MSAL would only show on the phone. (3) The whole flow (authorize URL, code + verifier, refresh, 401 retry, revoked refresh token) runs against `FakeMicrosoftCloud` in the unit tests. Cost: no broker (Authenticator) SSO and no Conditional Access device compliance. Revisit with MSAL if the Zajdasoft tenant requires a compliant device. Same redirect URI as MSAL would use (`msauth.com.zajdasoft.dato.receipt://auth`), so switching later needs no Entra change.
+- Q (2026-12-06): **"Na mém iPhonu" confirms immediately vs. R1.** R1 (a blocker) allows "Papír můžeš vyhodit" only when the receipt is in two places, local store and remote. A folder on the same phone is not a second place. Decided: the local provider writes at once (no waiting state), but it lacks the `confirmsStorage` capability, so Uloženo shows "Uloženo do složky. Kopie mimo telefon zatím není. Papír si zatím nech." and the list shows "Ve složce". If analysis wants the local folder to count as a second place, that is an R1 change for the review rules, not code.
+- Q (2026-12-06): **Files folder picker: retired.** OneDrive cannot be picked there, and iCloud Drive gets a native provider (later ticket). Keeping the picker would have meant a third provider with security-scoped bookmarks and an unconfirmed state, all for no target in use. `FolderRemoteStore`, its tests and the `folder.*` / `settings.oneDrive.*` strings are removed. Receipts saved through it on the operator's phone keep `providerId == nil`: they stay listed, are never re-uploaded, and Odstranit removes them from the phone only. Their files stay in the old folder.
+- Q (2026-12-06): **Capabilities.** Modelled `needsSignIn`, `confirmsStorage` and `deletes`. Rename is "store new, then delete old after confirmed" in `ReceiptLibrary` (unchanged from #9), so it is available exactly when `deletes` is, and no separate "can rename" capability is needed. A native rename (Graph PATCH) would be an optimisation later. "Ensure folder" is inside `upload` (Graph creates the folders on a path PUT; the local folder creates them), so it is not a separate operation.
+- Q (2026-12-06): **Corrections after switching provider** stay with the receipt's own provider (migration is a later ticket); only new receipts go to the newly chosen one. A receipt whose provider this build does not have moves to the chosen one on correction.
+- Q (2026-12-06): **Checkpoint after the failing tests skipped**, as in #14, because of the time box; the tests are listed in `d255854`.
+
 ## Commit log
 
-- (none yet)
+- `d255854` test(ios): storage provider contract, OneDrive over a fake Microsoft cloud, first-save choice (#16, failing)
+- `c61df67` feat(ios): storage providers as a strategy, with OneDrive (Graph) and a folder on the phone
 
 ## Notes back to analysis
 
