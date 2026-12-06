@@ -50,7 +50,10 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - `dd35fd6` ci(ios): build the scanner bridge into an XCFramework before XcodeGen
 - `4817483` feat(ios): scan with the DS-80W over its Wi-Fi through the Rust bridge
 - `17e0c06` chore(handoff): #14 tasks ticked, implementation notes, CI pending
-- chore(handoff): #14 CI green, mark completed (this commit)
+- `9bd5a22` chore(handoff): #14 CI green, mark completed
+- `2b8585d` fix(scanner-escl2): read the feeder state from the STAT data block and keep replies in step
+- `9ed3ef5` fix(ios): stop after a scan problem with Zkusit znovu; never probe during a session
+- chore(handoff): #14 UAT finding 2026-12-06 fixed, CI pending (this commit)
 
 ## CI (2026-12-06)
 
@@ -62,7 +65,7 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - **Why the constructor does no I/O:** a failure during lock or capabilities still leaves a recording to share (acceptance 4).
 - **iOS:** `ScannerBridge` framework target compiles the generated Swift (Swift 5 mode) and links `ScannerFFI.xcframework`; `SWIFT_INCLUDE_PATHS` points at `ScannerBridge/Generated/include` (header + `module.modulemap`). The app sees the bridge only in `Services/Scanner/BridgeScannerLink.swift`, behind `ScannerLink`; `NetworkScanner` (the real `ScannerService`) is unit-tested against `FakeScannerLink`.
 - **Diagnostics file:** `Caches/ScannerDiagnostics/scanner-diagnostics.txt`, every session (scanned, cancelled, problem) newest first with a header (times, app version, address, model, outcome + technical cause), capped at about 2 MB, shared from Nastavení → Diagnostika skeneru.
-- **Retry on the Scan screen:** after a problem it asks the scanner again every 2 s; a connection problem's message clears once the scanner waits for paper, a paper problem's message stays until the scan starts.
+- ~~**Retry on the Scan screen:** after a problem it asks the scanner again every 2 s; a connection problem's message clears once the scanner waits for paper, a paper problem's message stays until the scan starts.~~ — superseded 2026-12-06 (UAT finding): the automatic retry looped on the phone; a problem now stops the scan and shows Zkusit znovu (`9ed3ef5`).
 
 ## Notes back to analysis
 
@@ -79,4 +82,9 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 
 ## UAT
 
-(after review)
+- **Finding (2026-12-06), first hardware test, build 0.2.0 (9), operator's iPhone on DIRECT-… Wi-Fi.** Connects, locks, reads INFO and CAPA, then every session ends `unreadable – reply is 0 bytes, shorter than a block header`; the app starts a new session every 2–3 s and the Scan screen flickers. Shared diagnostics: 12 identical sessions. Verified against the bytes and the code (implementer, 2026-12-06):
+  1. **Feeder state in the STAT data block — confirmed.** Reply block `STATx000000C#nrdNONE#---`, 12 data bytes `#ERRADF PE  `. `feeder_state` read only reply-block tokens, so an empty feeder read as Ready and the session went to PARA. The fake DS-80W put `#ERR` in the reply block, which is why the tests passed. Fix: `Scanner::command` adds the tokens of every non-image data block to the reply (`2b8585d`); the fake now answers STAT (and PARA) as recorded. Starting the scan now follows the ADF's own STAT: no `ERR` in reply or data block.
+  2. **PARA reply one read late — confirmed, root cause in the network transport.** The scanner answers every passthrough frame; the request block `PARAx0000064` sent with reply length 0 gets an empty frame back. `NetworkTransport::exchange` did not read a frame for reply length 0, so the parameters' read got that empty frame (0 bytes) and FIN's read got `PARAx0000000#nrdNONE#parOK  #---`. SANE's epsonds network read also reads the frame header back when no data is expected, and sends header and parameters as two passthrough frames like we do (behaviour only, R9). Fix: always read the answer frame (`2b8585d`).
+  3. **Retry loop — fixed in the app.** A problem stops the scan; the message shows with Zkusit znovu, which starts the next attempt. The connection check never overlaps a session: a scan waits for a check in flight, and no check starts during a session (`9ed3ef5`).
+  - Regression tests: `crates/scanner-escl2/tests/ds80w_wifi.rs` replays the real exchange (`tests/fixtures/ds80w-wifi-2026-12-06.rec`: lock, INFO, CAPA, STAT; serial number zeroed, no image data) through `ScriptedTransport` (feeder reads Empty) and over `NetworkTransport` with the real frames plus the empty answer and the real PARA reply (the scan reaches IMG). Both fail on the previous code. `tests/network.rs` gains the empty-answer case; Swift tests cover stop-and-retry and probe/session ordering.
+  - Not yet seen on hardware: a STAT with paper in, and the IMG transfer. The next build's diagnostics will show them.
