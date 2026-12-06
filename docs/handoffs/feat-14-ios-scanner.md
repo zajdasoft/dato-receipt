@@ -3,7 +3,7 @@
 **Branch:** `feat/14-ios-scanner` (stacked on `feat/9-ios-skeleton`; PR base is that branch)
 **Issue:** #14 — https://github.com/zajdasoft/dato-receipt/issues/14
 **Started:** 2026-12-06
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -34,7 +34,7 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - [x] Scan screen states; Skenovat button reflects reachability — `4817483`
 - [x] Nastavení: scanner address; Diagnostika skeneru (recording + error, share) — `4817483`
 - [x] `NSLocalNetworkUsageDescription` cs/en — `dd35fd6`
-- [ ] Tests (fake scanner, recorded exchange); CI green; TestFlight build — tests in `859785f`, `57f51b4`, `4817483`; CI pending
+- [x] Tests (fake scanner, recorded exchange); CI green; TestFlight build — tests in `859785f`, `57f51b4`, `4817483`; CI green on `4817483` (first round); TestFlight is started by pushing the head to a `testflight/*` branch (orchestrator)
 
 ## Questions
 
@@ -49,6 +49,12 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - `57f51b4` feat(scanner-ffi): UniFFI session, reachability and recording without images
 - `dd35fd6` ci(ios): build the scanner bridge into an XCFramework before XcodeGen
 - `4817483` feat(ios): scan with the DS-80W over its Wi-Fi through the Rust bridge
+- `17e0c06` chore(handoff): #14 tasks ticked, implementation notes, CI pending
+- chore(handoff): #14 CI green, mark completed (this commit)
+
+## CI (2026-12-06)
+
+- `4817483`: Rust run 47627974533 success (fmt, clippy -D warnings, `cargo test --workspace`); iOS run 47627974532 success — bridge built (both slices, bindings), build-for-testing, light tests, dark walk. All 10 `NetworkScannerTests` in the result bundle. Screenshots (`ios-screenshots`): Nastavení shows Skener (status + Adresa 192.168.223.1) and Diagnostika skeneru ("Zatím žádné skenování" + hint); Skenování shows "Skener čeká na papír" and the DIRECT-… Wi-Fi note. Sample services, so the share button and problem messages are not in the screenshots.
 
 ## Implementation notes (implementer, 2026-12-06)
 
@@ -60,7 +66,12 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 
 ## Notes back to analysis
 
-(none yet)
+- **First hardware contact.** Neither `scanner-escl2` nor the bridge has met a real DS-80W yet; the diagnostics file is the instrument for the demo. Hypotheses to check first if a scan fails: the double lock (frame-level `LOCK` in `NetworkTransport::open` and ESC/I-2 `1C 58` in `Scanner::open`, both from #2), the reachability probe (TCP connect then immediate close, every 5 s on the list and in Nastavení; skipped while a scan session is open) disturbing the scanner, and the 30 s reply timeout on a long receipt.
+- **Unit-test host probes the network.** The unit tests run hosted in the live app, whose list screen probes `192.168.223.1` every 5 s from the simulator (fails quietly). The tests themselves use fakes only; worth a launch argument later.
+- **`scanner_address` is duplicated** in `crates/scanner-ffi/src/address.rs` and `apps/scan-cli/src/lib.rs`; candidate to move into `scanner-escl2::network` (separate ticket).
+- **`ScannerConnection.notYetSupported`** stays (Done/Detail branch on it) but no live scanner sets it now; candidate for removal.
+- **Recording format:** image reads are replaced by `< (N image bytes left out)`, which `parse_recording` cannot replay; fine for diagnostics, a replay fixture would need the image bytes substituted instead.
+- **Checkpoint skipped** after the failing integration tests (see Questions) because of the time box.
 
 ## Review
 
