@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// The large accent button that starts a scan, with the scanner's state inside it.
+/// Disabled, it turns grey and keeps showing the state (e.g. "Připravujeme").
 public struct ScanButton: View {
+  @Environment(\.isEnabled) private var isEnabled
   private let title: Text
   private let scannerState: Text
   private let indicator: ScannerIndicator
@@ -27,11 +29,11 @@ public struct ScanButton: View {
         }
         Spacer(minLength: 0)
       }
-      .foregroundStyle(Theme.onAccent)
+      .foregroundStyle(isEnabled ? Theme.onAccent : Theme.secondaryText)
       .padding(.vertical, Spacing.large)
       .padding(.horizontal, Spacing.screenEdge)
       .frame(maxWidth: .infinity, minHeight: Size.scanButtonHeight)
-      .background(Theme.accent, in: RoundedRectangle(cornerRadius: Radius.scanButton))
+      .background(isEnabled ? Theme.accent : Theme.disabledFill, in: RoundedRectangle(cornerRadius: Radius.scanButton))
       .contentShape(RoundedRectangle(cornerRadius: Radius.scanButton))
     }
     .buttonStyle(.plain)
@@ -39,7 +41,11 @@ public struct ScanButton: View {
 }
 
 #Preview("Scan button") {
-  ScanButton(title: Text(verbatim: "Skenovat"), scannerState: Text(verbatim: "DS-80W připojen"), indicator: .ready) {}
-    .padding(Spacing.screenEdge)
-    .background(Theme.background)
+  VStack(spacing: Spacing.small) {
+    ScanButton(title: Text(verbatim: "Skenovat"), scannerState: Text(verbatim: "DS-80W připojen"), indicator: .ready) {}
+    ScanButton(title: Text(verbatim: "Skenovat"), scannerState: Text(verbatim: "Připravujeme"), indicator: .off) {}
+      .disabled(true)
+  }
+  .padding(Spacing.screenEdge)
+  .background(Theme.background)
 }

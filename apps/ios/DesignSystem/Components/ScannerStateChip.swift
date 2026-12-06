@@ -70,7 +70,6 @@ public struct ScannerStateChip: View {
     case .onAccent:
       content
         .font(Typography.metadata)
-        .foregroundStyle(Theme.onAccent)
     case .onSurface:
       content
         .font(Typography.chip)
