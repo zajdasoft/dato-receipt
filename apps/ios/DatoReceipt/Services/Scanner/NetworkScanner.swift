@@ -13,6 +13,10 @@ final class NetworkScanner: ScannerService {
   static let diagnosticsFileName = "scanner-diagnostics.txt"
   /// The diagnostics file keeps the latest sessions up to about this size.
   static let diagnosticsLimit = 2_000_000
+  /// How long a session waits after a connection check before it connects:
+  /// a scanner just probed over the network needs a moment (SANE's epsonds
+  /// backend waits a second too).
+  static let probeSettleTime: Duration = .seconds(1)
 
   private(set) var device: ScannerDevice? = ScannerDevice(maker: "Epson", model: "DS-80W")
   private(set) var connection: ScannerConnection = .searching
@@ -29,6 +33,7 @@ final class NetworkScanner: ScannerService {
   /// The connection check in flight: a scan waits for it, so the probe's
   /// connection never overlaps a session.
   @ObservationIgnored private var probe: Task<Bool, Never>?
+  @ObservationIgnored private var lastProbeEnded: ContinuousClock.Instant?
 
   init(
     link: any ScannerLink,
@@ -60,6 +65,12 @@ final class NetworkScanner: ScannerService {
     defer { activity = .idle }
     if let probe {
       _ = await probe.value
+    }
+    if let lastProbeEnded {
+      let settled = lastProbeEnded.advanced(by: Self.probeSettleTime)
+      if settled > .now {
+        try await Task.sleep(until: settled, clock: .continuous)
+      }
     }
     do {
       let image = try await withTaskCancellationHandler {
@@ -104,6 +115,7 @@ final class NetworkScanner: ScannerService {
     probe = check
     let reachable = await check.value
     probe = nil
+    lastProbeEnded = .now
     guard activity == .idle, probed == address else {
       return
     }

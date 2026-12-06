@@ -204,4 +204,14 @@ final class NetworkScannerTests: XCTestCase {
 
     XCTAssertTrue(link.probedAddresses.isEmpty)
   }
+
+  func testAScanRightAfterAConnectionCheckLetsTheScannerSettle() async throws {
+    let scanner = makeScanner()
+    await scanner.checkConnection()
+
+    let started = ContinuousClock.now
+    _ = try await scanner.scan()
+
+    XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(900))
+  }
 }
