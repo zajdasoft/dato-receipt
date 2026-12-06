@@ -82,12 +82,12 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
 
 ### Working demo for the operator (2026-12-06)
 
-- [x] Decisions: fallback name `uctenka`, 80-char cap, phone time zone, hide buttons without behaviour — `262172c` (tests), `d320c2a`; CI pending
-- [x] Fix: on replace, store the new file first, delete the old only after it is confirmed stored (acceptance 19) — `262172c` (`ReceiptLibraryTests`, incl. offline and failed upload), `d320c2a`; CI pending
+- [x] Decisions: fallback name `uctenka`, 80-char cap, phone time zone, hide buttons without behaviour — `262172c` (tests), `d320c2a`; ~~CI pending~~ green at `ed34622`
+- [x] Fix: on replace, store the new file first, delete the old only after it is confirmed stored (acceptance 19) — `262172c` (`ReceiptLibraryTests`, incl. offline and failed upload), `d320c2a`; ~~CI pending~~ green at `ed34622`
 - [x] Real camera: VisionKit document scanner, multi-page, permission strings cs/en — `d320c2a`; device-only, operator checks on the phone
-- [x] Real PDF composer and persistent local store (PDFs + index survive restart) — `262172c` (`ImagePDFComposerTests`, `FileReceiptStoreTests`), `d320c2a`; CI pending
+- [x] Real PDF composer and persistent local store (PDFs + index survive restart) — `262172c` (`ImagePDFComposerTests`, `FileReceiptStoreTests`), `d320c2a`; ~~CI pending~~ green at `ed34622`
 - [x] OneDrive via iOS Files: folder picked once (security-scoped bookmark), write/rename/delete `Účtenky/<year>/<month>/…pdf`, upload state from the provider (R1) — `262172c` (`FolderRemoteStoreTests` against a plain folder), `d320c2a`; the OneDrive part is device-only
-- [x] Scanner button: "Připravujeme" disabled state; Nastavení shows the picked folder and lets the user change it — `c5361e3`, `d320c2a`; CI pending
+- [x] Scanner button: "Připravujeme" disabled state; Nastavení shows the picked folder and lets the user change it — `c5361e3`, `d320c2a`; ~~CI pending~~ green at `ed34622`
 - [ ] New TestFlight build via `testflight/simplified-flow`
 
 ## Questions
@@ -157,7 +157,23 @@ Out of scope: Rust/UniFFI bridge, scanner, camera, extraction, ISDOC, storage, O
   - `d320c2a` feat(ios): working demo — camera, PDF, persistent history, OneDrive via Files
   - `7dd2de1` docs(ios): folder map with Platform, Storage and live services
   - Locally (Linux harness, Swift 6 mode): the non-UI layer compiles without warnings and its 86 unit tests pass, among them the acceptance-19 tests and `FileReceiptStoreTests`. `Platform/`, the views and the platform tests need the macOS CI.
-  - pushed with this entry; **CI pending**.
+  - pushed with this entry; ~~**CI pending**~~ green, see the next entry.
+
+- 2026-12-06: **CI green at `ed34622`**: iOS run 47624576711. It covers the build, the light pass with every unit test (among them `FolderRemoteStoreTests` and `ImagePDFComposerTests` on the simulator) and the light UI tests, and the dark pass with the seven-screen walk. Rust run 47624576787 succeeded. Artifact `ios-screenshots` (id 15977446784) holds 20 PNGs, all on the sample services: dark backgrounds `#111413`, light `#F5F6F3`. I viewed them: the layout is unchanged; Nastavení shows only the scanner row and "Složka · OneDrive › Účtenky › rok › měsíc · Změnit", without "Připojit jiný skener" or the account row; and "Dato Účtenky 0.2.0". The live-only states ("Připravujeme", the folder hint, camera shots, the PDF preview) do not appear in CI screenshots; they are checked on the phone.
+  - **Operator checks on the phone (acceptance 18), TestFlight build from this branch:**
+    1. Have the OneDrive app installed, signed in, and enabled in Files (Files → … → Edit → OneDrive on).
+    2. Účtenky: Skenovat is grey with "Připravujeme"; the history is empty on the first launch.
+    3. Vyfotit → camera permission in the phone's language → the document scanner finds the receipt's edges. Take two shots of a long receipt, then Uložit in the scanner.
+    4. Je čitelná? shows both shots and zooms with a pinch. "Vyfotit znovu" retakes; "Ano, pokračovat" goes on.
+    5. Popiš: type a description with diacritics; Uložit stays grey for empty or space-only text. The first Uložit shows the hint and opens the folder picker: choose a OneDrive folder.
+    6. Uloženo: note which message appears and whether it changes within a minute. "Uloženo. Papír můžeš vyhodit." means OneDrive reported the upload. "Uloženo v telefonu… Papír si zatím nech." means it is still uploading. "Uloženo do složky… Papír si zatím nech." means the provider does not report it (then R1 needs the OneDrive API). The card shows the description.
+    7. In the OneDrive app (or on the web), `<chosen folder>/Účtenky/2026/12/2026-12-06_HH-MM_<description without diacritics>.pdf` exists and opens with both pages.
+    8. Swipe the app away and reopen it: the receipt is still in the history with its state. Detail shows the PDF and zooms.
+    9. Detail ⋯ → Opravit popis → change the text → Uložit: in OneDrive the new name appears and the old file goes away (shortly after, or once the upload is confirmed).
+    10. Detail ⋯ → Vyfotit znovu → new shots → Ano → Popiš (pre-filled) → Uložit: the file is replaced.
+    11. Detail ⋯ → Odstranit → the alert asks; "Nechat" keeps the receipt; "Odstranit" removes it from the history and the file from OneDrive.
+    12. Nastavení: "Epson DS-80W · Připravujeme", Složka shows the chosen folder; Změnit opens the picker again. Version 0.2.0.
+    13. Airplane mode: save one → "Uloženo v telefonu"/"Čeká na nahrání" (or "Ve složce"). Back online, the history state turns to "Uloženo" without opening the receipt.
 
 ## Notes back to analysis
 
