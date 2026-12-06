@@ -31,13 +31,18 @@ final class SampleServicesTests: XCTestCase {
     }
   }
 
-  func testTheSampleScannerKeepsAnEditedAddress() {
+  func testTheSampleScannerUsesATypedAddressAndAnEmptyFieldMeansAutomatic() {
     let scanner = SampleScanner()
 
     scanner.changeAddress(" 10.0.0.9 ")
-    scanner.changeAddress("")
 
     XCTAssertEqual(scanner.address, "10.0.0.9")
+    XCTAssertEqual(scanner.manualAddress, "10.0.0.9")
+
+    scanner.changeAddress("")
+
+    XCTAssertEqual(scanner.address, "192.168.223.1")
+    XCTAssertNil(scanner.manualAddress)
     XCTAssertNil(scanner.diagnostics)
   }
 
