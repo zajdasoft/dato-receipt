@@ -6,10 +6,11 @@ import XCTest
 class UITestCase: XCTestCase {
   let timeout: TimeInterval = 10
 
-  /// Launches the app in `language` with the sample services.
+  /// Launches the app in `language` on the sample services, so every run sees the same data.
   func launchApp(language: String = "cs", locale: String = "cs_CZ", extraArguments: [String] = []) -> XCUIApplication {
     let app = XCUIApplication()
-    app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale] + extraArguments
+    app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", locale, LaunchArgument.sampleServices]
+      + extraArguments
     app.launch()
     return app
   }

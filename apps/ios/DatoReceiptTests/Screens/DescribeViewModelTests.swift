@@ -85,6 +85,40 @@ final class DescribeViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
+  func testTheFirstSaveAsksForTheFolderAndThenSaves() async {
+    let fixture = LibraryFixture()
+    fixture.remoteStore.needsFolder = true
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+    viewModel.text = "Káva"
+
+    XCTAssertTrue(viewModel.needsFolder)
+    await viewModel.save()
+
+    XCTAssertTrue(viewModel.isChoosingFolder)
+    XCTAssertTrue(fixture.library.receipts.isEmpty)
+    XCTAssertTrue(navigation.calls.isEmpty)
+
+    let folder = URL(fileURLWithPath: "/OneDrive/Dokumenty", isDirectory: true)
+    await viewModel.folderChosen(folder)
+
+    XCTAssertEqual(fixture.remoteStore.chosenFolders, [folder])
+    XCTAssertEqual(fixture.library.receipts.count, 1)
+    XCTAssertEqual(navigation.calls.count, 1)
+  }
+
+  func testAnUnusableFolderSaysSoAndSavesNothing() async {
+    let fixture = LibraryFixture()
+    fixture.remoteStore.needsFolder = true
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+    viewModel.text = "Káva"
+
+    await viewModel.folderChosen(nil)
+
+    XCTAssertTrue(viewModel.folderFailed)
+    XCTAssertTrue(fixture.library.receipts.isEmpty)
+    XCTAssertTrue(navigation.calls.isEmpty)
+  }
+
   func testANewReceiptLeadsBackToTheScan() {
     let (viewModel, navigation) = makeViewModel()
 

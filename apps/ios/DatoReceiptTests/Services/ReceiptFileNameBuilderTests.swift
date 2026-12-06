@@ -46,7 +46,7 @@ final class ReceiptFileNameBuilderTests: XCTestCase {
   }
 
   func testADescriptionWithNothingUsableFallsBack() {
-    XCTAssertEqual(name("!!! ???"), "2026-12-05_18-21_receipt.pdf")
+    XCTAssertEqual(name("!!! ???"), "2026-12-05_18-21_uctenka.pdf")
   }
 
   func testALongDescriptionIsCutAtAWordBoundary() {

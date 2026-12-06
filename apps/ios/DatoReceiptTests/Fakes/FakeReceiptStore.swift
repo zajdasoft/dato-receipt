@@ -6,6 +6,7 @@ final class FakeReceiptStore: ReceiptStore {
   private(set) var receipts: [Receipt]
   private(set) var savedReceipts: [Receipt] = []
   private(set) var deletedIds: [Receipt.ID] = []
+  private var pdfFiles: [Receipt.ID: URL] = [:]
   var failsToDelete = false
 
   init(receipts: [Receipt] = []) {
@@ -22,12 +23,24 @@ final class FakeReceiptStore: ReceiptStore {
     receipts.insert(receipt, at: 0)
   }
 
+  /// Writes the PDF to the temporary folder, so the library can read it back.
+  func savePDF(_ pdf: Data, of id: Receipt.ID) async throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).pdf")
+    try pdf.write(to: file)
+    pdfFiles[id] = file
+  }
+
+  func pdfFile(of id: Receipt.ID) -> URL? {
+    pdfFiles[id]
+  }
+
   func delete(id: Receipt.ID) async throws {
     if failsToDelete {
       throw FakeFailure.unavailable
     }
     deletedIds.append(id)
     receipts.removeAll { $0.id == id }
+    pdfFiles[id] = nil
   }
 }
 

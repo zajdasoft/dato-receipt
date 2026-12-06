@@ -31,6 +31,7 @@ enum AccessibilityIdentifier {
     static let save = "describe.save"
     static let saveHint = "describe.saveHint"
     static let saveFailed = "describe.saveFailed"
+    static let needsFolder = "describe.needsFolder"
   }
 
   enum Done {
@@ -50,11 +51,14 @@ enum AccessibilityIdentifier {
   enum Settings {
     static let back = "settings.back"
     static let version = "settings.version"
+    static let chooseFolder = "settings.chooseFolder"
   }
 }
 
-/// Launch arguments the UI tests use to pick a sample-service variant.
+/// Launch arguments the UI tests use to pick the sample services and their variants.
 enum LaunchArgument {
+  /// Run on the sample services instead of the camera, the phone's storage and OneDrive.
+  static let sampleServices = "--sample-services"
   /// The sample OneDrive has no connection: uploads wait.
   static let sampleOffline = "--sample-offline"
 }

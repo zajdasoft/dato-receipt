@@ -31,14 +31,26 @@ final class SampleServicesTests: XCTestCase {
     }
   }
 
-  func testTheOfflineSampleRemoteStoreLetsUploadsWait() async {
+  func testTheOfflineSampleRemoteStoreLetsUploadsWait() async throws {
     let file = RemoteFile(folder: ["Účtenky"], name: "a.pdf")
 
-    let online = await SampleRemoteStore(connectivity: .online).upload(Data(), to: file)
-    let offline = await SampleRemoteStore(connectivity: .offline).upload(Data(), to: file)
+    let online = try await SampleRemoteStore(connectivity: .online).upload(Data(), to: file)
+    let offline = try await SampleRemoteStore(connectivity: .offline).upload(Data(), to: file)
 
     XCTAssertEqual(online, .stored)
-    XCTAssertEqual(offline, .waitingForConnection)
+    XCTAssertEqual(offline, .pending)
+  }
+
+  func testTheComingSoonScannerNeverScans() async {
+    let scanner = ComingSoonScanner()
+
+    XCTAssertEqual(scanner.connection, .notYetSupported)
+    do {
+      _ = try await scanner.scan()
+      XCTFail("the scanner is not supported yet")
+    } catch {
+      XCTAssertNotNil(error as? ScannerError)
+    }
   }
 
   func testTheSampleHistoryIsTheDesignsThreeReceiptsNewestFirst() {
