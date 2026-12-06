@@ -4,7 +4,7 @@
 **Issue:** #21 — https://github.com/zajdasoft/dato-receipt/issues/21
 **Pull request:** #22 (draft) — https://github.com/zajdasoft/dato-receipt/pull/22
 **Started:** 2026-12-06
-**Status:** in-progress
+**Status:** completed
 
 **Deadline:** a TestFlight build the operator can install tonight; demo is 2026-12-07. Keep it small and safe. The scan path that works in build 12 must not regress.
 
@@ -25,7 +25,7 @@
 - [x] Folder template: replace the hard-coded `rootFolder` in `ReceiptFileNameBuilder`. Each storage provider gets a template setting, and the providers and labels use the expanded folders. `b7ae621`
 - [x] Nastavení: template field under Úložiště, the single-choice UI, "Adresa: automaticky" with an override. cs and en strings. `58732c6` (docs `9b5c3b2`)
 - [x] Screenshots light and dark for the changed Nastavení and Uloženo screens. Checked from the `ios-screenshots` artifact of run 47673540122 (head `15a1f7b`; every UI test passed there). Nastavení (`07-nastaveni`, `-onedrive`, `-sablona`, each with `-dark`): single choice with checkmark, sign-in/out on its own card, Složka field with token help, real path under it, "Adresa: automaticky / Skener jsem našel na …". Uloženo (`05-ulozeno`, `-dark`, `-sablona`, `-v-telefonu`): real path, operator template expands to `OneDrive › Accounting › 2026 › invoices › 12 › accepted`; on-phone still says keep the paper (R1). Cosmetic only: in `07-nastaveni-sablona` the large title overlaps the status-bar clock, because the screenshot was taken while the scroll was still settling. That is a capture artifact, not a layout bug, so left alone.
-- [ ] CI green. Tell cowork the head SHA; cowork pushes `testflight/*`.
+- [x] CI green. Tell cowork the head SHA; cowork pushes `testflight/*`. Green on `f665432` (iOS job 146164455456, 2026-12-06 17:07Z). Commits after it touch only this handoff.
 
 ## Notes
 
@@ -42,6 +42,7 @@ Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone'
 
 - 2026-12-06 `bba7fff`: iOS job cancelled (superseded by the `15a1f7b` push).
 - 2026-12-06 `15a1f7b`: iOS job failed: 221/222 light tests passed and the dark walk passed. Failure: `SampleServicesTests.testTheSampleScannerKeepsAnEditedAddress`. This build-12 test expected an emptied address field to keep the last typed address; under this ticket an empty field means automatic (Decisions), and `SampleScanner`/`NetworkScanner` agree. The test was stale, not the code, so it is fixed in `621d13c`. The `FlowUITests` folder-field change in `15a1f7b` passed.
+- 2026-12-06 `f665432`: iOS job success (light suite and dark walk).
 
 ## Decisions (implementer, 2026-12-06)
 
@@ -65,3 +66,12 @@ Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone'
 - `bba7fff` chore(handoff): #21 tasks ticked, decisions logged, CI pending
 - `15a1f7b` test(ios): bring the folder field into view before placing the cursor
 - `621d13c` test(ios): an empty address field on the sample scanner means automatic
+- `f665432` chore(handoff): #21 screenshots checked, stale sample-scanner test fixed, CI log
+
+## Notes back to cowork
+
+- Green head for TestFlight: `f665432` (the iOS code is the same at the branch head; later commits are handoff-only). `testflight/*` was not pushed; that is cowork's step.
+- The build-12 address test was stale after the "empty field = automatic" decision; fixed in the test, no app change.
+- Hotspot is no longer the target (operator). Discovery still sweeps `bridge100` when present. That is harmless, but if the hotspot is dropped for good, a later ticket could remove the hotspot mention from `settings.scanner.connection` and `NSLocalNetworkUsageDescription`.
+- The `07-nastaveni-sablona` screenshot catches the large title mid-collapse. A later ticket could make the screen walk wait for scrolling to settle before taking it.
+- On hardware only (UAT): discovery on Direct and on shared Wi-Fi, and that a phone updated from build 12 finds the scanner on its old address first.
