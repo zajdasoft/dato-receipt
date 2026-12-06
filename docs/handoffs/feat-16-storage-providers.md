@@ -53,7 +53,7 @@ Providers behind the protocol, real ones built in `App/`, samples/fakes for UI t
 - [x] Local-folder provider — `c61df67`
 - [x] Nastavení → Úložiště (choose provider, account/folder, sign in/out); first save asks to choose — `c61df67`
 - [x] Tests: provider contract tests run against every provider's fake; Graph over a fake HTTP layer (URL-encoded diacritics, 401 → refresh → retry, conflict, offline queue); R1 by capability — `d255854` (written first, failing)
-- [ ] CI green; TestFlight build
+- [ ] CI green; TestFlight build — **blocked: Actions billing** (2026-12-06). iOS runs 47644420715 (`c61df67`) and 47644452875 (`8916260`) did not start: "The job was not started because recent account payments have failed or your spending limit needs to be increased." Workflow unchanged and no retry commits, per coordinator. Local verification instead: see Notes back to analysis.
 
 ## Questions
 
@@ -70,10 +70,17 @@ Providers behind the protocol, real ones built in `App/`, samples/fakes for UI t
 
 - `d255854` test(ios): storage provider contract, OneDrive over a fake Microsoft cloud, first-save choice (#16, failing)
 - `c61df67` feat(ios): storage providers as a strategy, with OneDrive (Graph) and a folder on the phone
+- `8916260` chore(handoff): #16 tasks ticked, decisions logged, CI pending
+- `75fe3d7` test(ios): fakes keep the item id on replace and report a file by its last call
 
 ## Notes back to analysis
 
-(none yet)
+- **Verification without CI (2026-12-06).** Swift 6.2.3 on Linux, in a throwaway SwiftPM package outside the repository (shims for `LocalizedStringResource`, CryptoKit's SHA-256 and FoundationNetworking). It compiled the Foundation-only app sources in Swift 6 language mode: model, protocols, `ReceiptLibrary`, registry, `LocalFolderProvider`, `MicrosoftSignIn`, `OneDriveProvider`, `SampleStorageProvider`, `URLSessionTransport`, `StorageChoiceViewModel`, `DescribeViewModel`, `DoneViewModel`, labels, navigation state, live configuration. It ran **68 unit tests, 0 failures**: provider contract ×5 providers, OneDrive over `FakeMicrosoftCloud`, registry, library over providers, storage choice, Describe, and all existing `ReceiptLibraryTests`. The run found two bugs in the fakes (fixed in the fakes commit). Rust: `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace` green (no Rust changed). **Not verified anywhere yet:** the SwiftUI views (`StorageChoiceList`, Settings, the Describe sheet), `KeychainTokenStore`, `WebAuthenticationSignIn`, the string catalog compile, ArchitectureTests and ThemeUsageTests, UI tests and screenshots. Those need the macOS runner, so the first green `ios.yml` run is still owed before review and TestFlight.
+- **Entra side (operator).** App `05d7942e-1458-4fca-8621-1b65fe80b9be`, under Authentication: the platform **iOS / macOS** with bundle id `com.zajdasoft.dato.receipt`, which yields the redirect `msauth.com.zajdasoft.dato.receipt://auth` (or that URI under "Mobile and desktop applications"). Under API permissions: delegated Microsoft Graph `Files.ReadWrite`, `User.Read`, `offline_access`, with consent (user consent, or admin consent if the tenant blocks user consent). No client secret is used. "Allow public client flows" is not needed for the auth code + PKCE flow. Supported account types: this tenant for now; `tenant` in `App/OneDriveConfiguration+Live.swift` becomes `common` when the registration accepts all accounts.
+- **Offline queue runs while the app is open.** Pending receipts are asked about every 3 s on the list and 2 s on Uloženo; nothing uploads while the app is in the background (no background task). A `BGTask` / network-path trigger would be a later ticket.
+- **Receipts from the #9 folder picker** on the operator's phone have no provider id: they stay listed and are not re-uploaded (see Questions). A migration ticket could re-upload them to the chosen provider.
+- **No broker SSO.** Without MSAL there is no Microsoft Authenticator sign-in; if the tenant enforces Conditional Access with device compliance, sign-in will be refused and MSAL (with its keychain group entitlement checked in the TestFlight signing path) becomes the follow-up.
+- **`ASWebAuthenticationSession(url:callbackURLScheme:)`** is deprecated in iOS 17.4 (warning only); the replacement initialiser needs an `if #available` branch, a small cleanup.
 
 ## Review
 
