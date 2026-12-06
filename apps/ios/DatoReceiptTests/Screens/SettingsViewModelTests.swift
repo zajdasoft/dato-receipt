@@ -38,16 +38,39 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notYetSupported")
   }
 
-  func testTheScannerAddressCanBeChanged() async {
+  func testTheAddressIsAutomaticUntilOneIsTyped() async {
     let scanner = FakeScanner()
     let viewModel = makeViewModel(scanner: scanner)
-    XCTAssertEqual(viewModel.addressDraft, "192.168.223.1")
+    XCTAssertEqual(viewModel.addressDraft, "")
+    XCTAssertEqual(viewModel.addressHint.key, "settings.scanner.addressHint.found %@")
 
     viewModel.addressDraft = "10.0.0.9"
     await viewModel.saveAddress()
 
-    XCTAssertEqual(scanner.address, "10.0.0.9")
+    XCTAssertEqual(scanner.manualAddress, "10.0.0.9")
+    XCTAssertEqual(viewModel.addressDraft, "10.0.0.9")
+    XCTAssertEqual(viewModel.addressHint.key, "settings.scanner.addressHint.manual")
     XCTAssertEqual(scanner.connectionChecks, 1)
+  }
+
+  func testClearingTheAddressGoesBackToAutomatic() async {
+    let scanner = FakeScanner()
+    scanner.manualAddress = "10.0.0.9"
+    let viewModel = makeViewModel(scanner: scanner)
+    XCTAssertEqual(viewModel.addressDraft, "10.0.0.9")
+
+    viewModel.addressDraft = " "
+    await viewModel.saveAddress()
+
+    XCTAssertNil(scanner.manualAddress)
+    XCTAssertEqual(viewModel.addressDraft, "")
+  }
+
+  func testWhileSearchingTheHintSaysTheScannerIsLookedFor() {
+    let scanner = FakeScanner()
+    scanner.connection = .searching
+
+    XCTAssertEqual(makeViewModel(scanner: scanner).addressHint.key, "settings.scanner.addressHint.automatic")
   }
 
   func testWithoutAScanThereIsNothingToShare() {

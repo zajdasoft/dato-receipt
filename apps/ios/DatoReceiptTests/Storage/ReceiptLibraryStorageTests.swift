@@ -16,6 +16,29 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     XCTAssertEqual(fixture.library.receipt(id: saved.receipt.id)?.remoteFile.reference, "item-7")
   }
 
+  /// #21 acceptance 4: the operator's template files a December 2026 receipt under it.
+  func testANewReceiptGoesToTheFolderOfItsProvidersTemplate() async throws {
+    let fixture = LibraryFixture()
+    let accounting = try FolderTemplate.parse("Accounting/{YYYY}/invoices/{MM}/accepted").get()
+    fixture.storage.setFolderTemplate(accounting, for: fixture.provider.id)
+
+    let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
+
+    XCTAssertEqual(saved.receipt.remoteFile.folder, ["Accounting", "2026", "invoices", "12", "accepted"])
+    XCTAssertEqual(fixture.provider.uploadedFiles.map(\.folder), [["Accounting", "2026", "invoices", "12", "accepted"]])
+    XCTAssertEqual(saved.receipt.remoteFile.name, "2026-12-05_18-21_Kava.pdf")
+  }
+
+  func testAnotherProvidersTemplateDoesNotApply() async throws {
+    let other = FakeStorageProvider(id: StorageProviderID(rawValue: "other"))
+    let fixture = LibraryFixture(extraProviders: [other])
+    fixture.storage.setFolderTemplate(try FolderTemplate.parse("Jinde/{YYYY}").get(), for: other.id)
+
+    let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
+
+    XCTAssertEqual(saved.receipt.remoteFile.folder, ["Účtenky", "2026", "12"])
+  }
+
   /// R1 by capability: a provider that cannot confirm a copy off the phone never lets the paper go.
   func testAProviderThatCannotConfirmNeverLetsThePaperGo() async throws {
     let fixture = LibraryFixture()

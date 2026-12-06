@@ -2,9 +2,9 @@
 
 **Branch:** `feat/21-demo-connect` (stacked on `feat/16-storage-providers`, PR #17)
 **Issue:** #21 — https://github.com/zajdasoft/dato-receipt/issues/21
-**Pull request:** (draft, filled in by cowork)
+**Pull request:** #22 (draft) — https://github.com/zajdasoft/dato-receipt/pull/22
 **Started:** 2026-12-06
-**Status:** not-started
+**Status:** in-progress
 
 **Deadline:** a TestFlight build the operator can install tonight; demo is 2026-12-07. Keep it small and safe. The scan path that works in build 12 must not regress.
 

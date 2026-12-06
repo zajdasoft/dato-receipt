@@ -7,10 +7,12 @@ final class NetworkScannerTests: XCTestCase {
     .appendingPathComponent("NetworkScannerTests-\(UUID().uuidString)", isDirectory: true)
   private let settings = UserDefaults(suiteName: "NetworkScannerTests-\(UUID().uuidString)") ?? .standard
   private let link = FakeScannerLink()
+  private var interfaces: [NetworkInterface] = []
 
   private func makeScanner() -> NetworkScanner {
     NetworkScanner(
       link: link,
+      discovery: NetworkScannerDiscovery(link: link, interfaces: FakeNetworkInterfaces(interfaces)),
       settings: settings,
       diagnosticsFolder: folder.appendingPathComponent("Diagnostics", isDirectory: true),
       capturesFolder: folder.appendingPathComponent("Captures", isDirectory: true),
@@ -148,12 +150,133 @@ final class NetworkScannerTests: XCTestCase {
     XCTAssertEqual(link.sessions.first?.address, "10.0.0.9")
   }
 
-  func testAnEmptyAddressIsIgnored() {
+  func testAnEmptyAddressGoesBackToFindingTheScanner() {
     let scanner = makeScanner()
+    scanner.changeAddress("10.0.0.9")
+    XCTAssertEqual(scanner.manualAddress, "10.0.0.9")
 
     scanner.changeAddress("   ")
 
-    XCTAssertEqual(scanner.address, "192.168.223.1")
+    XCTAssertNil(scanner.manualAddress)
+    XCTAssertNil(makeScanner().manualAddress)
+  }
+
+  func testTheAddressIsFoundAutomaticallyByDefault() {
+    XCTAssertNil(makeScanner().manualAddress)
+  }
+
+  /// #21 acceptance 1: the scanner on the iPhone's hotspot, the address untouched.
+  func testOnTheHotspotTheScannerIsFoundScannedAndRemembered() async throws {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = ["172.20.10.2"]
+    let scanner = makeScanner()
+
+    _ = try await scanner.scan()
+
+    XCTAssertEqual(link.sessions.map(\.address), ["172.20.10.2"])
+    XCTAssertEqual(scanner.address, "172.20.10.2")
+    XCTAssertEqual(scanner.connection, .connected)
+    XCTAssertEqual(scanner.device?.model, "DS-80W")
+    XCTAssertNil(scanner.manualAddress)
+    XCTAssertEqual(makeScanner().address, "172.20.10.2")
+  }
+
+  /// #21 acceptance 2: on the scanner's own DIRECT-… Wi-Fi it scans as in build 12.
+  func testOnTheScannersOwnWifiItIsFoundAtItsDirectAddress() async throws {
+    interfaces = [FakeNetworkInterfaces.interface("en0", "192.168.223.20", "255.255.255.0")]
+    link.answering = ["192.168.223.1"]
+    let scanner = makeScanner()
+
+    _ = try await scanner.scan()
+
+    XCTAssertEqual(link.sessions.map(\.address), ["192.168.223.1"])
+    XCTAssertEqual(link.probedAddresses, ["192.168.223.1"])
+  }
+
+  func testAnAddressIsRememberedOnlyOnceTheScannerOpenedASession() async throws {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = ["172.20.10.2"]
+    let scanner = makeScanner()
+
+    await scanner.checkConnection()
+
+    XCTAssertEqual(scanner.connection, .connected)
+    XCTAssertEqual(scanner.address, "172.20.10.2")
+    XCTAssertNil(settings.string(forKey: NetworkScanner.rememberedAddressKey))
+
+    let session = FakeScannerLinkSession()
+    session.openFailure = .problem(.unreadable, detail: "not an ESC/I-2 scanner")
+    link.upcoming = [session]
+    _ = try? await scanner.scan()
+    XCTAssertNil(settings.string(forKey: NetworkScanner.rememberedAddressKey))
+
+    _ = try await scanner.scan()
+    XCTAssertEqual(settings.string(forKey: NetworkScanner.rememberedAddressKey), "172.20.10.2")
+  }
+
+  func testWhenNothingAnswersTheScanTriesTheLastAddressAndSaysItIsNotReachable() async throws {
+    link.reachable = false
+    let session = FakeScannerLinkSession()
+    session.openFailure = .problem(.notReachable, detail: "timed out")
+    link.upcoming = [session]
+    let scanner = makeScanner()
+
+    do {
+      _ = try await scanner.scan()
+      XCTFail("nothing answers")
+    } catch {
+      XCTAssertEqual(error as? ScanProblem, .notReachable)
+    }
+    XCTAssertEqual(session.address, "192.168.223.1")
+    XCTAssertEqual(scanner.connection, .notConnected)
+  }
+
+  func testAManualAddressIsUsedWithoutSearching() async throws {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    let scanner = makeScanner()
+    scanner.changeAddress("10.0.0.9")
+
+    await scanner.checkConnection()
+    _ = try await scanner.scan()
+
+    XCTAssertEqual(link.probedAddresses, ["10.0.0.9"])
+    XCTAssertEqual(link.sessions.map(\.address), ["10.0.0.9"])
+  }
+
+  func testAScanAfterASuccessfulCheckDoesNotSearchAgain() async throws {
+    let scanner = makeScanner()
+    await scanner.checkConnection()
+    let probes = link.probedAddresses.count
+
+    _ = try await scanner.scan()
+
+    XCTAssertEqual(link.probedAddresses.count, probes)
+  }
+
+  func testCancellingTheSearchCancelsTheScan() async throws {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = []
+    let gate = DispatchSemaphore(value: 0)
+    link.probeGate = gate
+    let scanner = makeScanner()
+
+    let scan = Task { try await scanner.scan() }
+    while !link.events.entries.contains("probe started") {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    scan.cancel()
+    for _ in 0..<50 {
+      gate.signal()
+    }
+
+    do {
+      _ = try await scan.value
+      XCTFail("the scan was cancelled")
+    } catch {
+      XCTAssertTrue(error is CancellationError, "\(error)")
+    }
+    XCTAssertTrue(link.sessions.isEmpty)
+    XCTAssertEqual(scanner.activity, .idle)
   }
 
   func testCheckingTheConnectionFollowsWhetherTheScannerAnswers() async {
@@ -197,12 +320,13 @@ final class NetworkScannerTests: XCTestCase {
     while scanner.activity != .waitingForPaper {
       try await Task.sleep(for: .milliseconds(5))
     }
+    let probesBeforeTheCheck = link.probedAddresses.count
 
     await scanner.checkConnection()
     scan.cancel()
     _ = try? await scan.value
 
-    XCTAssertTrue(link.probedAddresses.isEmpty)
+    XCTAssertEqual(link.probedAddresses.count, probesBeforeTheCheck)
   }
 
   func testAScanRightAfterAConnectionCheckLetsTheScannerSettle() async throws {

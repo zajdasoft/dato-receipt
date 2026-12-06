@@ -21,6 +21,7 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
   var connection: ScannerConnection = .connected
   var activity: ScannerActivity = .idle
   var address = "192.168.223.1"
+  var manualAddress: String?
   var diagnostics: ScannerDiagnostics?
   /// What the next calls of `scan()` return, in order; when empty, `scan()` fails with `CancellationError`.
   var results: [Result<ScannedPage, any Error>] = []
@@ -39,7 +40,9 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
   }
 
   func changeAddress(_ address: String) {
-    self.address = address
+    let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    manualAddress = trimmed.isEmpty ? nil : trimmed
+    self.address = manualAddress ?? self.address
   }
 
   func feedSamplePaper() {

@@ -93,6 +93,34 @@ final class FlowUITests: UITestCase {
     captureScreenshot(of: app, named: "05-ulozeno-v-telefonu")
   }
 
+  /// #21 acceptance 4 on the sample: the operator's folder template, and Uloženo shows the real path.
+  func testTheFolderTemplateDecidesWhereTheReceiptGoes() {
+    continueAfterFailure = false
+    let app = launchApp()
+    waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
+
+    let field = waitFor(app.textFields[AccessibilityIdentifier.Settings.folderTemplate])
+    field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+    field.typeText("Accounting/{YYYY}/invoices/{MM}/accepted\n")
+    let location = app.staticTexts[AccessibilityIdentifier.Storage.location]
+    XCTAssertTrue(
+      location.waitForExistence(timeout: timeout) && location.label.contains("OneDrive › Accounting › "),
+      location.label
+    )
+    captureScreenshot(of: app, named: "07-nastaveni-sablona")
+    app.buttons[AccessibilityIdentifier.Settings.back].tap()
+
+    scanUpToTheDescription(in: app)
+    type("Kava", in: app)
+    app.buttons[AccessibilityIdentifier.Describe.save].tap()
+
+    let saved = waitFor(app.descendants(matching: .any).matching(identifier: AccessibilityIdentifier.Done.location).firstMatch)
+    XCTAssertTrue(saved.label.contains("OneDrive › Accounting › "), saved.label)
+    XCTAssertTrue(saved.label.hasSuffix(" › accepted"), saved.label)
+    captureScreenshot(of: app, named: "05-ulozeno-sablona")
+  }
+
   /// Acceptance 5 on the sample: Odhlásit turns into Přihlásit, and the next save asks again.
   func testSigningOutAsksAgainOnTheNextSave() {
     continueAfterFailure = false
