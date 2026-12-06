@@ -16,14 +16,14 @@
 
 ## Tasks
 
-- [ ] Failing tests:
+- [x] Failing tests: `a717129`
   - Discovery: fake link plus fake interface list. Cover the order, first answer wins, cancellation, the /24 cap, and that the hotspot /28 sweeps `.1`–`.14` minus the phone's own address.
   - Template expansion and validation.
   - Storage single-choice view model.
-- [ ] `ScannerDiscovery` service behind a protocol (R4). Network interfaces come through a small protocol (real `getifaddrs` implementation plus a fake). `NetworkScanner` uses discovery when the address is "automatic". It remembers the last good address and still honours a manual override.
-- [ ] `NSLocalNetworkUsageDescription` (cs/en, `project.yml` + `InfoPlist.strings`): covers the hotspot and any Wi-Fi.
-- [ ] Folder template: replace the hard-coded `rootFolder` in `ReceiptFileNameBuilder`. Each storage provider gets a template setting, and the providers and labels use the expanded folders.
-- [ ] Nastavení: template field under Úložiště, the single-choice UI, "Adresa: automaticky" with an override. cs and en strings.
+- [x] `ScannerDiscovery` service behind a protocol (R4). `8da0cf9` Network interfaces come through a small protocol (real `getifaddrs` implementation plus a fake). `NetworkScanner` uses discovery when the address is "automatic". It remembers the last good address and still honours a manual override.
+- [x] `NSLocalNetworkUsageDescription` (cs/en, `project.yml` + `InfoPlist.strings`): covers the hotspot and any Wi-Fi. `540c515`
+- [x] Folder template: replace the hard-coded `rootFolder` in `ReceiptFileNameBuilder`. Each storage provider gets a template setting, and the providers and labels use the expanded folders. `b7ae621`
+- [x] Nastavení: template field under Úložiště, the single-choice UI, "Adresa: automaticky" with an override. cs and en strings. `58732c6` (docs `9b5c3b2`)
 - [ ] Screenshots light and dark for the changed Nastavení and Uloženo screens.
 - [ ] CI green. Tell cowork the head SHA; cowork pushes `testflight/*`.
 
@@ -35,3 +35,24 @@
 - No attribution trailers or footers anywhere (operator rule).
 
 ## Questions
+Q (2026-12-06): The checkpoint after the failing tests was folded into the deadline instruction (tests through to green CI tonight); the tests are listed in the commit for review.
+
+## Decisions (implementer, 2026-12-06)
+
+- Confirmation by ESC/I-2 is the scan's own session: discovery only finds an address that answers on 1865; `NetworkScanner` remembers it once `open()` succeeds. No extra open/finish round trip before the scan (the DS-80W already needs a 1 s settle after a bare TCP probe, kept).
+- Keys: `scanner.address` (build 12's address in use) now holds the last good address, so after the update every phone starts in automatic mode and tries its old address first; the typed override is a new key `scanner.manualAddress`. Empty field = automatic.
+- Timeouts: 800 ms for the remembered and Direct addresses, 300 ms per sweep address, 32 in parallel.
+- Sweep leaves out `lo*`, `pdp_ip*` (cellular), `utun*`, `ipsec*` (VPN), loopback and 169.254/16; duplicates and the phone's own addresses are skipped.
+- A scan reuses the answer of a connection check in flight rather than searching again; a scan while `connection == .connected` skips the search (build-12 path unchanged).
+- Template: a `.` segment is allowed (only `..` refused, as specified); whitespace-only segments count as empty. A receipt corrected after the template changed is stored under the new template (old file deleted as before).
+- Single choice: tapping a row chooses; sign-in/out is a second card with one row per provider that needs sign-in (also in the first-save question). Accessibility ids kept (`storage.choose.*`, `storage.inUse.*`, `storage.signIn.*`, `storage.signOut.*`).
+- Texts changed beyond the template/address rows because they became wrong: `scan.wifiNote`, `scan.problem.notReachable`, `scan.problem.connectionLost` (no longer DIRECT-only), `storage.onThisPhone.summary` (no hard-coded Účtenky), `settings.storage.location` (now the real path), `settings.scanner.connection` ("Wi-Fi nebo hotspot").
+
+## Commit log
+
+- `a717129` test(ios): scanner discovery, folder template, single storage choice (#21, failing)
+- `8da0cf9` feat(ios): find the scanner by itself on Direct, hotspot or shared Wi-Fi
+- `540c515` feat(ios): local network wording covers any Wi-Fi and the hotspot
+- `b7ae621` feat(ios): folder template per storage provider
+- `58732c6` feat(ios): Nastavení - one storage, its folder, the scanner found by itself
+- `9b5c3b2` docs(ios): folder template and scanner discovery in the README and provider docs
