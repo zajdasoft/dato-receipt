@@ -18,14 +18,72 @@ final class CaptureViewModelTests: XCTestCase {
   func testAFailedScanIsReportedAndTheScannerWaitsAgain() async {
     let scanner = FakeScanner()
     let page = TestData.scan()
-    scanner.results = [.failure(FakeFailure.unavailable), .success(page)]
+    scanner.results = [.failure(ScanProblem.paperJam), .success(page)]
     let navigation = RecordingNavigation()
-    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation)
+    let viewModel = ScanViewModel(
+      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation, retryDelay: .milliseconds(1)
+    )
 
     await viewModel.waitForPaper()
 
     XCTAssertTrue(viewModel.scanFailed)
+    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.paperJam")
     XCTAssertEqual(navigation.calls, [.replaceCurrent(.review(page, .newReceipt))])
+  }
+
+  func testAnUnreachableScannerSaysWhatToDoUntilItAnswers() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(ScanProblem.notReachable)]
+    let viewModel = ScanViewModel(
+      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
+    )
+
+    await viewModel.waitForPaper()
+
+    XCTAssertEqual(viewModel.visibleProblem, .notReachable)
+    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.notReachable")
+    scanner.activity = .connecting
+    XCTAssertEqual(viewModel.visibleProblem, .notReachable)
+    scanner.activity = .waitingForPaper
+    XCTAssertNil(viewModel.visibleProblem)
+  }
+
+  func testAPaperProblemStaysWhileTheScannerWaitsAgainAndGoesWhenTheScanStarts() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(ScanProblem.coverOpen)]
+    let viewModel = ScanViewModel(
+      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
+    )
+
+    await viewModel.waitForPaper()
+    scanner.activity = .waitingForPaper
+
+    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.coverOpen")
+    scanner.activity = .scanning
+    XCTAssertNil(viewModel.visibleProblem)
+  }
+
+  func testAnUnexpectedProblemAsksToRestartTheScannerAndPointsToTheDiagnostics() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(FakeFailure.unavailable)]
+    let viewModel = ScanViewModel(
+      target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation(), retryDelay: .milliseconds(1)
+    )
+
+    await viewModel.waitForPaper()
+
+    XCTAssertEqual(viewModel.visibleProblem?.message.key, "scan.problem.other")
+  }
+
+  func testTheStateFollowsTheScanner() {
+    let scanner = FakeScanner()
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
+
+    XCTAssertEqual(viewModel.stateText.key, "scan.waitingForPaper")
+    scanner.activity = .connecting
+    XCTAssertEqual(viewModel.stateText.key, "scan.state.connecting")
+    scanner.activity = .scanning
+    XCTAssertEqual(viewModel.stateText.key, "scan.state.scanning")
   }
 
   func testTheSampleShortcutShowsOnlyWithASampleScanner() {

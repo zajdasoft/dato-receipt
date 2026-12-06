@@ -19,15 +19,27 @@ final class FakePDFComposer: PDFComposer {
 final class FakeScanner: ScannerService, SamplePaperFeeding {
   var device: ScannerDevice? = ScannerDevice(maker: "Epson", model: "DS-80W")
   var connection: ScannerConnection = .connected
+  var activity: ScannerActivity = .idle
+  var address = "192.168.223.1"
+  var diagnostics: ScannerDiagnostics?
   /// What the next calls of `scan()` return, in order; when empty, `scan()` fails with `CancellationError`.
   var results: [Result<ScannedPage, any Error>] = []
   private(set) var fedSamplePapers = 0
+  private(set) var connectionChecks = 0
 
   func scan() async throws -> ScannedPage {
     guard !results.isEmpty else {
       throw CancellationError()
     }
     return try results.removeFirst().get()
+  }
+
+  func checkConnection() async {
+    connectionChecks += 1
+  }
+
+  func changeAddress(_ address: String) {
+    self.address = address
   }
 
   func feedSamplePaper() {

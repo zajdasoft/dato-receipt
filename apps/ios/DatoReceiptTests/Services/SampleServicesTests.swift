@@ -41,16 +41,14 @@ final class SampleServicesTests: XCTestCase {
     XCTAssertEqual(offline, .pending)
   }
 
-  func testTheComingSoonScannerNeverScans() async {
-    let scanner = ComingSoonScanner()
+  func testTheSampleScannerKeepsAnEditedAddress() {
+    let scanner = SampleScanner()
 
-    XCTAssertEqual(scanner.connection, .notYetSupported)
-    do {
-      _ = try await scanner.scan()
-      XCTFail("the scanner is not supported yet")
-    } catch {
-      XCTAssertNotNil(error as? ScannerError)
-    }
+    scanner.changeAddress(" 10.0.0.9 ")
+    scanner.changeAddress("")
+
+    XCTAssertEqual(scanner.address, "10.0.0.9")
+    XCTAssertNil(scanner.diagnostics)
   }
 
   func testTheSampleHistoryIsTheDesignsThreeReceiptsNewestFirst() {

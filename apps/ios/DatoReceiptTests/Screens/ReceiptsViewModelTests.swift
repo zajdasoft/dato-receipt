@@ -56,6 +56,18 @@ final class ReceiptsViewModelTests: XCTestCase {
     XCTAssertTrue(subject.navigation.calls.isEmpty)
   }
 
+  func testTheListAsksWhetherTheScannerAnswers() async throws {
+    let subject = makeSubject()
+
+    let refresh = Task { await subject.viewModel.keepScannerStatusFresh() }
+    while subject.scanner.connectionChecks == 0 {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    refresh.cancel()
+
+    XCTAssertGreaterThanOrEqual(subject.scanner.connectionChecks, 1)
+  }
+
   func testScanningOpensTheScanScreen() {
     let subject = makeSubject()
 

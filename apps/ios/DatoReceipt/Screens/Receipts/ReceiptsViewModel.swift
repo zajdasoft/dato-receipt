@@ -79,6 +79,14 @@ final class ReceiptsViewModel {
     }
   }
 
+  /// Asks every few seconds whether the scanner answers, while the list shows.
+  func keepScannerStatusFresh() async {
+    while !Task.isCancelled {
+      await scanner.checkConnection()
+      try? await Task.sleep(for: .seconds(5))
+    }
+  }
+
   func scan() {
     guard canScan else {
       return

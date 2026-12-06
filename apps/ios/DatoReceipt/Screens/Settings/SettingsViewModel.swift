@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-/// Screen 7 · Nastavení: the scanner, the OneDrive folder, the version.
+/// Screen 7 · Nastavení: the scanner and its address, the scanner
+/// diagnostics, the OneDrive folder, the version.
 @MainActor
 @Observable
 final class SettingsViewModel {
@@ -23,6 +24,7 @@ final class SettingsViewModel {
     self.fileNaming = fileNaming
     self.appVersion = appVersion
     self.navigation = navigation
+    addressDraft = scanner.address
   }
 
   /// "Epson DS-80W", or `nil` when no scanner is set up.
@@ -44,6 +46,47 @@ final class SettingsViewModel {
       LocalizedStringResource("settings.scanner.notConnected")
     case .notYetSupported:
       LocalizedStringResource("settings.scanner.notYetSupported")
+    }
+  }
+
+  /// The address field; saved with `saveAddress()`.
+  var addressDraft: String
+
+  /// Uses the edited address; an empty field goes back to the current one.
+  func saveAddress() async {
+    scanner.changeAddress(addressDraft)
+    addressDraft = scanner.address
+    await scanner.checkConnection()
+  }
+
+  /// Asks every few seconds whether the scanner answers, while the screen shows.
+  func keepScannerStatusFresh() async {
+    while !Task.isCancelled {
+      await scanner.checkConnection()
+      try? await Task.sleep(for: .seconds(5))
+    }
+  }
+
+  /// The file to share from "Diagnostika skeneru", once a scan has been tried.
+  var diagnosticsFile: URL? {
+    scanner.diagnostics?.file
+  }
+
+  /// "Poslední skenování 7. 12. 10:41 · nedokončeno", or that nothing was scanned yet.
+  var diagnosticsSummary: LocalizedStringResource {
+    guard let diagnostics = scanner.diagnostics else {
+      return LocalizedStringResource("settings.diagnostics.none")
+    }
+    let when = diagnostics.recordedAt.formatted(date: .abbreviated, time: .shortened)
+    switch diagnostics.outcome {
+    case .scanned:
+      return LocalizedStringResource("settings.diagnostics.scanned \(when)")
+    case .cancelled:
+      return LocalizedStringResource("settings.diagnostics.cancelled \(when)")
+    case .problem:
+      return LocalizedStringResource("settings.diagnostics.unfinished \(when)")
+    case nil:
+      return LocalizedStringResource("settings.diagnostics.earlier \(when)")
     }
   }
 

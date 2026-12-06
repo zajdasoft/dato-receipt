@@ -24,6 +24,9 @@ struct ReceiptsView: View {
     .task {
       await viewModel.keepUploadsFresh()
     }
+    .task {
+      await viewModel.keepScannerStatusFresh()
+    }
   }
 
   private var header: some View {

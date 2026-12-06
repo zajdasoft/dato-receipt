@@ -57,14 +57,27 @@ struct ScanView: View {
           .foregroundStyle(Theme.secondaryText)
       }
       .multilineTextAlignment(.center)
-      if viewModel.scanFailed {
-        Text("scan.failed")
+      if let problem = viewModel.visibleProblem {
+        Text(problem.message)
           .font(Typography.supporting)
           .foregroundStyle(Theme.attention)
           .multilineTextAlignment(.center)
           .accessibilityIdentifier(AccessibilityIdentifier.Scan.scanFailed)
       }
-      ScannerStateChip(Text("scan.waitingForPaper"), indicator: .ready, placement: .onSurface)
+      ScannerStateChip(Text(viewModel.stateText), indicator: indicator, placement: .onSurface)
+        .accessibilityIdentifier(AccessibilityIdentifier.Scan.state)
+    }
+  }
+
+  private var indicator: ScannerIndicator {
+    if viewModel.visibleProblem?.isAboutTheConnection == true {
+      return .off
+    }
+    switch viewModel.activity {
+    case .idle, .waitingForPaper:
+      return .ready
+    case .connecting, .scanning:
+      return .busy
     }
   }
 }
