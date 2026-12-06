@@ -62,6 +62,15 @@ final class DetailViewModel {
     receipt?.uploadState
   }
 
+  /// "OneDrive › Accounting › 2026 › invoices › 12 › accepted": where the PDF is stored.
+  var location: LocalizedStringResource? {
+    guard let receipt else {
+      return nil
+    }
+    let storageName = library.provider(of: receipt).map { String(localized: $0.name) }
+    return receipt.remoteFile.folderLabel(storageName: storageName)
+  }
+
   func recapture() async {
     guard scanner.connection == .notYetSupported else {
       navigation.show(.scan(.replacement(of: receiptId)))

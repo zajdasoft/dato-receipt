@@ -1,73 +1,108 @@
 import Foundation
 import Observation
 
-/// One storage provider as the user sees it in the choice.
+/// One storage provider as the user sees it in the choice: one of them is ticked.
 struct StorageOption: Identifiable {
-  /// What the row's button does.
-  enum Action: Equatable {
-    /// Vybrat: make it the provider new receipts go to (signing in when it needs that).
-    case choose
-    /// Přihlásit: the chosen provider needs a sign-in.
-    case signIn
-    /// Odhlásit: the chosen provider is signed in.
-    case signOut
-    /// The chosen provider, nothing to do.
-    case inUse
-  }
-
   let id: StorageProviderID
   let name: LocalizedStringResource
   let symbolName: String
   let summary: LocalizedStringResource
   let isActive: Bool
-  let action: Action
 }
 
-/// Where receipts are stored: the providers on offer, the one chosen, signing
-/// in and out. Nastavení → Úložiště and the first-save question share it; it
-/// knows providers only through `StorageProvider`.
+/// The sign-in row of a provider with accounts, apart from the choice.
+struct StorageAccount: Identifiable {
+  let id: StorageProviderID
+  let name: LocalizedStringResource
+  /// Přihlásit when `false`, Odhlásit when `true`.
+  let isSignedIn: Bool
+}
+
+/// Where receipts are stored: the providers on offer as a single choice, the
+/// sign-in rows, and the folder template of the chosen one. Nastavení →
+/// Úložiště and the first-save question share it; it knows providers only
+/// through `StorageProvider`.
 @MainActor
 @Observable
 final class StorageChoiceViewModel {
   private(set) var signInProblem = false
   private(set) var isWorking = false
+  /// The template field of the chosen provider; saved with `saveTemplate()`.
+  var templateDraft: String
+  /// Why the template typed last was not saved.
+  private(set) var templateProblem: FolderTemplateProblem?
 
   private let storage: StorageProviderRegistry
   private let fileNaming: any FileNaming
+  private let now: () -> Date
 
-  init(storage: StorageProviderRegistry, fileNaming: any FileNaming) {
+  init(storage: StorageProviderRegistry, fileNaming: any FileNaming, now: @escaping () -> Date = Date.init) {
     self.storage = storage
     self.fileNaming = fileNaming
+    self.now = now
+    templateDraft = storage.activeId.map { storage.folderTemplate(for: $0).text } ?? FolderTemplate.standard.text
   }
 
   var options: [StorageOption] {
     storage.providers.map { provider in
-      let isActive = provider.id == storage.activeId
-      return StorageOption(
+      StorageOption(
         id: provider.id,
         name: provider.name,
         symbolName: provider.symbolName,
         summary: provider.summary,
-        isActive: isActive,
-        action: Self.action(for: provider, isActive: isActive)
+        isActive: provider.id == storage.activeId
       )
     }
   }
 
-  /// "OneDrive › Účtenky › rok › měsíc": where new receipts go; `nil` until a provider is chosen.
-  var activeLocation: LocalizedStringResource? {
+  /// Every provider that needs a sign-in, whether chosen or not.
+  var accounts: [StorageAccount] {
+    storage.providers
+      .filter { $0.capabilities.contains(.needsSignIn) }
+      .map { StorageAccount(id: $0.id, name: $0.name, isSignedIn: $0.isReady) }
+  }
+
+  /// Whether a provider is chosen, so its folder can be set.
+  var hasActiveStorage: Bool {
+    storage.active != nil
+  }
+
+  /// "OneDrive › Accounting › 2026 › invoices › 12 › accepted": where a receipt
+  /// saved now goes; `nil` until a provider is chosen.
+  var activePath: String? {
     guard let active = storage.active else {
       return nil
     }
-    let root = fileNaming.folder(for: Date()).first ?? ""
-    let path = [String(localized: active.name), root].joined(separator: " › ")
-    return LocalizedStringResource("settings.storage.location \(path)")
+    let folders = fileNaming.folder(for: now(), template: storage.folderTemplate(for: active.id))
+    return ([String(localized: active.name)] + folders).joined(separator: " › ")
+  }
+
+  /// "Účtenky teď jdou do OneDrive › …"; `nil` until a provider is chosen.
+  var activeLocation: LocalizedStringResource? {
+    activePath.map { LocalizedStringResource("settings.storage.location \($0)") }
+  }
+
+  /// Saves the template field for the chosen provider, or says why it cannot.
+  func saveTemplate() {
+    guard let id = storage.activeId else {
+      return
+    }
+    switch FolderTemplate.parse(templateDraft) {
+    case .success(let template):
+      storage.setFolderTemplate(template, for: id)
+      templateDraft = template.text
+      templateProblem = nil
+    case .failure(let problem):
+      templateProblem = problem
+    }
   }
 
   /// Chooses the provider and, when it needs one, asks for a sign-in.
   func choose(_ id: StorageProviderID) async {
     signInProblem = false
     storage.choose(id)
+    templateDraft = storage.folderTemplate(for: id).text
+    templateProblem = nil
     guard let provider = storage.provider(id: id), provider.capabilities.contains(.needsSignIn), !provider.isReady else {
       return
     }
@@ -94,14 +129,20 @@ final class StorageChoiceViewModel {
   func signOut(_ id: StorageProviderID) async {
     await storage.provider(id: id)?.signOut()
   }
+}
 
-  private static func action(for provider: any StorageProvider, isActive: Bool) -> StorageOption.Action {
-    guard isActive else {
-      return .choose
+extension FolderTemplateProblem {
+  /// What to change, for the line under the template field.
+  var message: LocalizedStringResource {
+    switch self {
+    case .empty:
+      LocalizedStringResource("settings.storage.template.problem.empty")
+    case .parentFolder:
+      LocalizedStringResource("settings.storage.template.problem.parentFolder")
+    case .leadingSlash:
+      LocalizedStringResource("settings.storage.template.problem.leadingSlash")
+    case .emptySegment:
+      LocalizedStringResource("settings.storage.template.problem.emptySegment")
     }
-    guard provider.capabilities.contains(.needsSignIn) else {
-      return .inUse
-    }
-    return provider.isReady ? .signOut : .signIn
   }
 }
