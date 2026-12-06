@@ -8,8 +8,10 @@ protocol ScannerService: AnyObject {
   var connection: ScannerConnection { get }
   /// What the scan in progress is doing; `.idle` between scans.
   var activity: ScannerActivity { get }
-  /// The scanner's address on its Wi-Fi, e.g. `192.168.223.1`.
+  /// The address in use: the one typed in Nastavení, or the one found, e.g. `172.20.10.2`.
   var address: String { get }
+  /// The address typed in Nastavení; `nil` while the scanner is found automatically.
+  var manualAddress: String? { get }
   /// The recording of the latest scan sessions, once there is one.
   var diagnostics: ScannerDiagnostics? { get }
 
@@ -21,7 +23,8 @@ protocol ScannerService: AnyObject {
   /// Asks whether the scanner answers at its address and updates `connection`.
   func checkConnection() async
 
-  /// Uses `address` from now on, also after the app restarts.
+  /// Uses `address` from now on, also after the app restarts; an empty one
+  /// goes back to finding the scanner automatically.
   func changeAddress(_ address: String)
 }
 
