@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Screen 4 · Popiš svůj nákup (`docs/ui/mobile/Describe.dc.html`).
 struct DescribeView: View {
@@ -33,10 +34,26 @@ struct DescribeView: View {
       .screenPadding()
     }
     .screenStyle()
+    .fileImporter(isPresented: $viewModel.isChoosingFolder, allowedContentTypes: [.folder]) { result in
+      let folder = try? result.get()
+      Task { await viewModel.folderChosen(folder) }
+    }
   }
 
   private var saveArea: some View {
     VStack(spacing: Spacing.small) {
+      if viewModel.folderFailed {
+        Text("folder.failed")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+          .multilineTextAlignment(.center)
+      } else if viewModel.needsFolder {
+        Text("describe.needsFolder")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.secondaryText)
+          .multilineTextAlignment(.center)
+          .accessibilityIdentifier(AccessibilityIdentifier.Describe.needsFolder)
+      }
       if viewModel.saveFailed {
         Text("describe.saveFailed")
           .font(Typography.supporting)

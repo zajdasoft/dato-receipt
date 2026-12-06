@@ -1,7 +1,7 @@
 import Foundation
 
 extension UploadState {
-  /// "Nahrává se…", "Uloženo", "Čeká na nahrání".
+  /// "Nahrává se…", "Uloženo", "Čeká na nahrání", "Ve složce".
   var label: LocalizedStringResource {
     switch self {
     case .uploading:
@@ -10,6 +10,8 @@ extension UploadState {
       LocalizedStringResource("upload.state.uploaded")
     case .waitingForUpload:
       LocalizedStringResource("upload.state.waitingForUpload")
+    case .unconfirmed:
+      LocalizedStringResource("upload.state.unconfirmed")
     }
   }
 }

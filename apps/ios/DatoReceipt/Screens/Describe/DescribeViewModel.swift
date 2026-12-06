@@ -8,6 +8,9 @@ final class DescribeViewModel {
   var text: String
   private(set) var isSaving = false
   private(set) var saveFailed = false
+  /// Whether the system folder picker is up (the first save asks for the remote folder).
+  var isChoosingFolder = false
+  private(set) var folderFailed = false
 
   private let request: DescribeRequest
   private let library: ReceiptLibrary
@@ -44,8 +47,18 @@ final class DescribeViewModel {
     }
   }
 
+  /// Whether saving will first ask for the remote folder.
+  var needsFolder: Bool {
+    library.needsFolder
+  }
+
   func save() async {
     guard canSave else {
+      return
+    }
+    guard !library.needsFolder else {
+      folderFailed = false
+      isChoosingFolder = true
       return
     }
     isSaving = true
@@ -66,6 +79,20 @@ final class DescribeViewModel {
     } catch {
       saveFailed = true
     }
+  }
+
+  /// The picker's answer (`nil` when the choice could not be opened); a usable folder continues the save.
+  func folderChosen(_ folder: URL?) async {
+    do {
+      guard let folder else {
+        throw FolderChoiceError.unreadable
+      }
+      try library.chooseFolder(folder)
+    } catch {
+      folderFailed = true
+      return
+    }
+    await save()
   }
 
   func back() {

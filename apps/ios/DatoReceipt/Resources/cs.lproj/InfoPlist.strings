@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "Účtenky";
+"NSCameraUsageDescription" = "Aplikace fotí účtenky, aby je mohla uložit jako PDF.";

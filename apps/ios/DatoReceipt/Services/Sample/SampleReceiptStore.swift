@@ -6,6 +6,7 @@ import Observation
 @Observable
 final class SampleReceiptStore: ReceiptStore {
   private(set) var receipts: [Receipt]
+  @ObservationIgnored private var pdfs: [Receipt.ID: Data] = [:]
 
   init(receipts: [Receipt]) {
     self.receipts = receipts.sorted { $0.createdAt > $1.createdAt }
@@ -21,7 +22,17 @@ final class SampleReceiptStore: ReceiptStore {
     receipts.sort { $0.createdAt > $1.createdAt }
   }
 
+  func savePDF(_ pdf: Data, of id: Receipt.ID) async throws {
+    pdfs[id] = pdf
+  }
+
+  /// Sample PDFs stay in memory; there is no file to show.
+  func pdfFile(of id: Receipt.ID) -> URL? {
+    nil
+  }
+
   func delete(id: Receipt.ID) async throws {
     receipts.removeAll { $0.id == id }
+    pdfs[id] = nil
   }
 }

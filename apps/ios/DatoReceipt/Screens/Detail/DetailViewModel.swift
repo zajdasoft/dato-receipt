@@ -8,17 +8,36 @@ import Observation
 final class DetailViewModel {
   var isConfirmingDelete = false
   private(set) var deleteFailed = false
+  private(set) var photoFailed = false
 
   private let receiptId: Receipt.ID
   private let library: ReceiptLibrary
+  private let scanner: any ScannerService
+  private let camera: any CameraCapture
   private let navigation: any AppNavigation
   private let dateFormatter: ReceiptDateFormatter
 
-  init(receiptId: Receipt.ID, library: ReceiptLibrary, navigation: any AppNavigation, dateFormatter: ReceiptDateFormatter) {
+  init(
+    receiptId: Receipt.ID,
+    library: ReceiptLibrary,
+    scanner: any ScannerService,
+    camera: any CameraCapture,
+    navigation: any AppNavigation,
+    dateFormatter: ReceiptDateFormatter
+  ) {
     self.receiptId = receiptId
     self.library = library
+    self.scanner = scanner
+    self.camera = camera
     self.navigation = navigation
     self.dateFormatter = dateFormatter
+  }
+
+  /// "Naskenovat znovu", or "Vyfotit znovu" while the build cannot scan.
+  var recaptureTitle: LocalizedStringResource {
+    scanner.connection == .notYetSupported
+      ? LocalizedStringResource("detail.retakePhoto")
+      : LocalizedStringResource("detail.rescan")
   }
 
   /// `nil` once the receipt is gone.
@@ -34,12 +53,28 @@ final class DetailViewModel {
     receipt.map { dateFormatter.text(for: $0.createdAt) } ?? ""
   }
 
+  /// The receipt's PDF on the phone, if there is one.
+  var pdfFile: URL? {
+    library.pdfFile(of: receiptId)
+  }
+
   var uploadState: UploadState? {
     receipt?.uploadState
   }
 
-  func rescan() {
-    navigation.show(.scan(.replacement(of: receiptId)))
+  func recapture() async {
+    guard scanner.connection == .notYetSupported else {
+      navigation.show(.scan(.replacement(of: receiptId)))
+      return
+    }
+    photoFailed = false
+    do {
+      if let page = try await camera.capturePhoto() {
+        navigation.show(.review(page, .replacement(of: receiptId)))
+      }
+    } catch {
+      photoFailed = true
+    }
   }
 
   func editDescription() {

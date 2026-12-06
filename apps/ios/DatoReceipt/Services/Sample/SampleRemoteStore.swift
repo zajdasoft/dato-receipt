@@ -9,26 +9,38 @@ final class SampleRemoteStore: RemoteStore {
     case offline
   }
 
-  let accountName: String?
+  let folderName: String? = "OneDrive"
+  let needsFolder = false
   private let connectivity: Connectivity
   private(set) var storedFiles: Set<RemoteFile> = []
+  private(set) var pendingFiles: Set<RemoteFile> = []
 
-  init(connectivity: Connectivity, accountName: String? = "jana.novakova@example.cz") {
+  init(connectivity: Connectivity) {
     self.connectivity = connectivity
-    self.accountName = accountName
   }
 
-  func upload(_ pdf: Data, to file: RemoteFile) async -> UploadOutcome {
+  func chooseFolder(_ folder: URL) throws {}
+
+  func upload(_ pdf: Data, to file: RemoteFile) async throws -> UploadOutcome {
     switch connectivity {
     case .online:
       storedFiles.insert(file)
       return .stored
     case .offline:
-      return .waitingForConnection
+      pendingFiles.insert(file)
+      return .pending
     }
+  }
+
+  func status(of file: RemoteFile) async -> RemoteFileStatus {
+    if storedFiles.contains(file) {
+      return .stored
+    }
+    return pendingFiles.contains(file) ? .pending : .missing
   }
 
   func delete(_ file: RemoteFile) async throws {
     storedFiles.remove(file)
+    pendingFiles.remove(file)
   }
 }

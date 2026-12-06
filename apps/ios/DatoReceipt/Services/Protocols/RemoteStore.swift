@@ -1,15 +1,23 @@
 import Foundation
 
-/// The remote copy of the receipts (OneDrive).
+/// The remote copy of the receipts (OneDrive), in a folder the user chooses.
 @MainActor
 protocol RemoteStore: AnyObject {
-  /// The signed-in account, or `nil` when nobody is signed in.
-  var accountName: String? { get }
+  /// The chosen folder's name, or `nil` until one is chosen.
+  var folderName: String? { get }
 
-  /// Uploads the file, or keeps it for later when there is no connection.
-  func upload(_ pdf: Data, to file: RemoteFile) async -> UploadOutcome
+  /// Whether the user has to choose a folder before anything can be stored.
+  var needsFolder: Bool { get }
 
-  /// Removes the file, or the upload still waiting for it. Without a connection
-  /// the removal waits for one; it throws only when it cannot even do that.
+  /// Makes `folder` (from the system folder picker) the place receipts are stored.
+  func chooseFolder(_ folder: URL) throws
+
+  /// Writes the file; the outcome says whether it is confirmed on the remote.
+  func upload(_ pdf: Data, to file: RemoteFile) async throws -> UploadOutcome
+
+  /// What the store knows about the file now.
+  func status(of file: RemoteFile) async -> RemoteFileStatus
+
+  /// Removes the file; a file that is not there counts as removed.
   func delete(_ file: RemoteFile) async throws
 }

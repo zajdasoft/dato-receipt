@@ -41,6 +41,7 @@ final class ScanViewModel {
         return
       } catch {
         scanFailed = true
+        try? await Task.sleep(for: .seconds(1))
       }
     }
   }

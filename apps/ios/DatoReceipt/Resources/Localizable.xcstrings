@@ -86,6 +86,23 @@
         }
       }
     },
+    "describe.needsFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Při prvním uložení vyber složku na OneDrive, kam se budou účtenky ukládat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the first save, choose the OneDrive folder where receipts go."
+          }
+        }
+      }
+    },
     "describe.placeholder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -324,6 +341,23 @@
         }
       }
     },
+    "detail.retakePhoto" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyfotit znovu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take it again"
+          }
+        }
+      }
+    },
     "done.backToReceipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -354,6 +388,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved"
+          }
+        }
+      }
+    },
+    "done.photographAnother" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vyfotit další"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photograph another"
           }
         }
       }
@@ -409,6 +460,40 @@
         }
       }
     },
+    "done.unconfirmed.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nevím, jestli už je na OneDrive. Papír si zatím nech."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I can't tell whether it's on OneDrive yet. Keep the paper for now."
+          }
+        }
+      }
+    },
+    "done.unconfirmed.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo do složky."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to the folder."
+          }
+        }
+      }
+    },
     "done.waiting.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -439,6 +524,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved on your phone."
+          }
+        }
+      }
+    },
+    "folder.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tuhle složku nejde použít. Vyber prosím jinou."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That folder can't be used. Please choose another one."
           }
         }
       }
@@ -575,6 +677,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The scanner is not connected"
+          }
+        }
+      }
+    },
+    "receipts.scanner.notYetSupported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připravujeme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
           }
         }
       }
@@ -902,19 +1021,36 @@
         }
       }
     },
-    "settings.oneDrive.account" : {
+    "settings.oneDrive.changeFolder" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Účet"
+            "value" : "Změnit"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Account"
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "settings.oneDrive.chooseFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vybrat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose"
           }
         }
       }
@@ -970,53 +1106,19 @@
         }
       }
     },
-    "settings.oneDrive.notSignedIn" : {
+    "settings.oneDrive.noFolder" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nepřihlášeno"
+            "value" : "Zatím nevybraná"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not signed in"
-          }
-        }
-      }
-    },
-    "settings.oneDrive.signOut" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Odhlásit"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sign out"
-          }
-        }
-      }
-    },
-    "settings.scanner.connectAnother" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připojit jiný skener"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connect another scanner"
+            "value" : "Not chosen yet"
           }
         }
       }
@@ -1106,6 +1208,23 @@
         }
       }
     },
+    "settings.scanner.notYetSupported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připravujeme"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coming soon"
+          }
+        }
+      }
+    },
     "settings.scanner.searching" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1153,6 +1272,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dato Receipts %@"
+          }
+        }
+      }
+    },
+    "upload.state.unconfirmed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ve složce"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the folder"
           }
         }
       }

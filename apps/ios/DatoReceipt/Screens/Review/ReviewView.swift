@@ -25,7 +25,11 @@ struct ReviewView: View {
       .padding(.horizontal, Spacing.screenEdge)
 
       ZoomablePreview(accessibilityLabel: Text("receipt.preview")) {
-        ReceiptPaper()
+        if viewModel.imageFiles.isEmpty {
+          ReceiptPaper()
+        } else {
+          CapturedPages(imageFiles: viewModel.imageFiles)
+        }
       }
       .accessibilityIdentifier(AccessibilityIdentifier.Review.preview)
       .padding(.top, Spacing.small)

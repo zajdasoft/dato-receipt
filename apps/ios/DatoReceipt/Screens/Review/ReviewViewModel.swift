@@ -19,6 +19,11 @@ final class ReviewViewModel {
     self.navigation = navigation
   }
 
+  /// The captured images; empty for sample captures.
+  var imageFiles: [URL] {
+    page.imageFiles
+  }
+
   /// "33 cm · přibliž prsty" for a scan, "Přibliž prsty" for a photo.
   var zoomHint: LocalizedStringResource {
     guard let centimetres = page.lengthInCentimetres else {

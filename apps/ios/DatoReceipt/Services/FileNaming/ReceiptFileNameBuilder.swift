@@ -10,7 +10,7 @@ struct ReceiptFileNameBuilder: FileNaming {
   static let fileExtension = "pdf"
   static let maximumDescriptionLength = 80
   /// Used when nothing of the description survives, e.g. "!!!".
-  static let fallbackDescription = "receipt"
+  static let fallbackDescription = "uctenka"
 
   private let calendar: Calendar
 

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Screen 7 · Nastavení: the scanner, the OneDrive account and folder, the version.
+/// Screen 7 · Nastavení: the scanner, the OneDrive folder, the version.
 @MainActor
 @Observable
 final class SettingsViewModel {
@@ -42,29 +42,53 @@ final class SettingsViewModel {
       LocalizedStringResource("settings.scanner.searching")
     case .notConnected:
       LocalizedStringResource("settings.scanner.notConnected")
+    case .notYetSupported:
+      LocalizedStringResource("settings.scanner.notYetSupported")
     }
   }
 
-  /// The signed-in OneDrive account, or `nil` when nobody is signed in.
-  var accountName: String? {
-    remoteStore.accountName
+  /// "OneDrive › Účtenky › rok › měsíc": the chosen folder, the root the file naming adds, the pattern.
+  /// `nil` until a folder is chosen.
+  var folderPattern: LocalizedStringResource? {
+    guard let folderName = remoteStore.folderName else {
+      return nil
+    }
+    let root = fileNaming.folder(for: Date()).first ?? ""
+    let path = [folderName, root].joined(separator: " › ")
+    return LocalizedStringResource("settings.oneDrive.folderPattern \(path)")
   }
 
-  /// "Účtenky › rok › měsíc": the root folder from the file naming, then the pattern.
-  var folderPattern: LocalizedStringResource {
-    let root = fileNaming.folder(for: Date()).first ?? ""
-    return LocalizedStringResource("settings.oneDrive.folderPattern \(root)")
+  /// "Vybrat" before a folder is chosen, "Změnit" after.
+  var folderButtonTitle: LocalizedStringResource {
+    remoteStore.folderName == nil
+      ? LocalizedStringResource("settings.oneDrive.chooseFolder")
+      : LocalizedStringResource("settings.oneDrive.changeFolder")
+  }
+
+  /// Whether the system folder picker is up.
+  var isChoosingFolder = false
+  private(set) var folderFailed = false
+
+  func chooseFolder() {
+    folderFailed = false
+    isChoosingFolder = true
+  }
+
+  /// The picker's answer (`nil` when the choice could not be opened).
+  func folderChosen(_ folder: URL?) {
+    do {
+      guard let folder else {
+        throw FolderChoiceError.unreadable
+      }
+      try remoteStore.chooseFolder(folder)
+    } catch {
+      folderFailed = true
+    }
   }
 
   var version: LocalizedStringResource {
     LocalizedStringResource("settings.version \(appVersion)")
   }
-
-  /// Joining another scanner comes with the Wi-Fi setup (#7); until then the row does nothing.
-  func connectAnotherScanner() {}
-
-  /// Signing in and out comes with the OneDrive ticket; until then the button does nothing.
-  func signOut() {}
 
   func back() {
     navigation.goBack()

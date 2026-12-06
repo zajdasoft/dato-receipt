@@ -16,10 +16,15 @@ struct DoneView: View {
         outcome
         Spacer(minLength: 0)
 
+        if viewModel.photoFailed {
+          Text("photo.failed")
+            .font(Typography.caption)
+            .foregroundStyle(Theme.attention)
+        }
         Button {
-          viewModel.scanAnother()
+          Task { await viewModel.captureAnother() }
         } label: {
-          Text("done.scanAnother")
+          Text(viewModel.captureAnotherTitle)
         }
         .buttonStyle(PrimaryButtonStyle())
         .accessibilityIdentifier(AccessibilityIdentifier.Done.scanAnother)
@@ -35,6 +40,9 @@ struct DoneView: View {
       .screenPadding()
     }
     .screenStyle()
+    .task {
+      await viewModel.followUpload()
+    }
   }
 
   private var outcome: some View {

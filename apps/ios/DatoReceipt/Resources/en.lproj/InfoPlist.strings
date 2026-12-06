@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "Receipts";
+"NSCameraUsageDescription" = "The app photographs receipts to save them as PDFs.";

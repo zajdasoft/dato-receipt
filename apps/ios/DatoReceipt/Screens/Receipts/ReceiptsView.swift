@@ -21,6 +21,9 @@ struct ReceiptsView: View {
       .screenPadding()
     }
     .screenStyle()
+    .task {
+      await viewModel.keepUploadsFresh()
+    }
   }
 
   private var header: some View {
@@ -45,6 +48,7 @@ struct ReceiptsView: View {
       ) {
         viewModel.scan()
       }
+      .disabled(!viewModel.canScan)
       .accessibilityIdentifier(AccessibilityIdentifier.Receipts.scan)
 
       Button {

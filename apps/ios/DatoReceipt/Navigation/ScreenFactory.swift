@@ -39,12 +39,22 @@ struct ScreenFactory {
         viewModel: DescribeViewModel(request: request, library: services.library, navigation: navigation)
       )
     case .done(let saved):
-      DoneView(viewModel: DoneViewModel(saved: saved, navigation: navigation))
+      DoneView(
+        viewModel: DoneViewModel(
+          saved: saved,
+          library: services.library,
+          scanner: services.scanner,
+          camera: services.camera,
+          navigation: navigation
+        )
+      )
     case .detail(let receiptId):
       DetailView(
         viewModel: DetailViewModel(
           receiptId: receiptId,
           library: services.library,
+          scanner: services.scanner,
+          camera: services.camera,
           navigation: navigation,
           dateFormatter: services.dateFormatter
         )

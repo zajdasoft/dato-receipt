@@ -27,10 +27,8 @@ struct DetailView: View {
         .padding(.horizontal, Spacing.screenEdge)
         .padding(.bottom, Spacing.medium)
 
-      ZoomablePreview(accessibilityLabel: Text("receipt.preview")) {
-        ReceiptPaper()
-      }
-      .padding(.horizontal, Spacing.screenEdge)
+      preview
+        .padding(.horizontal, Spacing.screenEdge)
       .padding(.bottom, Spacing.screenBottom)
     }
     .screenStyle()
@@ -50,12 +48,25 @@ struct DetailView: View {
     }
   }
 
+  @ViewBuilder
+  private var preview: some View {
+    if let pdfFile = viewModel.pdfFile {
+      PDFPreview(file: pdfFile)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.card))
+        .accessibilityLabel(Text("receipt.preview"))
+    } else {
+      ZoomablePreview(accessibilityLabel: Text("receipt.preview")) {
+        ReceiptPaper()
+      }
+    }
+  }
+
   private var actionsMenu: some View {
     MoreActionsMenu(accessibilityLabel: Text("detail.moreActions")) {
       Button {
-        viewModel.rescan()
+        Task { await viewModel.recapture() }
       } label: {
-        Label { Text("detail.rescan") } icon: { Image(systemName: "scanner") }
+        Label { Text(viewModel.recaptureTitle) } icon: { Image(systemName: "doc.viewfinder") }
       }
       Button {
         viewModel.editDescription()
@@ -85,6 +96,12 @@ struct DetailView: View {
           MetadataSeparator()
           UploadStateBadge(state: uploadState)
         }
+      }
+      if viewModel.photoFailed {
+        Text("photo.failed")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+          .padding(.top, Spacing.tight)
       }
       if viewModel.deleteFailed {
         Text("detail.deleteFailed")

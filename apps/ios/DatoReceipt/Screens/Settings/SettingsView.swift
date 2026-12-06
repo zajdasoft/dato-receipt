@@ -1,7 +1,9 @@
 import DesignSystem
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Screen 7 · Nastavení (`docs/ui/mobile/Settings.dc.html`).
+/// Screen 7 · Nastavení (`docs/ui/mobile/Settings.dc.html`). Rows without
+/// behaviour in this build (another scanner, signing out) are left out.
 struct SettingsView: View {
   @State private var viewModel: SettingsViewModel
 
@@ -34,59 +36,43 @@ struct SettingsView: View {
       .screenPadding()
     }
     .screenStyle()
+    .fileImporter(isPresented: $viewModel.isChoosingFolder, allowedContentTypes: [.folder]) { result in
+      viewModel.folderChosen(try? result.get())
+    }
   }
 
   private var scannerGroup: some View {
     VStack(spacing: Spacing.tight) {
       SectionHeading(Text("settings.scanner.heading"))
-      VStack(spacing: 0) {
-        ListRow(title: scannerTitle, subtitle: Text("settings.scanner.connection")) {
-          ScannerStateChip(
-            Text(viewModel.scannerStatus),
-            indicator: viewModel.scannerConnection.indicator,
-            placement: .inline
-          )
-        }
-        CardDivider()
-        Button {
-          viewModel.connectAnotherScanner()
-        } label: {
-          HStack {
-            Text("settings.scanner.connectAnother")
-              .font(Typography.callout)
-            Spacer(minLength: Spacing.small)
-            DisclosureChevron()
-          }
-          .padding(.horizontal, Spacing.medium)
-          .frame(minHeight: Size.secondaryButtonHeight)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+      ListRow(title: scannerTitle, subtitle: Text("settings.scanner.connection")) {
+        ScannerStateChip(
+          Text(viewModel.scannerStatus),
+          indicator: viewModel.scannerConnection.indicator,
+          placement: .inline
+        )
       }
       .card()
     }
   }
 
   private var oneDriveGroup: some View {
-    VStack(spacing: Spacing.tight) {
+    VStack(alignment: .leading, spacing: Spacing.tight) {
       SectionHeading(Text("settings.oneDrive.heading"))
-      VStack(spacing: 0) {
-        ListRow(title: Text("settings.oneDrive.account"), subtitle: accountSubtitle) {
-          if viewModel.accountName != nil {
-            Button {
-              viewModel.signOut()
-            } label: {
-              Text("settings.oneDrive.signOut")
-            }
-            .buttonStyle(InlineButtonStyle())
-          }
+      ListRow(title: Text("settings.oneDrive.folder"), subtitle: folderSubtitle) {
+        Button {
+          viewModel.chooseFolder()
+        } label: {
+          Text(viewModel.folderButtonTitle)
         }
-        CardDivider()
-        ListRow(title: Text("settings.oneDrive.folder"), subtitle: Text(viewModel.folderPattern)) {
-          DisclosureChevron()
-        }
+        .buttonStyle(InlineButtonStyle())
+        .accessibilityIdentifier(AccessibilityIdentifier.Settings.chooseFolder)
       }
       .card()
+      if viewModel.folderFailed {
+        Text("folder.failed")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+      }
     }
   }
 
@@ -97,10 +83,10 @@ struct SettingsView: View {
     return Text(name)
   }
 
-  private var accountSubtitle: Text {
-    guard let name = viewModel.accountName else {
-      return Text("settings.oneDrive.notSignedIn")
+  private var folderSubtitle: Text {
+    guard let pattern = viewModel.folderPattern else {
+      return Text("settings.oneDrive.noFolder")
     }
-    return Text(name)
+    return Text(pattern)
   }
 }

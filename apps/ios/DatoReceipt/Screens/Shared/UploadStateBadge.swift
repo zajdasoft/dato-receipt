@@ -12,7 +12,7 @@ struct UploadStateBadge: View {
       StatusBadge(Text(state.label), tone: .inProgress, highlighted: true)
     case .uploaded:
       StatusBadge(Text(state.label), tone: .success)
-    case .waitingForUpload:
+    case .waitingForUpload, .unconfirmed:
       StatusBadge(Text(state.label), tone: .attention)
     }
   }
@@ -26,7 +26,7 @@ extension ScannerConnection {
       .ready
     case .searching:
       .busy
-    case .notConnected:
+    case .notConnected, .notYetSupported:
       .off
     }
   }
