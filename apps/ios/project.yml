@@ -78,7 +78,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Účtenky
         INFOPLIST_KEY_NSCameraUsageDescription: "The app photographs receipts to save them as PDFs."
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "The app talks to your receipt scanner over its Wi-Fi."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "The app looks for your receipt scanner on the Wi-Fi your phone is on, on the scanner's own Wi-Fi and on your iPhone's Personal Hotspot."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
     scheme:
