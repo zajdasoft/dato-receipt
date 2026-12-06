@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// The storage providers this build offers and the one the user chose. The
-/// choice is remembered in `defaults` (none: kept for this launch only).
+/// The storage providers this build offers, the one the user chose and each
+/// provider's folder template. Both are remembered in `defaults` (none: kept
+/// for this launch only).
 @MainActor
 @Observable
 final class StorageProviderRegistry {
@@ -10,6 +11,7 @@ final class StorageProviderRegistry {
 
   let providers: [any StorageProvider]
   private(set) var activeId: StorageProviderID?
+  private var folderTemplates: [StorageProviderID: FolderTemplate] = [:]
   @ObservationIgnored private let defaults: UserDefaults?
 
   /// `initial` is the choice when `defaults` remembers none.
@@ -19,6 +21,27 @@ final class StorageProviderRegistry {
     let remembered = defaults?.string(forKey: Self.activeKey).map(StorageProviderID.init(rawValue:))
     let candidate = remembered ?? initial
     activeId = providers.contains { $0.id == candidate } ? candidate : nil
+    for provider in providers {
+      if let text = defaults?.string(forKey: Self.folderTemplateKey(for: provider.id)),
+        case .success(let template) = FolderTemplate.parse(text)
+      {
+        folderTemplates[provider.id] = template
+      }
+    }
+  }
+
+  static func folderTemplateKey(for id: StorageProviderID) -> String {
+    "storageProvider.\(id.rawValue).folderTemplate"
+  }
+
+  /// Where the provider files receipts; the standard template until the user sets one.
+  func folderTemplate(for id: StorageProviderID) -> FolderTemplate {
+    folderTemplates[id] ?? .standard
+  }
+
+  func setFolderTemplate(_ template: FolderTemplate, for id: StorageProviderID) {
+    folderTemplates[id] = template
+    defaults?.set(template.text, forKey: Self.folderTemplateKey(for: id))
   }
 
   /// The chosen provider; `nil` until the user chooses one.

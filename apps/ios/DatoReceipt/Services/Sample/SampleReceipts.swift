@@ -23,7 +23,7 @@ enum SampleReceipts {
   ) -> Receipt {
     let page = ScannedPage(id: UUID(), source: .scanner, capturedAt: createdAt, lengthInCentimetres: 33)
     let file = RemoteFile(
-      folder: fileNaming.folder(for: createdAt),
+      folder: fileNaming.folder(for: createdAt, template: .standard),
       name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: []),
       providerId: .oneDrive
     )
