@@ -100,6 +100,7 @@ final class FlowUITests: UITestCase {
     waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
 
     let field = waitFor(app.textFields[AccessibilityIdentifier.Settings.folderTemplate])
+    field.tap()
     field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
     field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
     field.typeText("Accounting/{YYYY}/invoices/{MM}/accepted\n")
