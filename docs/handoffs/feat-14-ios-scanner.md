@@ -53,7 +53,8 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
 - `9bd5a22` chore(handoff): #14 CI green, mark completed
 - `2b8585d` fix(scanner-escl2): read the feeder state from the STAT data block and keep replies in step
 - `9ed3ef5` fix(ios): stop after a scan problem with Zkusit znovu; never probe during a session
-- chore(handoff): #14 UAT finding 2026-12-06 fixed, CI pending (this commit)
+- `480b101` chore(handoff): #14 UAT finding 2026-12-06 fixed, CI pending
+- chore(handoff): #14 UAT fix CI green (this commit)
 
 ## CI (2026-12-06)
 
@@ -88,3 +89,4 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
   3. **Retry loop — fixed in the app.** A problem stops the scan; the message shows with Zkusit znovu, which starts the next attempt. The connection check never overlaps a session: a scan waits for a check in flight, and no check starts during a session (`9ed3ef5`).
   - Regression tests: `crates/scanner-escl2/tests/ds80w_wifi.rs` replays the real exchange (`tests/fixtures/ds80w-wifi-2026-12-06.rec`: lock, INFO, CAPA, STAT; serial number zeroed, no image data) through `ScriptedTransport` (feeder reads Empty) and over `NetworkTransport` with the real frames plus the empty answer and the real PARA reply (the scan reaches IMG). Both fail on the previous code. `tests/network.rs` gains the empty-answer case; Swift tests cover stop-and-retry and probe/session ordering.
   - Not yet seen on hardware: a STAT with paper in, and the IMG transfer. The next build's diagnostics will show them.
+  - CI on `480b101`: Rust run 47634043969 success (fmt, clippy, workspace tests); iOS run 47634043975 success (bridge, build, light tests, dark walk), the new stop-and-retry and probe-ordering tests among them. Ready for a TestFlight build.
