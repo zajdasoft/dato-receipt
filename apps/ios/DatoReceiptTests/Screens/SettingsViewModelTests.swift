@@ -5,26 +5,26 @@ import XCTest
 final class SettingsViewModelTests: XCTestCase {
   private func makeViewModel(
     scanner: FakeScanner = FakeScanner(),
-    remoteStore: FakeRemoteStore = FakeRemoteStore(),
+    fixture: LibraryFixture = LibraryFixture(),
     navigation: RecordingNavigation = RecordingNavigation()
   ) -> SettingsViewModel {
     SettingsViewModel(
       scanner: scanner,
-      remoteStore: remoteStore,
-      fileNaming: TestData.fileNaming,
+      storageChoice: StorageChoiceViewModel(storage: fixture.storage, fileNaming: TestData.fileNaming),
       appVersion: "0.2.0",
       navigation: navigation
     )
   }
 
-  func testSettingsShowTheScannerTheFolderAndTheVersion() {
+  func testSettingsShowTheScannerTheStorageAndTheVersion() {
     let navigation = RecordingNavigation()
-    let viewModel = makeViewModel(navigation: navigation)
+    let fixture = LibraryFixture()
+    let viewModel = makeViewModel(fixture: fixture, navigation: navigation)
 
     XCTAssertEqual(viewModel.scannerName, "Epson DS-80W")
     XCTAssertEqual(viewModel.scannerStatus.key, "settings.scanner.connected")
-    XCTAssertEqual(viewModel.folderPattern?.key, "settings.oneDrive.folderPattern %@")
-    XCTAssertEqual(viewModel.folderButtonTitle.key, "settings.oneDrive.changeFolder")
+    XCTAssertEqual(viewModel.storageChoice.options.map(\.id), [fixture.provider.id])
+    XCTAssertEqual(viewModel.storageChoice.activeLocation?.key, "settings.storage.location %@")
     XCTAssertEqual(viewModel.version.key, "settings.version %@")
 
     viewModel.back()
@@ -36,35 +36,6 @@ final class SettingsViewModelTests: XCTestCase {
     scanner.connection = .notYetSupported
 
     XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notYetSupported")
-  }
-
-  func testWithoutAFolderSettingsOfferToChooseOne() {
-    let remoteStore = FakeRemoteStore()
-    remoteStore.folderName = nil
-    remoteStore.needsFolder = true
-    let viewModel = makeViewModel(remoteStore: remoteStore)
-
-    XCTAssertNil(viewModel.folderPattern)
-    XCTAssertEqual(viewModel.folderButtonTitle.key, "settings.oneDrive.chooseFolder")
-    viewModel.chooseFolder()
-    XCTAssertTrue(viewModel.isChoosingFolder)
-
-    let folder = URL(fileURLWithPath: "/OneDrive/Dokumenty", isDirectory: true)
-    viewModel.folderChosen(folder)
-    XCTAssertEqual(remoteStore.chosenFolders, [folder])
-    XCTAssertEqual(viewModel.folderButtonTitle.key, "settings.oneDrive.changeFolder")
-  }
-
-  func testAnUnusableFolderSaysSo() {
-    let remoteStore = FakeRemoteStore()
-    remoteStore.failsToChooseFolder = true
-    let viewModel = makeViewModel(remoteStore: remoteStore)
-
-    viewModel.folderChosen(URL(fileURLWithPath: "/nowhere"))
-    XCTAssertTrue(viewModel.folderFailed)
-
-    viewModel.folderChosen(nil)
-    XCTAssertTrue(viewModel.folderFailed)
   }
 
   func testTheScannerAddressCanBeChanged() async {

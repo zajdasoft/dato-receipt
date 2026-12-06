@@ -4,6 +4,8 @@ import Foundation
 enum TestData {
   static let timeZone = TimeZone(identifier: "Europe/Prague") ?? .current
   static let fileNaming = ReceiptFileNameBuilder(timeZone: timeZone)
+  /// The id of `FakeStorageProvider` unless a test gives it another.
+  static let providerId = StorageProviderID(rawValue: "fake")
 
   /// A date in Prague time.
   static func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) -> Date {
@@ -35,27 +37,35 @@ enum TestData {
       page: scan(at: createdAt),
       remoteFile: RemoteFile(
         folder: fileNaming.folder(for: createdAt),
-        name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: [])
+        name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: []),
+        providerId: providerId
       ),
       uploadState: uploadState
     )
   }
 }
 
-/// A library over fakes, with the fakes at hand for assertions.
+/// A library over fakes, with the fakes at hand for assertions. `provider`
+/// is the active storage provider unless `active` says otherwise.
 @MainActor
 struct LibraryFixture {
   let store: FakeReceiptStore
-  let remoteStore = FakeRemoteStore()
+  let provider = FakeStorageProvider()
   let pdfComposer = FakePDFComposer()
+  let storage: StorageProviderRegistry
   let library: ReceiptLibrary
 
-  init(receipts: [Receipt] = []) {
+  init(
+    receipts: [Receipt] = [],
+    extraProviders: [FakeStorageProvider] = [],
+    active: StorageProviderID? = TestData.providerId
+  ) {
     store = FakeReceiptStore(receipts: receipts)
+    storage = StorageProviderRegistry(providers: [provider] + extraProviders, defaults: nil, initial: active)
     library = ReceiptLibrary(
       store: store,
       pdfComposer: pdfComposer,
-      remoteStore: remoteStore,
+      storage: storage,
       fileNaming: TestData.fileNaming
     )
   }

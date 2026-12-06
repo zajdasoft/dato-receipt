@@ -1,6 +1,8 @@
 import XCTest
 
-/// Walks all seven screens and saves a screenshot of each (acceptance 12).
+/// Walks all seven screens and saves a screenshot of each (acceptance 12),
+/// starting with no storage chosen, so the first save asks where receipts go
+/// and Nastavení shows Úložiště before and after (#16).
 /// `ios.yml` runs the light walk with the simulator in light appearance and
 /// the dark walk alone with it in dark appearance.
 final class ScreenWalkUITests: UITestCase {
@@ -17,7 +19,7 @@ final class ScreenWalkUITests: UITestCase {
   }
 
   private func walkEveryScreen(screenshotSuffix suffix: String, appearance: XCUIDevice.Appearance) {
-    let app = launchApp()
+    let app = launchApp(extraArguments: [LaunchArgument.sampleNoStorage])
 
     let scan = waitFor(app.buttons[AccessibilityIdentifier.Receipts.scan])
     XCTAssertTrue(app.staticTexts["Účtenky"].exists)
@@ -48,10 +50,22 @@ final class ScreenWalkUITests: UITestCase {
     XCTAssertTrue(save.isEnabled)
     save.tap()
 
+    let chooseOneDrive = waitFor(app.buttons[AccessibilityIdentifier.Storage.choose(SampleStorageIdentifier.oneDrive)])
+    XCTAssertTrue(app.staticTexts["Kam ukládat účtenky?"].exists)
+    XCTAssertTrue(app.buttons[AccessibilityIdentifier.Storage.choose(SampleStorageIdentifier.onThisPhone)].exists)
+    captureScreenshot(of: app, named: "04-popis-uloziste" + suffix, appearance: appearance)
+    chooseOneDrive.tap()
+
     let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
     XCTAssertTrue(title.label.contains("Papír můžeš vyhodit"), title.label)
     captureScreenshot(of: app, named: "05-ulozeno" + suffix, appearance: appearance)
     app.buttons[AccessibilityIdentifier.Done.backToReceipts].tap()
+
+    waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
+    waitFor(app.buttons[AccessibilityIdentifier.Storage.signOut(SampleStorageIdentifier.oneDrive)])
+    XCTAssertTrue(app.staticTexts["Úložiště"].exists)
+    captureScreenshot(of: app, named: "07-nastaveni-onedrive" + suffix, appearance: appearance)
+    app.buttons[AccessibilityIdentifier.Settings.back].tap()
 
     waitFor(row(containing: "Tankování", in: app)).tap()
     let moreActions = waitFor(app.buttons[AccessibilityIdentifier.Detail.moreActions])

@@ -33,7 +33,7 @@ enum AccessibilityIdentifier {
     static let save = "describe.save"
     static let saveHint = "describe.saveHint"
     static let saveFailed = "describe.saveFailed"
-    static let needsFolder = "describe.needsFolder"
+    static let needsStorage = "describe.needsStorage"
   }
 
   enum Done {
@@ -53,10 +53,37 @@ enum AccessibilityIdentifier {
   enum Settings {
     static let back = "settings.back"
     static let version = "settings.version"
-    static let chooseFolder = "settings.chooseFolder"
     static let scannerAddress = "settings.scannerAddress"
     static let shareDiagnostics = "settings.shareDiagnostics"
   }
+
+  /// Úložiště in Nastavení and the first-save question; per provider by its id.
+  enum Storage {
+    static let location = "storage.location"
+    static let signInProblem = "storage.signInProblem"
+
+    static func choose(_ providerId: String) -> String {
+      "storage.choose." + providerId
+    }
+
+    static func signIn(_ providerId: String) -> String {
+      "storage.signIn." + providerId
+    }
+
+    static func signOut(_ providerId: String) -> String {
+      "storage.signOut." + providerId
+    }
+
+    static func inUse(_ providerId: String) -> String {
+      "storage.inUse." + providerId
+    }
+  }
+}
+
+/// The ids of the sample storage providers, for the UI tests to find their rows.
+enum SampleStorageIdentifier {
+  static let oneDrive = "onedrive"
+  static let onThisPhone = "local"
 }
 
 /// Launch arguments the UI tests use to pick the sample services and their variants.
@@ -65,4 +92,6 @@ enum LaunchArgument {
   static let sampleServices = "--sample-services"
   /// The sample OneDrive has no connection: uploads wait.
   static let sampleOffline = "--sample-offline"
+  /// No storage provider chosen yet and the sample OneDrive signed out: the first save asks.
+  static let sampleNoStorage = "--sample-no-storage"
 }

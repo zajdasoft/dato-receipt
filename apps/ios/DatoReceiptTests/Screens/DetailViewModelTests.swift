@@ -30,7 +30,7 @@ final class DetailViewModelTests: XCTestCase {
 
     XCTAssertTrue(viewModel.isConfirmingDelete)
     XCTAssertTrue(fixture.store.deletedIds.isEmpty)
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     XCTAssertTrue(navigation.calls.isEmpty)
   }
 
@@ -43,11 +43,11 @@ final class DetailViewModelTests: XCTestCase {
 
     XCTAssertFalse(viewModel.isConfirmingDelete)
     XCTAssertTrue(fixture.store.deletedIds.isEmpty)
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     XCTAssertEqual(fixture.library.receipts, [receipt])
   }
 
-  func testConfirmingDeletesOnThePhoneAndOnTheRemoteStore() async {
+  func testConfirmingDeletesOnThePhoneAndInTheStorage() async {
     let fixture = LibraryFixture(receipts: [receipt])
     let (viewModel, navigation) = makeViewModel(fixture: fixture)
 
@@ -55,14 +55,14 @@ final class DetailViewModelTests: XCTestCase {
     await viewModel.confirmDelete()
 
     XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
-    XCTAssertEqual(fixture.remoteStore.deletedFiles, [receipt.remoteFile])
+    XCTAssertEqual(fixture.provider.deletedFiles, [receipt.remoteFile])
     XCTAssertFalse(viewModel.isConfirmingDelete)
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
   func testAFailedDeleteStaysAndSaysSo() async {
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.remoteStore.failsToDelete = true
+    fixture.provider.failsToDelete = true
     let (viewModel, navigation) = makeViewModel(fixture: fixture)
 
     viewModel.requestDelete()

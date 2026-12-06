@@ -75,4 +75,38 @@ final class FlowUITests: UITestCase {
     app.buttons[AccessibilityIdentifier.Review.discard].tap()
     _ = waitFor(app.buttons[AccessibilityIdentifier.Receipts.scan])
   }
+
+  /// Acceptance 4 and R1: "Na mém iPhonu" saves without an account, and the paper stays.
+  func testOnThisPhoneSavesWithoutAnAccountAndKeepsThePaper() {
+    continueAfterFailure = false
+    let app = launchApp(extraArguments: [LaunchArgument.sampleNoStorage])
+    scanUpToTheDescription(in: app)
+    type("Kava", in: app)
+    app.buttons[AccessibilityIdentifier.Describe.save].tap()
+
+    waitFor(app.buttons[AccessibilityIdentifier.Storage.choose(SampleStorageIdentifier.onThisPhone)]).tap()
+
+    let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
+    let message = app.staticTexts[AccessibilityIdentifier.Done.message]
+    XCTAssertFalse(title.label.contains("vyhodit"), title.label)
+    XCTAssertTrue(message.label.contains("Papír si zatím nech"), message.label)
+    captureScreenshot(of: app, named: "05-ulozeno-v-telefonu")
+  }
+
+  /// Acceptance 5 on the sample: Odhlásit turns into Přihlásit, and the next save asks again.
+  func testSigningOutAsksAgainOnTheNextSave() {
+    continueAfterFailure = false
+    let app = launchApp()
+    waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
+
+    waitFor(app.buttons[AccessibilityIdentifier.Storage.signOut(SampleStorageIdentifier.oneDrive)]).tap()
+    waitFor(app.buttons[AccessibilityIdentifier.Storage.signIn(SampleStorageIdentifier.oneDrive)])
+    captureScreenshot(of: app, named: "07-nastaveni-odhlaseno")
+    app.buttons[AccessibilityIdentifier.Settings.back].tap()
+
+    scanUpToTheDescription(in: app)
+    type("Kava", in: app)
+    app.buttons[AccessibilityIdentifier.Describe.save].tap()
+    waitFor(app.buttons[AccessibilityIdentifier.Storage.signIn(SampleStorageIdentifier.oneDrive)])
+  }
 }

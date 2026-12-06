@@ -14,8 +14,8 @@ final class ReceiptLibraryTests: XCTestCase {
     XCTAssertEqual(fixture.pdfComposer.composedDescriptions, ["Lana a karabiny"])
     XCTAssertNotNil(fixture.library.pdfFile(of: saved.receipt.id))
     XCTAssertEqual(
-      fixture.remoteStore.uploadedFiles,
-      [RemoteFile(folder: ["Účtenky", "2026", "12"], name: "2026-12-05_18-21_Lana_a_karabiny.pdf")]
+      fixture.provider.uploadedFiles,
+      [RemoteFile(folder: ["Účtenky", "2026", "12"], name: "2026-12-05_18-21_Lana_a_karabiny.pdf", providerId: TestData.providerId)]
     )
     XCTAssertEqual(fixture.store.savedReceipts.map(\.uploadState), [.uploading, .uploaded])
     XCTAssertEqual(fixture.library.receipts, [saved.receipt])
@@ -23,7 +23,7 @@ final class ReceiptLibraryTests: XCTestCase {
 
   func testWithoutAConnectionTheReceiptWaitsForUpload() async throws {
     let fixture = LibraryFixture()
-    fixture.remoteStore.uploadOutcome = .pending
+    fixture.provider.uploadOutcome = .pending
 
     let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
 
@@ -34,7 +34,7 @@ final class ReceiptLibraryTests: XCTestCase {
 
   func testAFailedUploadKeepsTheReceiptOnThePhoneWaiting() async throws {
     let fixture = LibraryFixture()
-    fixture.remoteStore.failsToUpload = true
+    fixture.provider.failsToUpload = true
 
     let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
 
@@ -44,7 +44,7 @@ final class ReceiptLibraryTests: XCTestCase {
 
   func testAProviderThatCannotTellGivesUnconfirmed() async throws {
     let fixture = LibraryFixture()
-    fixture.remoteStore.uploadOutcome = .unconfirmed
+    fixture.provider.uploadOutcome = .unconfirmed
 
     let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
 
@@ -62,21 +62,21 @@ final class ReceiptLibraryTests: XCTestCase {
     XCTAssertEqual(second.receipt.remoteFile.name, "2026-12-05_18-21_Kava_2.pdf")
   }
 
-  func testDeletingRemovesTheReceiptFromThePhoneAndTheRemoteStore() async throws {
+  func testDeletingRemovesTheReceiptFromThePhoneAndTheStorage() async throws {
     let receipt = TestData.receipt()
     let fixture = LibraryFixture(receipts: [receipt])
 
     try await fixture.library.delete(id: receipt.id)
 
-    XCTAssertEqual(fixture.remoteStore.deletedFiles, [receipt.remoteFile])
+    XCTAssertEqual(fixture.provider.deletedFiles, [receipt.remoteFile])
     XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
     XCTAssertTrue(fixture.library.receipts.isEmpty)
   }
 
-  func testWhenTheRemoteStoreCannotDeleteThePhoneKeepsTheReceipt() async {
+  func testWhenTheStorageCannotDeleteThePhoneKeepsTheReceipt() async {
     let receipt = TestData.receipt()
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.remoteStore.failsToDelete = true
+    fixture.provider.failsToDelete = true
 
     do {
       try await fixture.library.delete(id: receipt.id)
@@ -95,28 +95,28 @@ final class ReceiptLibraryTests: XCTestCase {
     XCTAssertEqual(saved.receipt.id, receipt.id)
     XCTAssertEqual(saved.receipt.purchaseDescription, "Lana a karabiny")
     XCTAssertEqual(saved.receipt.remoteFile.name, "2026-12-05_18-21_Lana_a_karabiny.pdf")
-    XCTAssertEqual(fixture.remoteStore.calls, [.upload(saved.receipt.remoteFile), .delete(receipt.remoteFile)])
+    XCTAssertEqual(fixture.provider.calls, [.upload(saved.receipt.remoteFile), .delete(receipt.remoteFile)])
     XCTAssertEqual(saved.receipt.supersededRemoteFiles, [])
   }
 
   func testOfflineTheOldFileStaysUntilTheNewOneIsStored() async throws {
     let receipt = TestData.receipt("Lana")
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.remoteStore.uploadOutcome = .pending
+    fixture.provider.uploadOutcome = .pending
 
     let saved = try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny")
 
     XCTAssertEqual(saved.outcome, .pending)
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     XCTAssertEqual(fixture.library.receipt(id: receipt.id)?.supersededRemoteFiles, [receipt.remoteFile])
 
     await fixture.library.refreshUploads()
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty, "still pending: the old file must stay")
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty, "still pending: the old file must stay")
 
-    fixture.remoteStore.statuses[saved.receipt.remoteFile] = .stored
+    fixture.provider.statuses[saved.receipt.remoteFile] = .stored
     await fixture.library.refreshUploads()
 
-    XCTAssertEqual(fixture.remoteStore.deletedFiles, [receipt.remoteFile])
+    XCTAssertEqual(fixture.provider.deletedFiles, [receipt.remoteFile])
     XCTAssertEqual(fixture.library.receipt(id: receipt.id)?.supersededRemoteFiles, [])
     XCTAssertEqual(fixture.library.receipt(id: receipt.id)?.uploadState, .uploaded)
   }
@@ -124,35 +124,35 @@ final class ReceiptLibraryTests: XCTestCase {
   func testAFailedUploadOfTheNewFileKeepsTheOldOne() async throws {
     let receipt = TestData.receipt("Lana")
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.remoteStore.failsToUpload = true
+    fixture.provider.failsToUpload = true
 
     _ = try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny")
 
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     XCTAssertEqual(fixture.library.receipt(id: receipt.id)?.supersededRemoteFiles, [receipt.remoteFile])
   }
 
   func testAMissingRemoteFileIsUploadedAgainFromThePhone() async throws {
     let fixture = LibraryFixture()
-    fixture.remoteStore.failsToUpload = true
+    fixture.provider.failsToUpload = true
     let saved = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
 
-    fixture.remoteStore.failsToUpload = false
+    fixture.provider.failsToUpload = false
     await fixture.library.refreshUploads()
 
-    XCTAssertEqual(fixture.remoteStore.uploadedFiles, [saved.receipt.remoteFile])
+    XCTAssertEqual(fixture.provider.uploadedFiles, [saved.receipt.remoteFile])
     XCTAssertEqual(fixture.library.receipt(id: saved.receipt.id)?.uploadState, .uploaded)
   }
 
   func testDeletingAReceiptWithAnOldFileStillWaitingDeletesBoth() async throws {
     let receipt = TestData.receipt("Lana")
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.remoteStore.uploadOutcome = .pending
+    fixture.provider.uploadOutcome = .pending
     let saved = try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny")
 
     try await fixture.library.delete(id: receipt.id)
 
-    XCTAssertEqual(Set(fixture.remoteStore.deletedFiles), [saved.receipt.remoteFile, receipt.remoteFile])
+    XCTAssertEqual(Set(fixture.provider.deletedFiles), [saved.receipt.remoteFile, receipt.remoteFile])
     XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
   }
 
@@ -166,7 +166,7 @@ final class ReceiptLibraryTests: XCTestCase {
     XCTAssertEqual(saved.receipt.page, newPage)
     XCTAssertEqual(saved.receipt.createdAt, receipt.createdAt)
     XCTAssertEqual(saved.receipt.remoteFile, receipt.remoteFile)
-    XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+    XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     XCTAssertEqual(fixture.library.receipts.count, 1)
   }
 
@@ -178,7 +178,7 @@ final class ReceiptLibraryTests: XCTestCase {
       XCTFail("delete should have thrown")
     } catch {
       XCTAssertEqual(error as? ReceiptLibraryError, .receiptNotFound)
-      XCTAssertTrue(fixture.remoteStore.deletedFiles.isEmpty)
+      XCTAssertTrue(fixture.provider.deletedFiles.isEmpty)
     }
   }
 }

@@ -54,12 +54,12 @@ final class DoneViewModelTests: XCTestCase {
   func testTheMessageTurnsOnceTheUploadIsConfirmed() async {
     let subject = makeSubject(.pending)
     let file = TestData.receipt().remoteFile
-    subject.fixture.remoteStore.statuses[file] = .pending
+    subject.fixture.provider.statuses[file] = .pending
 
     await subject.viewModel.refreshOutcome()
     XCTAssertFalse(subject.viewModel.paperCanBeThrownAway)
 
-    subject.fixture.remoteStore.statuses[file] = .stored
+    subject.fixture.provider.statuses[file] = .stored
     await subject.viewModel.refreshOutcome()
     XCTAssertTrue(subject.viewModel.paperCanBeThrownAway)
   }
