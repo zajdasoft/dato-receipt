@@ -24,7 +24,7 @@
 - [x] `NSLocalNetworkUsageDescription` (cs/en, `project.yml` + `InfoPlist.strings`): covers the hotspot and any Wi-Fi. `540c515`
 - [x] Folder template: replace the hard-coded `rootFolder` in `ReceiptFileNameBuilder`. Each storage provider gets a template setting, and the providers and labels use the expanded folders. `b7ae621`
 - [x] Nastavení: template field under Úložiště, the single-choice UI, "Adresa: automaticky" with an override. cs and en strings. `58732c6` (docs `9b5c3b2`)
-- [ ] Screenshots light and dark for the changed Nastavení and Uloženo screens.
+- [x] Screenshots light and dark for the changed Nastavení and Uloženo screens. Checked from the `ios-screenshots` artifact of run 47673540122 (head `15a1f7b`; every UI test passed there). Nastavení (`07-nastaveni`, `-onedrive`, `-sablona`, each with `-dark`): single choice with checkmark, sign-in/out on its own card, Složka field with token help, real path under it, "Adresa: automaticky / Skener jsem našel na …". Uloženo (`05-ulozeno`, `-dark`, `-sablona`, `-v-telefonu`): real path, operator template expands to `OneDrive › Accounting › 2026 › invoices › 12 › accepted`; on-phone still says keep the paper (R1). Cosmetic only: in `07-nastaveni-sablona` the large title overlaps the status-bar clock, because the screenshot was taken while the scroll was still settling. That is a capture artifact, not a layout bug, so left alone.
 - [ ] CI green. Tell cowork the head SHA; cowork pushes `testflight/*`.
 
 ## Notes
@@ -36,6 +36,12 @@
 
 ## Questions
 Q (2026-12-06): The checkpoint after the failing tests was folded into the deadline instruction (tests through to green CI tonight); the tests are listed in the commit for review.
+Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone's hotspot is no longer the target. Discovery stays as implemented (last address, Direct, subnet sweep); nothing more is added for the hotspot. The hotspot wording already shipped (`Wi-Fi nebo hotspot`, `NSLocalNetworkUsageDescription`) is left as is.
+
+## CI log
+
+- 2026-12-06 `bba7fff`: iOS job cancelled (superseded by the `15a1f7b` push).
+- 2026-12-06 `15a1f7b`: iOS job failed: 221/222 light tests passed and the dark walk passed. Failure: `SampleServicesTests.testTheSampleScannerKeepsAnEditedAddress`. This build-12 test expected an emptied address field to keep the last typed address; under this ticket an empty field means automatic (Decisions), and `SampleScanner`/`NetworkScanner` agree. The test was stale, not the code, so it is fixed in `621d13c`. The `FlowUITests` folder-field change in `15a1f7b` passed.
 
 ## Decisions (implementer, 2026-12-06)
 
@@ -56,3 +62,6 @@ Q (2026-12-06): The checkpoint after the failing tests was folded into the deadl
 - `b7ae621` feat(ios): folder template per storage provider
 - `58732c6` feat(ios): Nastavení - one storage, its folder, the scanner found by itself
 - `9b5c3b2` docs(ios): folder template and scanner discovery in the README and provider docs
+- `bba7fff` chore(handoff): #21 tasks ticked, decisions logged, CI pending
+- `15a1f7b` test(ios): bring the folder field into view before placing the cursor
+- `621d13c` test(ios): an empty address field on the sample scanner means automatic
