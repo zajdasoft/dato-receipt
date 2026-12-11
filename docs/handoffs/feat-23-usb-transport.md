@@ -686,3 +686,11 @@ degrades to a clear error (not an infinite hang) if BUSY persists.
     calls without real sleeping.
 - [ ] Re-UAT (operator): the F1 Case R1 above, then a scan immediately after a prior
   scan/capabilities with no replug — must now wait through the BUSY and scan, not die.
+
+**F2 hardware observation (operator, 2026-12-11):** on paper insert the ES-50 auto-feeds
+("Vtažení papíru po vložení: ano") — it pulls the sheet in slightly and holds it, ready,
+waiting for the scan command. The motor is active during that pull, which is a plausible
+source of the transient `nrd:BUSY` on STATUS. This reinforces the F2 fix: the poll loop
+must ride through the BUSY window and proceed once the scanner reports Ready, rather than
+treating the momentary BUSY as fatal. Pre-loaded paper (pulled and held before the session
+starts) should read as Ready on the first poll.
