@@ -380,3 +380,36 @@ preserved).
 - `active_configuration()` → `NoScanInterface` (`usb.rs:252`) intentionally left as
   a descriptor-read, not a busy/denied claim. Confirmed as the implementer's
   deliberate choice; no change needed.
+
+## UAT ceremony — live walkthrough (2026-12-11)
+
+Operator-led, live ES-50 over USB. macOS: quit Image Capture first if open.
+
+**Setup**
+```
+cargo build --release -p scan-cli    # enables the `usb` feature itself
+BIN=target/release/scan-cli
+```
+Note: ES-50 feeder largest area is 215.9 × 1828.8 mm (long-paper); scan-cli requests
+the largest area, so long receipts that jammed under the SANE stopgap should scan here.
+
+**Case 1 — capabilities over USB.** Run `$BIN capabilities --usb`.
+Expected: prints the ES-50 capabilities (feeder areas, JPEG, resolutions); no error.
+
+**Case 2 — scan a long receipt to JPEG (acceptance #1).** Insert one of the long
+receipts that jammed under `scanimage`; run `$BIN scan --usb --output uctenka.jpg`.
+Expected: auto-scans on insert, writes a valid JPEG at the path; the full length is
+captured (not cut at ~355 mm); LED stays white (no jam).
+
+**Case 3 — second long receipt.** Repeat Case 2 with the other long receipt to
+`uctenka2.jpg`. Expected: same — valid JPEG, full length.
+
+**Case 4 — zero / several devices error.** Unplug the ES-50, run `$BIN scan --usb`
+(expect a clear "no scanner over USB" message); optionally plug a second Epson and
+run again (expect a clear "several devices" message). Expected: kind, specific message
+each way, no panic.
+
+**Cleanup**
+```
+rm -f uctenka.jpg uctenka2.jpg
+```
