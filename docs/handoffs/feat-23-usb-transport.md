@@ -300,3 +300,83 @@ operator.
 handoff Design section uses stale names (`select_epson`/`UsbDeviceInfo`/
 `select_scan_interface` vs the shipped `choose_epson`/`UsbDevice`/`choose_scan_interface`);
 `apps/scan-cli/Cargo.toml` description still says "over the network".
+
+## Review (2026-12-11, delta 5cab0fb..e77cb8b)
+
+Re-review of the two commits pushed to address the prior pass's three R6
+should-fixes. HEAD `e77cb8b` (code `bf1f61c`, handoff `e77cb8b`), PR #24. Scope of
+this review: the delta only — `apps/scan-cli/src/lib.rs`,
+`crates/scanner-escl2/src/transport.rs`, `crates/scanner-escl2/src/usb.rs`, handoff.
+Verdict: **clean pass on the delta — no blockers, no open security finding.** Per
+the caller's standing instruction the PR stays a draft and keeps
+`status:ready-for-uat` (the live paper-scan UAT is the operator's); no label change,
+no un-draft, no PR-body change (the `## What changed` section from the first pass is
+preserved).
+
+**Did the three should-fixes land**
+- (a) Czech-string sweep — tracked as issue #25 (OPEN, "Sweep remaining Czech
+  scan-cli strings to English"). Recognized debt now has its own ticket, not
+  grandfathered. Correctly not done in this PR (out of #23 scope). Resolved.
+- (b) `UsbBusy`/`UsbAccessDenied` split into two arms (`lib.rs:365,373`); the "Image
+  Capture" hint is `cfg!(target_os = "macos")`-only, with a platform-neutral
+  permissions hint otherwise. The prior wrong-on-Linux shared message is gone.
+  Resolved (R6).
+- (c) New `TransportError::SeveralScanInterfaces(Vec<u8>)` (`transport.rs:28`),
+  returned by `choose_scan_interface` when 2+ interfaces qualify (`usb.rs:185`),
+  carrying the interface numbers; `NoScanInterface` now fires only on zero
+  (`usb.rs:180`). Own `describe_failure` arm (`lib.rs:385`), added to
+  `failures_say_what_to_do_and_never_error`, and a new unit test
+  (`several_candidate_scan_interfaces_are_a_typed_error`, `usb.rs:522`). Resolved.
+
+**Gate (B1–B4)**
+- B1 — `cargo test --workspace` green, 110 passed across 15 suites (incl. both USB
+  suites and the new `choose_scan_interface` ambiguity test); `cargo fmt --all
+  --check` clean; `cargo clippy --workspace --all-targets -- -D warnings` clean both
+  default and `--features scanner-escl2/usb`. Delta touches no FOUNDATIONAL_PATH
+  (no `Cargo.lock`/`Cargo.toml`/`rustfmt.toml`/`receipt-core`); full suite run anyway
+  (affected-only is `n/a`).
+- B2 — Status `completed`. Delta commits map to recorded work: `bf1f61c` (the
+  should-fix code) and `e77cb8b` (this ledger). No unstated scope — the diff is
+  confined to the three should-fix targets plus the handoff. Nit: `bf1f61c` lives in
+  a "Rework" section rather than as a ticked Task; the Commit log omits `c1b477a`
+  (carried over from the prior pass, still unaddressed) and `e77cb8b` itself.
+- B3 — No secret in the delta; it is an error-message refactor. Clean.
+- B4 — One branch, one PR (#24); no commit to `main`. Clean.
+
+**Project rules (docs/review-rules.md)**
+- R1/R2/R8 — not triggered (no change to receipt lifecycle, journal, upload queue,
+  confirmation or extraction).
+- R3 — `crates/receipt-core` untouched; core stays pure. Clean.
+- R4 — hardware still behind `BulkPipe`/`Transport`; nusb still feature-gated; no
+  real scanner/network added to the suite. Unchanged, clean.
+- R9 — `choose_scan_interface` selection unchanged in substance (vendor-class,
+  not-utility, both bulk endpoints); the delta only splits the >1 case into its own
+  typed error. Still derived from the live probe + the project's ENPC doc, not SANE;
+  endpoints discovered at runtime. Clean.
+- R5 — fmt/clippy clean; no `unwrap`/`expect` added outside `#[cfg(test)]`;
+  identifiers spelled out within the allow-list (`interface`, `candidates`,
+  `numbers`). Clean.
+- R6 — new user-facing text is English (operator rule supersedes the stale "Czech"
+  R6, as recorded in the first pass). All new strings say what to do, none use
+  "error", none blame the user. The `failures_say_what_to_do_and_never_error` test
+  now covers `SeveralScanInterfaces`. Coverage caveat (not a finding): `cfg!()` is
+  resolved at compile time, so on a macOS host that test exercises only the macOS
+  arms of the two split messages; I read the non-macOS arms by hand — neither
+  contains "error" and both end in a concrete next step. Nit (R6,
+  `lib.rs:385-387`): the `SeveralScanInterfaces` message advises "Connect a single,
+  supported scanner" for a one-device/two-interfaces case where the user already has
+  a single scanner — the letter of R6 is met but the advice does not fit that
+  situation (the real remedy is a selection refinement, which the typed error now
+  enables as a follow-up).
+- R7 — delta is an error-message refinement; the PR's live `capabilities --usb`
+  result and the UAT-deferred JPEG are unchanged. Clean.
+
+**Nits**
+- `choose_scan_interface` doc comment (`usb.rs:155-157`) still reads "Errors when
+  none, or more than one, qualify" — accurate, but no longer names the two distinct
+  variants it now returns. Optional (PROJECT_NOTES: doc comments on public items).
+- Carried from the first pass, not addressed here: Commit log omits `c1b477a`;
+  Design section stale names; `apps/scan-cli/Cargo.toml` "over the network".
+- `active_configuration()` → `NoScanInterface` (`usb.rs:252`) intentionally left as
+  a descriptor-read, not a busy/denied claim. Confirmed as the implementer's
+  deliberate choice; no change needed.
