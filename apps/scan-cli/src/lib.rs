@@ -362,14 +362,28 @@ pub fn describe_failure(error: &CommandError) -> String {
         devices.join(", ")
       )
     }
-    CommandError::Session(SessionError::Transport(
-      TransportError::UsbBusy | TransportError::UsbAccessDenied,
-    )) => {
-      "Another program is using the scanner (most likely Image Capture). Close it and run the command again."
-        .to_string()
+    CommandError::Session(SessionError::Transport(TransportError::UsbBusy)) => {
+      if cfg!(target_os = "macos") {
+        "Another program is using the scanner (most likely Image Capture). Close it and run the command again."
+      } else {
+        "Another program is using the scanner. Close it and run the command again."
+      }
+      .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::UsbAccessDenied)) => {
+      if cfg!(target_os = "macos") {
+        "The operating system would not let us reach the scanner. Close Image Capture if it is open, then run the command again."
+      } else {
+        "The operating system would not let us reach the scanner. Check that you may use the USB device, then run the command again."
+      }
+      .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::NoScanInterface)) => {
       "The connected Epson device is not a scanner (it has no scanning interface). Connect a scanner and run the command again."
+        .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::SeveralScanInterfaces(_))) => {
+      "The connected Epson device offers several scanning interfaces and we cannot tell which to use. Connect a single, supported scanner and run the command again."
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(_))) => {
@@ -507,6 +521,9 @@ mod tests {
       CommandError::Session(SessionError::Transport(TransportError::UsbBusy)),
       CommandError::Session(SessionError::Transport(TransportError::UsbAccessDenied)),
       CommandError::Session(SessionError::Transport(TransportError::NoScanInterface)),
+      CommandError::Session(SessionError::Transport(
+        TransportError::SeveralScanInterfaces(vec![0, 2]),
+      )),
       CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(
         "pipe stalled".to_string(),
       ))),

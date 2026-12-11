@@ -158,25 +158,31 @@ pub struct ScanInterface {
 pub fn choose_scan_interface(
   interfaces: &[InterfaceLayout],
 ) -> Result<ScanInterface, TransportError> {
-  let mut candidates = interfaces.iter().filter_map(|interface| {
-    let is_utility =
-      interface.subclass == UTILITY_SUBCLASS && interface.protocol == UTILITY_PROTOCOL;
-    if interface.class != VENDOR_CLASS || is_utility {
-      return None;
-    }
-    match (interface.bulk_out, interface.bulk_in) {
-      (Some(bulk_out), Some(bulk_in)) => Some(ScanInterface {
-        number: interface.number,
-        bulk_out,
-        bulk_in,
-        in_packet_size: interface.in_packet_size,
-      }),
-      _ => None,
-    }
-  });
+  let mut candidates = interfaces
+    .iter()
+    .filter_map(|interface| {
+      let is_utility =
+        interface.subclass == UTILITY_SUBCLASS && interface.protocol == UTILITY_PROTOCOL;
+      if interface.class != VENDOR_CLASS || is_utility {
+        return None;
+      }
+      match (interface.bulk_out, interface.bulk_in) {
+        (Some(bulk_out), Some(bulk_in)) => Some(ScanInterface {
+          number: interface.number,
+          bulk_out,
+          bulk_in,
+          in_packet_size: interface.in_packet_size,
+        }),
+        _ => None,
+      }
+    })
+    .peekable();
   let first = candidates.next().ok_or(TransportError::NoScanInterface)?;
-  if candidates.next().is_some() {
-    return Err(TransportError::NoScanInterface);
+  if candidates.peek().is_some() {
+    let numbers = std::iter::once(first.number)
+      .chain(candidates.map(|interface| interface.number))
+      .collect();
+    return Err(TransportError::SeveralScanInterfaces(numbers));
   }
   Ok(first)
 }
@@ -510,6 +516,20 @@ mod tests {
     assert!(matches!(
       choose_scan_interface(&without_bulk),
       Err(TransportError::NoScanInterface)
+    ));
+  }
+
+  #[test]
+  fn several_candidate_scan_interfaces_are_a_typed_error() {
+    // Two vendor, non-utility interfaces with bulk endpoints: ambiguous.
+    let interfaces = vec![
+      interface(0, 0xff, 0xff, 0xff, Some(0x01), Some(0x82)),
+      interface(2, 0xff, 0xff, 0xff, Some(0x03), Some(0x84)),
+    ];
+
+    assert!(matches!(
+      choose_scan_interface(&interfaces),
+      Err(TransportError::SeveralScanInterfaces(numbers)) if numbers == vec![0, 2]
     ));
   }
 }

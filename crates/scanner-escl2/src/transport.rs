@@ -25,6 +25,8 @@ pub enum TransportError {
   UsbAccessDenied,
   #[error("the connected Epson device has no ESC/I-2 scan interface over USB")]
   NoScanInterface,
+  #[error("the connected Epson device has several candidate scan interfaces over USB: {}", .0.iter().map(u8::to_string).collect::<Vec<_>>().join(", "))]
+  SeveralScanInterfaces(Vec<u8>),
   #[error("the USB transfer did not complete: {0}")]
   UsbTransfer(String),
 }
