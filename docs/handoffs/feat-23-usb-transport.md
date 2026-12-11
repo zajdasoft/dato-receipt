@@ -4,7 +4,7 @@
 **Issue:** #23 — https://github.com/zajdasoft/dato-receipt/issues/23
 **Pull request:** draft, opened at the end of implementation (Closes #23)
 **Started:** 2026-12-11
-**Status:** in-progress
+**Status:** completed — awaiting review, then the paper-scan UAT step
 
 ## Scope (from the issue)
 
@@ -103,17 +103,17 @@ than guessed silently.
 - [x] Integration tests committed failing (`ff27f18`): full scan over `UsbTransport`
       + fake pipe (raw ESC/I-2, no `IS` frame), `scan --usb` / `capabilities --usb`
       clap parsing, connection resolution (neither/both).
-- [ ] `usb.rs` pure core: `BulkPipe`, `UsbTransport` framing, `round_up_to_packet`,
-      selection functions — RED/GREEN unit tests.
-- [ ] `TransportError` USB variants; map `nusb` errors (claim → busy/access-denied,
-      transfer → `UsbTransfer`, timeout `Cancelled` → typed).
-- [ ] `usb.rs` nusb-backed `NusbPipe` + `open_epson_scanner` (feature `usb`).
-- [ ] `scan-cli`: `--usb` on scan/capabilities, optional address, `resolve_connection`,
-      `open_scan_transport` USB branch, `--record` still works, Czech `describe_failure`
-      arms + add them to `failures_say_what_to_do_and_never_error`.
-- [ ] Gates: `cargo test --workspace`, `cargo fmt --all --check`,
-      `cargo clippy --workspace --all-targets -- -D warnings` (Cargo.lock is a
-      FOUNDATIONAL_PATH → full suite, UAT treated as live).
+- [x] `usb.rs` pure core (`b2709f7`): `BulkPipe`, `UsbTransport` framing,
+      `round_up_to_packet`, selection functions — unit-tested with a fake pipe.
+- [x] `TransportError` USB variants (`b2709f7`); map `nusb` errors (claim →
+      busy/access-denied, transfer → `UsbTransfer`, timeout `Cancelled` → typed).
+- [x] `usb.rs` nusb-backed `NusbPipe` + `open_epson_scanner` (`b2709f7`, feature `usb`).
+- [x] `scan-cli` (`00646d9`): `--usb` on scan/capabilities, optional address,
+      `resolve_connection`, `open_scan_transport` USB branch, `--record` still works,
+      Czech `describe_failure` arms + added to `failures_say_what_to_do_and_never_error`.
+- [x] Gates green: `cargo test --workspace` (all suites pass, incl. the two new USB
+      suites), `cargo fmt --all --check` clean, `cargo clippy --workspace --all-targets
+      -- -D warnings` clean. Full suite because `Cargo.lock` is a FOUNDATIONAL_PATH.
 
 ## Acceptance (issue)
 
@@ -146,6 +146,46 @@ proceeding. Live steps for the operator:
   shares that VID and would count toward "several". Acceptable per the issue (VID match);
   a `--usb <serial>` selector or interface-shape pre-filter could disambiguate later.
 
+## Live evidence (build session, 2026-12-11)
+
+`scan-cli capabilities --usb` run against the connected ES-50 (read-only — no paper
+scanned) printed its real capabilities over USB:
+
+```
+Skener: ES-50
+Podavač:
+  Standardní oblast: 215,9 × 355,6 mm …  Největší papír: 215,9 × 1828,8 mm …
+  Automatické skenování po vložení: ano
+Formáty přenosu: JPEG   Kvalita JPEG: 1–100   Rozlišení: 200, 300, 400, 600 dpi
+```
+
+This exercises the whole USB path end to end except moving paper: single-Epson
+auto-select, scan-interface selection (interface 0, not the utility), endpoint
+discovery, **a successful claim past macOS Image Capture**, and a raw ESC/I-2
+round trip over the bulk endpoints (lock ACK → INFO → CAPA → finish), with no
+network frame. So the claim is not blocked here; the SANE/`scanimage` fallback in
+the Scope is only for a machine where it is. The remaining UAT step is a real
+paper scan to JPEG.
+
+## Notes back to analysis
+
+- **Language.** New USB user-facing messages are Czech (the scan path's
+  `describe_failure`/`describe_scan` are Czech); identifiers/comments are English.
+  See "Language decision" above — flip to English is trivial if the operator prefers.
+- **nusb is feature-gated** (`scanner-escl2/usb`, enabled by `scan-cli`). iOS does not
+  build it (no nusb iOS backend, no iOS USB access). If a desktop crate is added later
+  it must enable the feature too.
+- **nusb pulls a wide dependency tree** (tokio, rustix, windows/macos/wasm backends) into
+  `Cargo.lock`. Acceptable for the desktop/CLI tools; worth a glance at supply-chain
+  policy since this is the first non-trivial external dependency in the scanner crate.
+- **Device selection is by VID `0x04b8` only** — an Epson printer shares that VID and
+  would count toward "several connected". A `--usb <serial>` selector or an
+  interface-shape pre-filter would disambiguate; raised as its own concern, not built.
+- **Checkpoint skipped.** The post-failing-tests checkpoint with the operator cannot
+  happen from a subagent; recorded and proceeded.
+
 ## Commit log
 
 - `ff27f18` test: failing integration tests for USB transport (#23) + nusb optional feature + handoff
+- `b2709f7` feat(scanner-escl2): UsbTransport over the vendor bulk interface (#23)
+- `00646d9` feat(scan-cli): scan and capabilities over USB with --usb (#23)
