@@ -115,9 +115,12 @@ pub struct ScannedPage {
   pub resolution: u32,
 }
 
-/// A locked session with one scanner.
+/// A locked session with one scanner. The lock is released by `Finish`,
+/// which `close` sends; if the session is dropped without a clean `close`
+/// (an error on the scan path), `Drop` still sends `Finish` best-effort so
+/// the scanner is not left locked until a power cycle.
 pub struct Scanner<T: Transport> {
-  transport: T,
+  transport: Option<T>,
 }
 
 impl<T: Transport> Scanner<T> {
@@ -127,7 +130,9 @@ impl<T: Transport> Scanner<T> {
     if answer.first() != Some(&ACKNOWLEDGE) {
       return Err(SessionError::LockRefused);
     }
-    Ok(Scanner { transport })
+    Ok(Scanner {
+      transport: Some(transport),
+    })
   }
 
   /// Reads what the scanner can do.
@@ -216,7 +221,7 @@ impl<T: Transport> Scanner<T> {
   /// Tells the scanner the session is finished and hands back the transport.
   pub fn close(mut self) -> Result<T, SessionError> {
     self.command(Command::Finish, None)?;
-    Ok(self.transport)
+    self.transport.take().ok_or_else(disconnected)
   }
 
   fn request_tokens(
@@ -234,16 +239,13 @@ impl<T: Transport> Scanner<T> {
     command: Command,
     parameters: Option<&[u8]>,
   ) -> Result<(Reply, Vec<u8>), SessionError> {
+    let transport = self.transport.as_mut().ok_or_else(disconnected)?;
     let block = match parameters {
       Some(parameters) => {
-        self
-          .transport
-          .exchange(&encode_request(command, parameters.len()), 0)?;
-        self.transport.exchange(parameters, REPLY_BLOCK_LENGTH)?
+        transport.exchange(&encode_request(command, parameters.len()), 0)?;
+        transport.exchange(parameters, REPLY_BLOCK_LENGTH)?
       }
-      None => self
-        .transport
-        .exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
+      None => transport.exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
     };
     let reply = decode_reply(command, &block)?;
     if reply
@@ -255,7 +257,7 @@ impl<T: Transport> Scanner<T> {
     if reply.data_length == 0 {
       return Ok((reply, Vec::new()));
     }
-    let data = self.transport.exchange(&[], reply.data_length)?;
+    let data = transport.exchange(&[], reply.data_length)?;
     if data.len() != reply.data_length {
       return Err(SessionError::Protocol(format!(
         "{} data bytes instead of the announced {}",
@@ -265,6 +267,19 @@ impl<T: Transport> Scanner<T> {
     }
     Ok((reply, data))
   }
+}
+
+impl<T: Transport> Drop for Scanner<T> {
+  fn drop(&mut self) {
+    // A clean close took the transport; otherwise release the lock best-effort.
+    if self.transport.is_some() {
+      let _ = self.command(Command::Finish, None);
+    }
+  }
+}
+
+fn disconnected() -> SessionError {
+  TransportError::Io(std::io::ErrorKind::NotConnected.into()).into()
 }
 
 /// Builds the `PARA` block: feeder, 8-bit gray, JPEG at the chosen quality,
@@ -380,19 +395,29 @@ mod tests {
   #[test]
   fn a_dropped_scanner_sends_a_finish() {
     let mut recording = Vec::new();
-    let scanner =
-      Scanner::open(RecordingTransport::new(FakeScanner::ds80w(), &mut recording)).expect("opens");
+    let scanner = Scanner::open(RecordingTransport::new(
+      FakeScanner::ds80w(),
+      &mut recording,
+    ))
+    .expect("opens");
     drop(scanner);
 
     let text = String::from_utf8(recording).expect("recording is text");
-    assert_eq!(finish_requests(&text), 1, "a bare drop still releases the lock");
+    assert_eq!(
+      finish_requests(&text),
+      1,
+      "a bare drop still releases the lock"
+    );
   }
 
   #[test]
   fn a_closed_scanner_sends_exactly_one_finish() {
     let mut recording = Vec::new();
-    let scanner =
-      Scanner::open(RecordingTransport::new(FakeScanner::ds80w(), &mut recording)).expect("opens");
+    let scanner = Scanner::open(RecordingTransport::new(
+      FakeScanner::ds80w(),
+      &mut recording,
+    ))
+    .expect("opens");
     let transport = scanner.close().expect("session closes");
     drop(transport);
 
