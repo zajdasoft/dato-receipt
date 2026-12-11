@@ -156,6 +156,16 @@ proceeding. Live steps for the operator:
 - Q (2026-12-11): device selection matches VID `0x04b8` only; an Epson **printer**
   shares that VID and would count toward "several". Acceptable per the issue (VID match);
   a `--usb <serial>` selector or interface-shape pre-filter could disambiguate later.
+- Q (2026-12-11, F2): `command()` returns `SessionError::Busy` at session.rs:255 from the
+  **reply block** *before* draining any announced data block. BUSY was fatal before, so it
+  never mattered; now `wait_for_paper` issues another `STAT`. If a real BUSY reply ever
+  announced `data_length > 0` (plausible — the ES-50 puts `STAT` tokens in the data block
+  over USB), those undrained bytes would sit on bulk IN and the *next* poll would decode
+  them as its reply, giving a fatal `UnexpectedReply` with a confusing message. Not
+  observed, not fixed (changing `command()` is outside the F2 Tasks block). Flag for the
+  re-UAT: **if a scan dies with an "unexpected reply"/framing message right after a BUSY,
+  this is the cause** — the follow-up is to have `command()` drain the data block before
+  returning `Busy`.
 
 ## Live evidence (build session, 2026-12-11)
 
@@ -220,6 +230,21 @@ paper scan to JPEG.
   transport-agnostic `Scanner`, so `NetworkTransport` (TCP/Wi-Fi) now also sends FIN on an
   un-closed drop — it had the identical lock leak on its error path. `Drop` order sends
   the ESC/I-2 FIN before `NetworkTransport`'s own `Drop` emits the network UNLOCK.
+- **F2 fix — BUSY during `wait_for_paper` is now a bounded retry, not fatal.** A transient
+  `nrd:BUSY` on the status poll (scanner still finishing a just-ended session) is retried
+  like an empty feeder, up to `BUSY_TIMEOUT` (15 s) of accumulated continuous-busy pause
+  time; the accumulator resets on any real feeder state, so an ordinary paper-wait still
+  loops forever. Past the bound it returns `SessionError::Busy` — the same clear "scanner
+  is busy" message and replug hint as before, just no endless "Vložte účtenku…". This only
+  affects the `STAT` poll in `wait_for_paper`; BUSY on any other command stays fatal.
+- **F2 — the 15 s bound is a guess.** Re-UAT saw BUSY persist across several quick
+  back-to-back attempts; whether the transient case clears within 15 s is unconfirmed (it
+  overlaps #26's hardware-wedge-after-long/jam-scan case). If the transient reliably clears
+  faster, 15 s is comfortably safe; if a genuine wedge is common, the operator waits 15 s
+  before the clear error. Worth revisiting once re-UAT times a real episode.
+- **F2 — see the Questions log** for the `command()`-does-not-drain-the-data-block-on-BUSY
+  caveat: a latent follow-up that could surface as an "unexpected reply" right after a
+  BUSY. Out of the F2 Tasks scope; flagged for the re-UAT.
 
 ## Commit log
 
@@ -230,6 +255,8 @@ paper scan to JPEG.
 - `bf1f61c` refactor(scan-cli): accurate USB error messages (#23) — rework, see below
 - `3c71af7` test(scanner-escl2): a dropped Scanner must still send FIN (#23) — F1, failing
 - `50bf392` fix(scanner-escl2): release the ESC/I-2 lock on any drop (#23) — F1, passing
+- `53bc737` test(scanner-escl2): wait_for_paper tolerates a transient BUSY (#23) — F2, failing
+- `c8a53b7` fix(scanner-escl2): wait through a transient scanner BUSY (#23) — F2, passing
 
 ## Rework — reviewer should-fixes (2026-12-11, `bf1f61c`)
 
@@ -670,7 +697,7 @@ degrades to a clear error (not an infinite hang) if BUSY persists.
 
 ## Tasks (F2 — implementer, same branch)
 
-- [ ] In `Scanner::wait_for_paper` (crates/scanner-escl2/src/session.rs), treat a
+- [x] In `Scanner::wait_for_paper` (crates/scanner-escl2/src/session.rs), treat a
   `SessionError::Busy` from `feeder_state()` like `FeederState::Empty`: `pause(interval)`
   and keep polling, instead of returning it. Bound it: allow continuous BUSY for up to a
   timeout (add a `const` in session.rs, ~15 s) measured as accumulated pause time; reset
@@ -679,11 +706,23 @@ degrades to a clear error (not an infinite hang) if BUSY persists.
   message (and the replug hint) rather than an endless "Vložte účtenku…". Keep
   `FeederState::CoverOpen`/`Other` fatal as now; keep paper-waiting (Empty) unbounded as
   now. No `unwrap`/`expect` outside tests; English; 2-space; typed errors.
-  - [ ] Unit tests (fake/scripted transport, no hardware): (a) a STATUS that returns BUSY
+  Done (`c8a53b7`): added `const BUSY_TIMEOUT: Duration = Duration::from_secs(15)`; the
+  loop now matches on the `Result` — `Err(SessionError::Busy)` pauses and accumulates up
+  to the bound then returns `Busy`; `Empty` resets the accumulator and keeps waiting
+  unbounded; `CoverOpen`/`Other` stay fatal; every other `Err` propagates. Signature
+  unchanged.
+  - [x] Unit tests (fake/scripted transport, no hardware): (a) a STATUS that returns BUSY
     a few times then Ready → `wait_for_paper` succeeds (proves retry); (b) BUSY forever →
     returns `SessionError::Busy` after the bound (proves it does not hang and still errors
     clearly). Use the existing scripted/recording transport + a fake `pause` that counts
     calls without real sleeping.
+    Done (`53bc737` failing → `c8a53b7` passing): `wait_for_paper_retries_through_a_transient_busy`
+    (BUSY×3 then Ready → Ok, 3 pauses) and `wait_for_paper_gives_up_after_a_persistent_busy`
+    (BUSY forever → `Err(Busy)` after exactly `BUSY_TIMEOUT` of 1 s pauses, no hang), in
+    `session.rs mod tests`. Reuses `FakeScanner` + a counting `pause` closure; added a
+    `FakeScanner::with_busy_polls(n)` helper that answers the status poll with an
+    `nrd:BUSY` token in the reply block (same path that `command()` turns into
+    `SessionError::Busy`).
 - [ ] Re-UAT (operator): the F1 Case R1 above, then a scan immediately after a prior
   scan/capabilities with no replug — must now wait through the BUSY and scan, not die.
 
