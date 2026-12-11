@@ -740,3 +740,151 @@ source of the transient `nrd:BUSY` on STATUS. This reinforces the F2 fix: the po
 must ride through the BUSY window and proceed once the scanner reports Ready, rather than
 treating the momentary BUSY as fatal. Pre-loaded paper (pulled and held before the session
 starts) should read as Ready on the first poll.
+
+## Review (2026-12-11, F2 fix delta `a56e1d9..HEAD`)
+
+Re-review after the re-UAT F2 finding and fix. HEAD `e872d15`, PR #24. Scope of this
+review: the F2 delta only — code commits `53bc737` (failing test), `c8a53b7` (fix),
+`f5eb975` (style); the rest of the range is handoff (`a93d311`, `e0f6d3f`, `28a1494`,
+`7a9389a`, `e872d15`). Files: `crates/scanner-escl2/src/session.rs`,
+`crates/scanner-escl2/src/fake.rs`, this handoff ledger. Verdict: **clean pass on the
+F2 code delta — no code blocker, no open security finding.** The hold is the unticked
+operator **live re-UAT** (F1 Case R1 + a scan immediately after a prior session, no
+replug) — a B2 Task, not a reviewer code concern — plus the caller's standing
+instruction. PR stays a **draft** and keeps `status:reviewer-blocked`; no label change,
+no un-draft, no PR-body change (the `## What changed` section stands). The adjudication
+of the implementer's flagged BUSY-drain risk is below under **Flagged risk**; it is a
+**follow-up (tracking issue needed), made conditional** — it escalates to a blocker on
+this PR only if the re-UAT recording shows the trigger.
+
+**Gate (B1–B4)**
+- B1 — Re-ran all gates myself: `cargo test --workspace` green, **115 passed** across
+  15 suites, incl. the two new F2 tests
+  (`wait_for_paper_retries_through_a_transient_busy`,
+  `wait_for_paper_gives_up_after_a_persistent_busy`); `cargo fmt --all --check` clean;
+  `cargo clippy --workspace --all-targets -- -D warnings` clean both default and
+  `--features scanner-escl2/usb`. Delta touches no FOUNDATIONAL_PATH; full suite run
+  anyway (affected-only is `n/a`).
+- B2 — Status `completed` for the implementer's work; the F2 code Task and its test
+  sub-task are ticked and map to `53bc737` (failing test) + `c8a53b7` (fix) on the
+  branch. One Task remains unticked **by design**: the operator-gated re-UAT — which is
+  why the ticket is not clear to pass and the draft/`reviewer-blocked` state is correct.
+  No unstated scope — the code diff is confined to `session.rs` (the `wait_for_paper`
+  loop + `BUSY_TIMEOUT` + two tests) and `fake.rs` (`with_busy_polls` helper). Nit: the
+  Commit log omits `f5eb975` (style-only, drops a redundant comment — no behaviour, not
+  unstated scope) and the handoff commits.
+- B3 — No secret in the delta (a retry-loop fix plus a fake helper and tests). Clean.
+- B4 — One branch, one PR (#24); no commit to `main`. Clean.
+
+**Project rules (docs/review-rules.md)**
+- R1/R2/R8 — not triggered (no change to receipt lifecycle, journal, upload queue,
+  confirmation or extraction; the change is in the scanner session's feeder poll).
+- R3 — `crates/receipt-core` untouched; core stays pure. Clean.
+- R4 — hardware still behind the `Transport` trait; the two tests drive `FakeScanner`
+  (new `with_busy_polls(n)`), no real scanner or network in the suite. Clean.
+- R9 — no SANE-derived code; no new hard-coded scanner limit. `BUSY_TIMEOUT = 15 s` is a
+  no-hang backstop, not a scanner capability (the handoff is explicit it is a guess, not
+  a measured value — correct framing; the real value is analysis's call once a live
+  episode is timed). Clean.
+- R5 — fmt/clippy clean; **no `unwrap`/`expect` added outside `#[cfg(test)]`** (the only
+  `.expect` additions are in the two new tests); `Duration` accumulation uses
+  `saturating_add`, no panic path; identifiers spelled out (`busy_for`, `interval`,
+  `polls`). Clean.
+- R6 — no new user-facing text. On the give-up path `wait_for_paper` returns the existing
+  `SessionError::Busy`, which renders the existing Czech "Skener teď používá jiné
+  zařízení…" (lib.rs:347-349) — the same clear message and replug hint as before, just no
+  endless "Vložte účtenku…". Clean.
+- R7 — the delta is a poll-loop fix; the PR's `capabilities --usb` result stands. The
+  behavioural proof is the live re-UAT (hardware), correctly deferred per PROJECT_NOTES
+  l.32.
+
+**The fix (verified, not trusted)** — `wait_for_paper` (session.rs:160-185) now matches
+on the poll `Result`: `Err(SessionError::Busy)` pauses and accumulates `interval` into
+`busy_for` up to `BUSY_TIMEOUT`, then returns `Busy`; `Ok(FeederState::Empty)` resets the
+accumulator and waits unbounded; `Ready` → Ok; `CoverOpen`/`Other` stay fatal
+(lines 173-174); any other `Err` propagates (line 182). Signature unchanged. The shape is
+correct and minimal.
+
+**Do the tests prove retry vs bounded give-up?** Yes, for the paths they drive.
+- Retry (`session.rs:448`): `with_busy_polls(3)` + a page → `Ok`, `pauses == 3` (one pause
+  per transient BUSY, then Ready). Proves the loop rides through BUSY.
+- Give-up (`session.rs:465`): `with_busy_polls(usize::MAX)`, interval 1 s → `Err(Busy)`,
+  `waited == BUSY_TIMEOUT`. Traced: busy_for 0→1→…→14 (15 pauses, waited 15 s), the 16th
+  poll sees busy_for 15 s ≥ 15 s and returns — 15 pauses, no real sleep (the `pause`
+  closure only accumulates). Proves it does not hang and still errors clearly.
+- **Coverage limit (stated plainly):** both tests model BUSY as
+  `reply_block("STAT", 0, "#nrdBUSY")` (fake.rs:166) — i.e. `data_length == 0`, the
+  BUSY-in-reply-block path that `command()` catches at session.rs:271. The
+  `data_length > 0` case is untested **by design** and belongs in the follow-up's
+  regression test (see Flagged risk).
+
+**Flagged risk — `command()` does not drain the data block before returning `Busy`
+(session.rs:267-276). Verdict: FOLLOW-UP (tracking issue needed), CONDITIONAL.**
+On a BUSY reply `command()` returns `Err(SessionError::Busy)` at :271 *before* the
+`reply.data_length` drain at :273-276. Before F2 this never mattered (BUSY was fatal);
+now `wait_for_paper` polls again, so if a BUSY STATUS reply ever announced
+`data_length > 0`, the undrained bytes would sit on bulk IN and the next poll would decode
+them as its reply block → a framing / `Protocol`/`UnexpectedReply` error → the
+`Err(other) => return Err(other)` arm (:182) → fatal, defeating the retry on real
+hardware. Weighing it:
+- *Empirical:* the live F2 failure surfaced as `SessionError::Busy`, and within
+  `wait_for_paper` the only path to that is `command()`'s reply-block `nrd` check
+  (:267-271) — LOCK/capabilities succeeded, so it is not `LockRefused` (which shares the
+  same Czech string, lib.rs:347-349, but can only fire at `open()`). So `nrd:BUSY` arrived
+  in the **reply block**. That is all it proves — it says nothing about `data_length` on
+  that reply, so the core question stays genuinely open.
+- *Cheapest experiment:* the PR is already held on the re-UAT, which is the one run that
+  settles it. Do **not** block for a blind fix now.
+- *The naive fix has its own failure mode:* draining at :276 against a scanner that
+  announces data but is too busy to send it blocks up to `USB_TIMEOUT` (30 s,
+  main.rs:13) per poll, and the length check at :277 then turns `Busy` into `Protocol` —
+  so the *right* fix depends on the same unknown fact as the risk. Blocking now forces a
+  blind fix.
+- *Scope:* `command()` is shared by every command; fixing it here is the unstated
+  structural work the implementer correctly declined and flagged instead (Questions log) —
+  the right call.
+- **Conditional escalation (put to the re-UAT):** run the "scan immediately after a prior
+  session" step with `--record <scratch file>` and inspect it — **if any BUSY `STAT`
+  reply announces `data_length > 0`, or a scan dies with an "unexpected reply"/framing
+  message right after a BUSY, this becomes a BLOCKER on this PR (F2 is defeated), not a
+  follow-up.** A recording with no BUSY settles nothing and the tracking issue stays open.
+  The fix, when taken up by analysis: in `command()` drain the announced data block (and
+  decide its timeout) before returning `Busy`; add a regression test with a
+  `data_length > 0` BUSY reply.
+- **Cite:** reviewer recognized-debt rule (a latent defect must be tracked, not
+  grandfathered) — **a tracking issue is needed** (I do not create issues; flagging it
+  here). Not #25 (Czech sweep) and not squarely #26 (jam→wedge hardening); file its own or
+  append to #26.
+
+**Mirror case (pre-existing, NOT in the F2 delta, not a blocker — same ticket).** If
+`nrd:BUSY` ever lands in the **data** block instead of the reply block, `command()`
+returns `Ok` (its `nrd` check reads the reply block only), `feeder_state()` extends the
+reply with the data tokens (:153-155) and the free `feeder_state()` (:365-368) finds no
+`ERR` token → returns `FeederState::Ready` → the scan would **start while the scanner is
+busy** (the same shape as the earlier PJ defect that this UAT already found once with
+feeder status). The ES-50 is documented to put STATUS tokens in the data block over USB
+(:151-152), so this is not idle. Pre-existing and outside the F2 delta, so not a blocker
+here; fold it into the same tracking issue and let the re-UAT recording also check whether
+`nrd` ever appears in the data block.
+
+**Nits (optional)**
+- The handoff Questions entry (l.159-168) cites `session.rs:255` for the Busy return; the
+  current lines are **:271** (the `return Err(SessionError::Busy)`) and **:273-276** (the
+  skipped drain). Worth correcting so the follow-up ticket points at live lines.
+- Commit log omits `f5eb975` (style-only) and the handoff commits; carried pattern from
+  earlier passes.
+
+**Looks good** — the `Result`-match loop is the right minimal shape: BUSY is retried like
+an empty feeder with a bounded no-hang backstop, the accumulator resets on any real feeder
+state so an ordinary paper-wait still loops forever, `CoverOpen`/`Other` stay fatal, and
+any other error propagates. The two tests cleanly separate "retries through a transient
+BUSY" from "gives up (clear error, no hang) on a persistent one," both with a counting
+`pause` and no real sleep. The implementer flagged the one real latent risk (the
+undrained data block) rather than absorbing an out-of-scope change to a shared function —
+exactly the right move; it now has a conditional gate on the re-UAT.
+
+**Label/draft decision.** Left `status:reviewer-blocked` and the PR a draft, PR body
+untouched — per the caller's standing instruction and because, as in the F1 pass, the
+remaining hold is the operator's unticked live re-UAT (B2), not a reviewer code concern.
+Relabel/un-draft is the caller's to make once the corrected re-UAT passes and (if its
+recording triggers nothing) the drain follow-up is filed as its own issue.
