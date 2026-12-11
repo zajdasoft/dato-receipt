@@ -58,7 +58,13 @@ fn the_connection_resolves_to_tcp_or_usb() {
     resolve_connection(Some("192.168.223.1"), false).expect("tcp"),
     Connection::Tcp("192.168.223.1".to_string())
   );
-  assert_eq!(resolve_connection(None, true).expect("usb"), Connection::Usb);
+  assert_eq!(
+    resolve_connection(None, true).expect("usb"),
+    Connection::Usb
+  );
   assert!(resolve_connection(None, false).is_err(), "neither");
-  assert!(resolve_connection(Some("192.168.223.1"), true).is_err(), "both");
+  assert!(
+    resolve_connection(Some("192.168.223.1"), true).is_err(),
+    "both"
+  );
 }
