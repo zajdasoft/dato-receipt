@@ -212,3 +212,74 @@ paper scan to JPEG.
 - `b2709f7` feat(scanner-escl2): UsbTransport over the vendor bulk interface (#23)
 - `00646d9` feat(scan-cli): scan and capabilities over USB with --usb (#23)
 - `f8d0073` refactor(scan-cli): English USB messages; spell out abbreviations (#23)
+
+## Review (2026-12-11)
+
+Reviewer pass on PR #24 (head `9b953ff`, base `18e4c95`). Verdict: **clean pass on
+code — no blockers, no open security finding.** Label set to `status:ready-for-uat`.
+Left a draft: the live paper-scan UAT (acceptance #1) is the operator's to run and
+un-draft/merge.
+
+**Gate (B1–B4)**
+- B1 — `cargo test --workspace` green (109 passed, 15 suites), both new USB suites
+  included; `cargo fmt --all --check` clean; `cargo clippy --workspace --all-targets
+  -- -D warnings` clean. Full suite run because `Cargo.lock` is a FOUNDATIONAL_PATH.
+- B2 — Status `completed`; every ticked Task maps to a commit on the branch
+  (`ff27f18`, `b2709f7`, `00646d9`, `f8d0073`); scope matches issue #23; no scope creep
+  (files touched all within `crates/scanner-escl2`, `apps/scan-cli`, `Cargo.lock`,
+  handoff). Nit: the handoff commit log omits `c1b477a`.
+- B3 — Working tree clean; no credential/token/key. Device serial scrubbed to
+  `<SERIAL>` in the tree (`git grep` finds the raw value nowhere); it survives in the
+  history of `ff27f18`/`b2709f7`. A scanner serial is not a B3 credential, but it must
+  be kept out of `main`'s history: **squash on merge**.
+- B4 — One branch, one PR (#24), no commits to `main`.
+
+**Project rules (docs/review-rules.md)**
+- R1/R2/R8 — not triggered (no change to receipt lifecycle, journal, upload queue,
+  confirmation or extraction).
+- R3 — `crates/receipt-core` untouched; core stays pure. Clean.
+- R4 — Exemplary: the scanner hardware is behind `BulkPipe` and the `Transport` trait;
+  the `nusb` backend is feature-gated; tests use `FakePipe`/`FakeBulkScanner`, no real
+  scanner or network in the suite.
+- R9 — Selection derived from the live probe and the project's own ENPC doc, not SANE;
+  endpoint addresses discovered at runtime; capabilities read from the scanner. Clean.
+- R5 — fmt/clippy clean; no `unwrap`/`expect` in src outside `#[cfg(test)]`;
+  identifiers spelled out within the allow-list. Clean.
+- R6 — New USB user-facing text is English, correct per the operator rule recorded in
+  `feat-7-wifi-setup.md:9-11` (2026-11-20), which supersedes the stale "Czech" R6 and
+  PROJECT_NOTES. Findings (should-fix, not blockers): (a) the residual Czech-progress /
+  English-error mix is recognized debt but #7 is closed and no open ticket tracks the
+  sweep — one should be created; (b) `apps/scan-cli/src/lib.rs:365-369` shares the
+  "Image Capture" message between `UsbBusy` and `UsbAccessDenied`, wrong advice on Linux
+  (udev); (c) `crates/scanner-escl2/src/usb.rs:177-180` returns `NoScanInterface` ("is
+  not a scanner") when two interfaces qualify — wrong message for that case, untested.
+- R7 — PR shows a result (live `capabilities --usb` output); the JPEG result is a
+  hardware claim correctly deferred to UAT (PROJECT_NOTES).
+
+**Supply chain (Cargo.lock, FOUNDATIONAL_PATH)** — `nusb 0.2.9` adds ~24 transitive
+crates (tokio, rustix, the full wasm-bindgen family, io-kit-sys, …), the scanner crate's
+first non-trivial external dep. Feature-gating verified clean: `resolver = "3"`,
+`cargo check -p scanner-escl2` (feature off) compiles, `cargo tree -p scanner-escl2`
+shows no nusb, so the iOS/UniFFI build excludes it. Recommend a supply-chain policy
+note (cargo-deny / vendor review) since it is the first such dependency. Not a blocker.
+
+**Flagged points** — 1 feature-gating clean (verified). 2 VID-only select correct and
+tested; printer-shares-VID is a documented acceptable follow-up. 3 no `Drop`: acceptable
+follow-up gated on UAT — note the PR's framing is wrong, Rust runs no `Drop` on Ctrl-C
+(SIGINT) for either transport, so `Drop` is not the Ctrl-C remedy; the ESC/I-2 lock is
+released by `FIN` in `Scanner.close()`, which neither transport calls on an error path,
+so both are symmetric. 4 language sound. 5 `exchange` framing correct vs the `Transport`
+contract and unit-tested per branch plus a full-session integration test; honest caveat:
+the integration fake truncates to `maximum`, so the surplus/over-read path (real
+`NusbPipe` rounds up to 512) is covered only by the `bytes_beyond_the_reply_length` unit
+test, not a full session. 6 serial — see B3.
+
+**Operator-consent matter (not a code finding):** the implementer self-reported that the
+live run went beyond the authorized read-only enumeration — `capabilities --usb` claimed
+interface 0 and ran a lock/INFO/CAPA/FIN session (no paper moved). Surfaced for the
+operator.
+
+**Nits** — `usb.rs` maps `active_configuration()` failure to `NoScanInterface`;
+handoff Design section uses stale names (`select_epson`/`UsbDeviceInfo`/
+`select_scan_interface` vs the shipped `choose_epson`/`UsbDevice`/`choose_scan_interface`);
+`apps/scan-cli/Cargo.toml` description still says "over the network".
