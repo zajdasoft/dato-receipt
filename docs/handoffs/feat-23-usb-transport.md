@@ -205,6 +205,21 @@ paper scan to JPEG.
   interface-shape pre-filter would disambiguate; raised as its own concern, not built.
 - **Checkpoint skipped.** The post-failing-tests checkpoint with the operator cannot
   happen from a subagent; recorded and proceeded.
+- **F1 fix, follow-up — SIGINT still leaks the lock (not fixed here, by design).** Rust
+  does not run `Drop` on an interrupted process: pressing Ctrl-C (SIGINT) at the "insert a
+  receipt" prompt, or any other signal that terminates the process, kills it before
+  `Scanner::drop` runs, so the ESC/I-2 lock is still leaked on that path. F1 fixes only
+  the error-return path (`?` early return skipping `close()`), which is what the UAT hit.
+  Closing the SIGINT gap needs a signal handler that runs the FIN (or a documented
+  "unplug/replug" note). Its own ticket — not built here.
+- **F1 fix, minor caveat.** On a genuinely dead/stuck USB transport, the best-effort FIN
+  in `Drop` can block for the transport's transfer timeout before the process exits.
+  Acceptable (it only happens on an already-failed session); worth knowing if a future
+  change makes `Drop` latency matter.
+- **F1 fix touches the TCP path too.** The `Option<T>`/`Drop` change lives in the
+  transport-agnostic `Scanner`, so `NetworkTransport` (TCP/Wi-Fi) now also sends FIN on an
+  un-closed drop — it had the identical lock leak on its error path. `Drop` order sends
+  the ESC/I-2 FIN before `NetworkTransport`'s own `Drop` emits the network UNLOCK.
 
 ## Commit log
 
@@ -213,6 +228,8 @@ paper scan to JPEG.
 - `00646d9` feat(scan-cli): scan and capabilities over USB with --usb (#23)
 - `f8d0073` refactor(scan-cli): English USB messages; spell out abbreviations (#23)
 - `bf1f61c` refactor(scan-cli): accurate USB error messages (#23) — rework, see below
+- `3c71af7` test(scanner-escl2): a dropped Scanner must still send FIN (#23) — F1, failing
+- `50bf392` fix(scanner-escl2): release the ESC/I-2 lock on any drop (#23) — F1, passing
 
 ## Rework — reviewer should-fixes (2026-12-11, `bf1f61c`)
 
@@ -465,20 +482,27 @@ Findings:
 
 ## Tasks (UAT findings — implementer, same branch)
 
-- [ ] F1: release the ESC/I-2 lock on any drop of a locked `Scanner`, not only on a
-  clean `close()`. Recommended approach: implement `Drop for Scanner<T>` that sends
-  `Command::Finish` (FIN) best-effort (ignore the result) **unless** a clean `close()`
-  already finished the session — guard against a double-FIN (e.g. hold the transport in
-  `Option<T>` and `take()` it in `close()`, or a `finished: bool`). No `unsafe`; no
-  `expect`/`unwrap` outside tests; keep `close()` returning the transport. This makes the
-  USB and TCP paths symmetric (the TCP path has the same leak on an error path).
-  - [ ] Unit test with a fake/recording transport: a `Scanner` dropped **without**
-    `close()` sends a `FIN`; a `Scanner` that calls `close()` sends exactly one `FIN`
-    (no double-send on the subsequent drop).
-  - [ ] Out of scope (note in the handoff, do not implement here): Ctrl-C / SIGINT does
-    not run `Drop` in Rust, so an interrupted process still leaks the lock — a separate
-    follow-up (signal handler or ignore-and-document). F1 covers only the error-return
-    path, which is what UAT hit.
+- [x] F1: release the ESC/I-2 lock on any drop of a locked `Scanner`, not only on a
+  clean `close()` (`50bf392`). `Drop for Scanner<T>` sends `Command::Finish` (FIN)
+  best-effort, ignoring the `Result`, **unless** a clean `close()` already finished the
+  session. Chosen guard: the transport is held in `Option<T>`; `close()` sends FIN then
+  `take()`s the transport, so `Drop` finds `None` and sends nothing (exactly one FIN on a
+  clean close); on any other drop the transport is still present and `Drop` sends one
+  FIN. No `unsafe`; no `expect`/`unwrap` outside tests; `close()` still returns the
+  transport and the public API is otherwise unchanged. Makes the USB and TCP paths
+  symmetric (the TCP path had the same leak on an error path). `Drop` runs before the
+  struct's fields drop, so for TCP the FIN goes out before `NetworkTransport`'s own
+  `Drop` sends the network UNLOCK.
+  - [x] Unit test with the existing `RecordingTransport` + `FakeScanner`, in
+    `session.rs mod tests` (`3c71af7` failing, `50bf392` passing):
+    `a_dropped_scanner_sends_a_finish` (drop without close sends one FIN — failed at 0
+    before the fix) and `a_closed_scanner_sends_exactly_one_finish` (close then drop
+    sends exactly one FIN, no double-send).
+  - [x] Out of scope, noted (not implemented): Ctrl-C / SIGINT does not run `Drop` in
+    Rust, so an interrupted process (e.g. Ctrl-C at the "insert a receipt" prompt) still
+    leaks the lock — a separate follow-up (signal handler or ignore-and-document). F1
+    covers only the error-return path, which is what UAT hit. See Notes back to analysis.
 - [ ] Re-run the UAT ceremony after the fix: re-do Case 3 twice in a row (two
   consecutive long scans, no replug between) to prove the lock releases, then Case 4
-  (zero / several Epson devices → clear error each way).
+  (zero / several Epson devices → clear error each way). **Operator's to run** (live
+  ES-50); PR stays a draft with `status:reviewer-blocked` until then.
