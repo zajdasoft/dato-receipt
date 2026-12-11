@@ -8,8 +8,15 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+nusb = { version = "0.2.9", optional = true }
 thiserror = "2"
 zune-jpeg = "0.5"
+
+[features]
+# The USB transport (nusb). Off by default so the crate still builds for iOS,
+# which nusb does not support and which has no USB access anyway; the desktop
+# and command-line builds turn it on.
+usb = ["dep:nusb"]
 
 [dev-dependencies]
 jpeg-encoder = "0.7"
