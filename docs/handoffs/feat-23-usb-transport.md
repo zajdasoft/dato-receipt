@@ -649,3 +649,40 @@ still-alive transport, then re-run with no replug:
 Note (reviewer): a real jam can also wedge the USB bus (pipe error, #26), which would
 itself stop the Drop FIN — so the F1 demo must use an error exit on a live transport (the
 `--resolution 150` trick), not a jam.
+
+### F2 — wait_for_paper dies on a transient scanner BUSY (2026-12-11, found in re-UAT)
+
+Live finding after F1 was verified fixed. During `wait_for_paper`, the `STATUS` command
+can come back with an ESC/I-2 `nrd:BUSY` token → `SessionError::Busy` (session.rs:255).
+`wait_for_paper` propagates it with `?`, so the scan dies with "Skener teď používá jiné
+zařízení" instead of waiting. Reproduced: a `scan --usb` started while the ES-50 is still
+busy finishing a just-ended session (e.g. right after another scan/capabilities) fails on
+the first poll, even with an empty feeder and paper inserted only after the prompt. LOCK
+and capabilities succeed (so it is not a stuck lock — F1 holds); only the STATUS poll is
+refused. A USB replug clears it. BUSY means "not ready, retry", exactly like an empty
+feeder — it must not be fatal.
+
+Note: whether the BUSY always self-clears within seconds or sometimes persists until a
+replug is unconfirmed (it persisted across several quick back-to-back attempts in re-UAT;
+the long-paper 659 mm scan preceded the episode). The persistent case overlaps #26
+(hardware wedge after long/jam scans). The fix below tolerates the transient case and
+degrades to a clear error (not an infinite hang) if BUSY persists.
+
+## Tasks (F2 — implementer, same branch)
+
+- [ ] In `Scanner::wait_for_paper` (crates/scanner-escl2/src/session.rs), treat a
+  `SessionError::Busy` from `feeder_state()` like `FeederState::Empty`: `pause(interval)`
+  and keep polling, instead of returning it. Bound it: allow continuous BUSY for up to a
+  timeout (add a `const` in session.rs, ~15 s) measured as accumulated pause time; reset
+  the accumulator whenever a poll returns a real `FeederState`; if BUSY persists past the
+  bound, return `SessionError::Busy` so the operator still gets the clear "scanner in use"
+  message (and the replug hint) rather than an endless "Vložte účtenku…". Keep
+  `FeederState::CoverOpen`/`Other` fatal as now; keep paper-waiting (Empty) unbounded as
+  now. No `unwrap`/`expect` outside tests; English; 2-space; typed errors.
+  - [ ] Unit tests (fake/scripted transport, no hardware): (a) a STATUS that returns BUSY
+    a few times then Ready → `wait_for_paper` succeeds (proves retry); (b) BUSY forever →
+    returns `SessionError::Busy` after the bound (proves it does not hang and still errors
+    clearly). Use the existing scripted/recording transport + a fake `pause` that counts
+    calls without real sleeping.
+- [ ] Re-UAT (operator): the F1 Case R1 above, then a scan immediately after a prior
+  scan/capabilities with no replug — must now wait through the BUSY and scan, not die.
