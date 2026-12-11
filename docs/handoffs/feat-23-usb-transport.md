@@ -435,3 +435,50 @@ contain image bytes).
 
 **Finding for #26.** After a `PJ`, scan-cli exits without `FIN`; the next run is
 refused the ESC/I-2 lock ("scanner busy") until USB is unplugged and replugged.
+
+### Outcomes (2026-12-11)
+
+- **Case 1 — PASS.** `capabilities --usb` printed ES-50 capabilities (largest area
+  215.9 × 1828.8 mm), no error.
+- **Case 2 — PASS.** `scan --usb` → valid 8-bit gray JPEG `uctenka.jpg` 2540 × 3492 px
+  (~215 × 296 mm), full receipt. Minor tilt/corner-clip from a crooked insert — a feed
+  artifact, not a software defect (ES-50 left-aligns, no deskew).
+- **Case 3 — PASS (capability), with a blocking finding.** After a USB power-cycle,
+  `scan --usb` → valid JPEG `uctenka2.jpg` 1070 × 7788 px (~90 × **659 mm**): long-paper
+  over our native path works, well past the SANE `scanimage` 355.6 mm ceiling. BUT the
+  scan was reachable only after a replug — see the finding.
+- **Case 4 — not run.** Deferred to re-UAT after the fix (operator chose fix-first).
+
+**UAT: FAILED**
+
+Findings:
+- F1 (from Case 3) — **ESC/I-2 session lock leaks on any non-clean exit, wedging the
+  scanner until a USB power-cycle.** Reproduced live: after a clean Case 2, a Case 3
+  attempt acquired the lock (printed the insert prompt) then hit a transient
+  `Refused`/`Busy` during feeder polling; `scan_receipt` returned via `?` **without
+  calling `Scanner::close()`**, so `FIN` was never sent and the firmware kept the lock.
+  Every subsequent run failed with `LockRefused` ("Skener teď používá jiné zařízení")
+  until the ES-50 (USB-powered) was unplugged/replugged. This is the pre-flagged "no
+  `Drop`" follow-up (handoff Flagged point 3), but it bites a normal mid-scan error, not
+  only Ctrl-C — and the accounting batch flow (many receipts in a row) makes it a
+  blocker. Clean sequential *successful* scans are fine (Case 2 → Case 3 lock was free).
+
+## Tasks (UAT findings — implementer, same branch)
+
+- [ ] F1: release the ESC/I-2 lock on any drop of a locked `Scanner`, not only on a
+  clean `close()`. Recommended approach: implement `Drop for Scanner<T>` that sends
+  `Command::Finish` (FIN) best-effort (ignore the result) **unless** a clean `close()`
+  already finished the session — guard against a double-FIN (e.g. hold the transport in
+  `Option<T>` and `take()` it in `close()`, or a `finished: bool`). No `unsafe`; no
+  `expect`/`unwrap` outside tests; keep `close()` returning the transport. This makes the
+  USB and TCP paths symmetric (the TCP path has the same leak on an error path).
+  - [ ] Unit test with a fake/recording transport: a `Scanner` dropped **without**
+    `close()` sends a `FIN`; a `Scanner` that calls `close()` sends exactly one `FIN`
+    (no double-send on the subsequent drop).
+  - [ ] Out of scope (note in the handoff, do not implement here): Ctrl-C / SIGINT does
+    not run `Drop` in Rust, so an interrupted process still leaks the lock — a separate
+    follow-up (signal handler or ignore-and-document). F1 covers only the error-return
+    path, which is what UAT hit.
+- [ ] Re-run the UAT ceremony after the fix: re-do Case 3 twice in a row (two
+  consecutive long scans, no replug between) to prove the lock releases, then Case 4
+  (zero / several Epson devices → clear error each way).
