@@ -32,6 +32,7 @@ pub struct FakeScanner {
   information: String,
   capabilities: String,
   empty_polls: usize,
+  busy_polls: usize,
   pages: VecDeque<FakePage>,
   chunk_size: usize,
   scan_error: Option<String>,
@@ -51,6 +52,7 @@ impl FakeScanner {
       information: DS80W_INFORMATION.to_string(),
       capabilities: DS80W_CAPABILITIES.to_string(),
       empty_polls: 0,
+      busy_polls: 0,
       status_in_data: false,
       pages: VecDeque::new(),
       chunk_size: 262_144,
@@ -67,6 +69,13 @@ impl FakeScanner {
   /// Reports an empty feeder for the first `polls` status requests.
   pub fn with_empty_polls(mut self, polls: usize) -> Self {
     self.empty_polls = polls;
+    self
+  }
+
+  /// Answers the first `polls` status requests with an `nrd:BUSY` token, as a
+  /// scanner still finishing a just-ended session does.
+  pub fn with_busy_polls(mut self, polls: usize) -> Self {
+    self.busy_polls = polls;
     self
   }
 
@@ -153,6 +162,10 @@ impl FakeScanner {
 
   fn status(&mut self) -> Vec<u8> {
     self.status_polls += 1;
+    if self.busy_polls > 0 {
+      self.busy_polls -= 1;
+      return reply_block("STAT", 0, "#nrdBUSY");
+    }
     let empty = if self.empty_polls > 0 {
       self.empty_polls -= 1;
       true

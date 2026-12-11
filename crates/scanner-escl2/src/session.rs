@@ -15,6 +15,10 @@ use crate::transport::{Transport, TransportError};
 const LOCK_REQUEST: [u8; 2] = [0x1C, b'X'];
 const ACKNOWLEDGE: u8 = 0x06;
 const GRAY_8_BIT: &str = "M008";
+// How long `wait_for_paper` keeps retrying a scanner that answers the status
+// poll with BUSY before it gives up. BUSY means "not ready, retry" like an
+// empty feeder, but a scanner wedged busy must not wait forever.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Why a scan did not produce a page.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -380,7 +384,7 @@ fn check_scan_reply(reply: &Reply) -> Result<(), ScanError> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION, FakeScanner};
+  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION, FakePage, FakeScanner};
   use crate::recording::{RecordingTransport, parse_recording};
 
   fn finish_requests(recording: &str) -> usize {
@@ -427,6 +431,36 @@ mod tests {
       1,
       "a clean close sends one FIN and the later drop adds none"
     );
+  }
+
+  #[test]
+  fn wait_for_paper_retries_through_a_transient_busy() {
+    let fake = FakeScanner::ds80w().with_busy_polls(3).with_page(FakePage {
+      jpeg: vec![0xFF, 0xD8],
+      width: 1,
+      height: 1,
+    });
+    let mut scanner = Scanner::open(fake).expect("scanner opens");
+    let mut pauses = 0u32;
+
+    scanner
+      .wait_for_paper(Duration::from_secs(1), &mut |_| pauses += 1)
+      .expect("paper is ready once the busy clears");
+
+    assert_eq!(pauses, 3, "one pause per transient busy, then ready");
+  }
+
+  #[test]
+  fn wait_for_paper_gives_up_after_a_persistent_busy() {
+    // More BUSY replies than the bound will ever poll.
+    let fake = FakeScanner::ds80w().with_busy_polls(usize::MAX);
+    let mut scanner = Scanner::open(fake).expect("scanner opens");
+    let mut waited = Duration::ZERO;
+
+    let result = scanner.wait_for_paper(Duration::from_secs(1), &mut |interval| waited += interval);
+
+    assert!(matches!(result, Err(SessionError::Busy)), "{result:?}");
+    assert_eq!(waited, BUSY_TIMEOUT, "it waited out the bound, then gave up");
   }
 
   fn ds80w() -> Capabilities {
