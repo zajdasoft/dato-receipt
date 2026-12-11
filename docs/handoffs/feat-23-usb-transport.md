@@ -237,11 +237,18 @@ paper scan to JPEG.
   loops forever. Past the bound it returns `SessionError::Busy` — the same clear "scanner
   is busy" message and replug hint as before, just no endless "Vložte účtenku…". This only
   affects the `STAT` poll in `wait_for_paper`; BUSY on any other command stays fatal.
-- **F2 — the 15 s bound is a guess.** Re-UAT saw BUSY persist across several quick
-  back-to-back attempts; whether the transient case clears within 15 s is unconfirmed (it
-  overlaps #26's hardware-wedge-after-long/jam-scan case). If the transient reliably clears
-  faster, 15 s is comfortably safe; if a genuine wedge is common, the operator waits 15 s
-  before the clear error. Worth revisiting once re-UAT times a real episode.
+- **F2 — the 15 s bound (fixed by the Tasks block) is a guess; two sources of BUSY.**
+  The operator's hardware observation (`28a1494`) adds a second, benign reading: on insert
+  the ES-50 auto-feeds — it pulls the sheet in and holds it, motor active, which plausibly
+  produces the transient `nrd:BUSY` on STATUS. That window is a brief pull-in (it happens
+  before the scan command, not during the long-receipt transfer), so 15 s is comfortably
+  safe for it; pre-loaded paper should read Ready on the first poll. The other reading is
+  the leftover-session / #26 hardware-wedge case, where BUSY persisted across several quick
+  back-to-back attempts in re-UAT. The bound was not chosen to measure either — it is only
+  a no-hang backstop. Concrete re-UAT check to settle it: **time a paper-insert and confirm
+  the auto-feed BUSY clears well under 15 s** (and, separately, that a wedge still surfaces
+  the clear error rather than hanging). The constant stays at the Tasks-mandated ~15 s;
+  changing it is analysis's call once a real episode is timed.
 - **F2 — see the Questions log** for the `command()`-does-not-drain-the-data-block-on-BUSY
   caveat: a latent follow-up that could surface as an "unexpected reply" right after a
   BUSY. Out of the F2 Tasks scope; flagged for the re-UAT.
