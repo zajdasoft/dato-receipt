@@ -626,3 +626,26 @@ UAT" — wrong here, because F1 was a live failure and only the operator's re-UA
 confirm the fix. The hold now belongs to UAT, not the reviewer; the label's literal
 meaning lags that. Relabel/un-draft is the caller's to make once the re-UAT (corrected
 per the should-fix above) passes.
+
+### Re-UAT procedure — CORRECTED (2026-12-11)
+
+The earlier "Case 3 twice in a row" step is **superseded**: two *successful* scans both
+release the lock via `close()`, which worked before the fix, so it proves nothing about
+F1 (F1 is the *error* path only). To actually exercise F1, force a mid-session error on a
+still-alive transport, then re-run with no replug:
+
+- **Case R1 — F1 regression (deterministic, no paper, no replug).**
+  1. `scan --usb --resolution 150` — 150 dpi is not offered (scanner lists 200/300/400/600),
+     so `scan_parameters` rejects it *after* the lock is taken: the session errors and is
+     dropped without `close()`. Expected: a kind "scanner doesn't offer 150 dpi" message.
+     (Transport stays alive — no jam, no paper moved.)
+  2. Immediately `scan --usb --output r1.jpg` with a receipt inserted, **no USB replug**.
+     Expected (fixed): it acquires the lock and scans to a JPEG. Before the fix this step
+     failed with "Skener teď používá jiné zařízení" until a replug — that regression must
+     be gone.
+- **Case 4 — zero / several devices.** Unplug the ES-50 → `scan --usb` gives a clear "no
+  scanner over USB" message; (optional) a second Epson plugged → clear "several devices".
+
+Note (reviewer): a real jam can also wedge the USB bus (pipe error, #26), which would
+itself stop the Drop FIN — so the F1 demo must use an error exit on a live transport (the
+`--resolution 150` trick), not a jam.
