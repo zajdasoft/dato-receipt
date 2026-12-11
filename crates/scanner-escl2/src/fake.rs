@@ -41,6 +41,7 @@ pub struct FakeScanner {
   parameters: Option<Vec<u8>>,
   commands: Vec<String>,
   status_polls: usize,
+  status_in_data: bool,
 }
 
 impl FakeScanner {
@@ -50,6 +51,7 @@ impl FakeScanner {
       information: DS80W_INFORMATION.to_string(),
       capabilities: DS80W_CAPABILITIES.to_string(),
       empty_polls: 0,
+      status_in_data: false,
       pages: VecDeque::new(),
       chunk_size: 262_144,
       scan_error: None,
@@ -65,6 +67,13 @@ impl FakeScanner {
   /// Reports an empty feeder for the first `polls` status requests.
   pub fn with_empty_polls(mut self, polls: usize) -> Self {
     self.empty_polls = polls;
+    self
+  }
+
+  /// Answers `STAT` with its tokens in the data block, as the ES-50 does
+  /// over USB, instead of in the reply block.
+  pub fn with_status_in_data(mut self) -> Self {
+    self.status_in_data = true;
     self
   }
 
@@ -150,7 +159,11 @@ impl FakeScanner {
     } else {
       self.pages.is_empty() && self.scan_error.is_none()
     };
-    reply_block("STAT", 0, if empty { "#ERRADF PE " } else { "" })
+    let tokens = if empty { "#ERRADF PE " } else { "" };
+    if self.status_in_data && !tokens.is_empty() {
+      return self.with_data("STAT", tokens.as_bytes().to_vec(), "");
+    }
+    reply_block("STAT", 0, tokens)
   }
 
   fn image(&mut self) -> Vec<u8> {

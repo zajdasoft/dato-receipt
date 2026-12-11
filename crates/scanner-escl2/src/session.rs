@@ -139,7 +139,10 @@ impl<T: Transport> Scanner<T> {
 
   /// Asks the scanner whether paper is in the feeder.
   pub fn feeder_state(&mut self) -> Result<FeederState, SessionError> {
-    let (reply, _) = self.command(Command::Status, None)?;
+    // The scanner may put the status tokens in the data block (the ES-50
+    // does, over USB), not the reply block: read both.
+    let (mut reply, data) = self.command(Command::Status, None)?;
+    reply.tokens.extend(parse_tokens(&data));
     Ok(feeder_state(&reply))
   }
 

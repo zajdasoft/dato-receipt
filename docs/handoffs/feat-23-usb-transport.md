@@ -413,3 +413,25 @@ each way, no panic.
 ```
 rm -f uctenka.jpg uctenka2.jpg
 ```
+
+## UAT results (2026-12-11, live ES-50 over USB)
+
+- **Case 1 — pass.** `capabilities --usb` prints the ES-50 capabilities.
+- **Case 2 — pass after fix.** Long receipt, 654 mm (1008 × 7728 px at 300 dpi),
+  captured in full.
+- **Case 3 — pass after fix.** Second long receipt, 1243 × 5616 px, captured in full.
+- **Case 4 — not run.**
+
+**Defect found and fixed.** The ES-50 answers `STAT` with `#ERRADF PE ` in the
+**data block**, not the reply block. `feeder_state` read the reply block only, so
+an empty feeder looked ready: the scan started (`PARA`/`TRDT`) before the receipt
+was in, the scanner pulled the sheet in mid-command and the first `IMG` answered
+`#errADF PJ `. That looked like a jam to the operator even though the sheet ran
+out cleanly. Before the fix, Case 2 passed once and then failed four times in a row.
+Fix: `feeder_state` also parses the data block. Regression test:
+`waits_for_paper_when_the_status_comes_in_the_data_block` (fails without the fix).
+Evidence: recordings `exchange-2..5.txt` (operator scratch, not committed; they
+contain image bytes).
+
+**Finding for #26.** After a `PJ`, scan-cli exits without `FIN`; the next run is
+refused the ESC/I-2 lock ("scanner busy") until USB is unplugged and replugged.
