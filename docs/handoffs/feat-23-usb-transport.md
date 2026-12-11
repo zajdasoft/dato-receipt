@@ -212,6 +212,23 @@ paper scan to JPEG.
 - `b2709f7` feat(scanner-escl2): UsbTransport over the vendor bulk interface (#23)
 - `00646d9` feat(scan-cli): scan and capabilities over USB with --usb (#23)
 - `f8d0073` refactor(scan-cli): English USB messages; spell out abbreviations (#23)
+- `bf1f61c` refactor(scan-cli): accurate USB error messages (#23) — rework, see below
+
+## Rework — reviewer should-fixes (2026-12-11, `bf1f61c`)
+
+The reviewer's three R6 should-fixes (clean pass, non-blocking) resolved:
+
+- (a) Czech-string sweep now tracked: issue #25 (`status:not-started`), with the
+  `apps/scan-cli/src/lib.rs` line list. Not done in this PR — out of #23 scope.
+- (b) `UsbBusy` / `UsbAccessDenied` split into two arms; the "Image Capture" hint is
+  `cfg!(target_os = "macos")`-only, with a permissions hint on other platforms.
+- (c) New `TransportError::SeveralScanInterfaces(Vec<u8>)` for the two-interfaces-qualify
+  case (`usb.rs`), carrying the interface numbers; its own message and unit test. The
+  "not a scanner" `NoScanInterface` message now only fires when zero qualify.
+
+Left as-is (reviewer nit, intentional): `active_configuration()` → `NoScanInterface` is a
+descriptor read, not a busy/denied claim, so it stays. `cargo test --workspace` 110 passed,
+fmt + clippy (default and `--features scanner-escl2/usb`) clean.
 
 ## Review (2026-12-11)
 
