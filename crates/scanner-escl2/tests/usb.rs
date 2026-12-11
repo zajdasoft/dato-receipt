@@ -12,9 +12,7 @@ use std::time::Duration;
 
 use scanner_escl2::fake::{FakePage, FakeScanner};
 use scanner_escl2::usb::{BulkPipe, UsbTransport};
-use scanner_escl2::{
-  ScanSettings, Scanner, Transport, TransportError, crop_to_paper, decode_page,
-};
+use scanner_escl2::{ScanSettings, Scanner, Transport, TransportError, crop_to_paper, decode_page};
 use support::{Paper, millimetres, pixels, scanned_page};
 
 const RESOLUTION: u32 = 200;

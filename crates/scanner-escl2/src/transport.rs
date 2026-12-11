@@ -15,6 +15,18 @@ pub enum TransportError {
   Unexpected { expected: String, received: String },
   #[error("the recording has no more exchanges")]
   Exhausted,
+  #[error("no Epson scanner is connected over USB")]
+  NoUsbDevice,
+  #[error("several Epson devices are connected over USB: {}", .0.join(", "))]
+  SeveralUsbDevices(Vec<String>),
+  #[error("the scanner is held by another program over USB")]
+  UsbBusy,
+  #[error("the operating system did not allow access to the scanner over USB")]
+  UsbAccessDenied,
+  #[error("the connected Epson device has no ESC/I-2 scan interface over USB")]
+  NoScanInterface,
+  #[error("the USB transfer did not complete: {0}")]
+  UsbTransfer(String),
 }
 
 /// Sends ESC/I-2 bytes to a scanner and reads its replies. A network

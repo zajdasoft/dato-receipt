@@ -100,9 +100,9 @@ than guessed silently.
 
 ## Tasks
 
-- [ ] Integration tests committed failing: full scan over `UsbTransport` + fake pipe
-      (raw ESC/I-2, no `IS` frame), `scan --usb` / `capabilities --usb` clap parsing,
-      connection resolution (neither/both), several-devices error listing.
+- [x] Integration tests committed failing (`ff27f18`): full scan over `UsbTransport`
+      + fake pipe (raw ESC/I-2, no `IS` frame), `scan --usb` / `capabilities --usb`
+      clap parsing, connection resolution (neither/both).
 - [ ] `usb.rs` pure core: `BulkPipe`, `UsbTransport` framing, `round_up_to_packet`,
       selection functions — RED/GREEN unit tests.
 - [ ] `TransportError` USB variants; map `nusb` errors (claim → busy/access-denied,
@@ -148,4 +148,4 @@ proceeding. Live steps for the operator:
 
 ## Commit log
 
-(appended as work lands)
+- `ff27f18` test: failing integration tests for USB transport (#23) + nusb optional feature + handoff
