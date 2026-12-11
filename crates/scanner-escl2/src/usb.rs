@@ -19,10 +19,10 @@ use crate::transport::{Transport, TransportError};
 /// Epson's USB vendor identifier.
 pub const EPSON_VENDOR_ID: u16 = 0x04b8;
 
-/// Vendor-specific interface class.
+// Vendor-specific interface class.
 const VENDOR_CLASS: u8 = 0xff;
-/// The "EPSON Utility" (ENPC) interface is vendor class too, so it is told
-/// apart from the scan interface by its subclass and protocol.
+// The "EPSON Utility" (ENPC) interface is vendor class too, so it is told apart
+// from the scan interface by its subclass and protocol.
 const UTILITY_SUBCLASS: u8 = 0xaa;
 const UTILITY_PROTOCOL: u8 = 0x01;
 
@@ -80,18 +80,18 @@ impl<P: BulkPipe> Transport for UsbTransport<P> {
   }
 }
 
-/// Rounds `length` up to a multiple of the endpoint's `max_packet` size, which
-/// `nusb` requires of a bulk IN request length.
-pub fn round_up_to_packet(length: usize, max_packet: usize) -> usize {
-  if max_packet == 0 {
+/// Rounds `length` up to a multiple of the endpoint's packet size, which `nusb`
+/// requires of a bulk IN request length.
+pub fn round_up_to_packet(length: usize, packet_size: usize) -> usize {
+  if packet_size == 0 {
     return length;
   }
-  length.div_ceil(max_packet) * max_packet
+  length.div_ceil(packet_size) * packet_size
 }
 
 /// A connected USB device, enough to recognise and select it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UsbDeviceInfo {
+pub struct UsbDevice {
   pub vendor_id: u16,
   pub product_id: u16,
   pub product: Option<String>,
@@ -99,7 +99,7 @@ pub struct UsbDeviceInfo {
   pub bus_address: u8,
 }
 
-impl UsbDeviceInfo {
+impl UsbDevice {
   fn describe(&self) -> String {
     let product = self.product.as_deref().unwrap_or("Epson");
     match &self.serial_number {
@@ -111,7 +111,7 @@ impl UsbDeviceInfo {
 
 /// Picks the one Epson device (vendor `0x04b8`) and returns its index, or a
 /// typed error when none or several are connected.
-pub fn choose_epson(devices: &[UsbDeviceInfo]) -> Result<usize, TransportError> {
+pub fn choose_epson(devices: &[UsbDevice]) -> Result<usize, TransportError> {
   let epsons: Vec<usize> = devices
     .iter()
     .enumerate()
@@ -125,7 +125,7 @@ pub fn choose_epson(devices: &[UsbDeviceInfo]) -> Result<usize, TransportError> 
       epsons
         .iter()
         .filter_map(|&index| devices.get(index))
-        .map(UsbDeviceInfo::describe)
+        .map(UsbDevice::describe)
         .collect(),
     )),
   }
@@ -140,7 +140,7 @@ pub struct InterfaceLayout {
   pub protocol: u8,
   pub bulk_out: Option<u8>,
   pub bulk_in: Option<u8>,
-  pub max_packet_in: usize,
+  pub in_packet_size: usize,
 }
 
 /// The chosen scan interface and its two bulk endpoints.
@@ -149,7 +149,7 @@ pub struct ScanInterface {
   pub number: u8,
   pub bulk_out: u8,
   pub bulk_in: u8,
-  pub max_packet_in: usize,
+  pub in_packet_size: usize,
 }
 
 /// Picks the ESC/I-2 scan interface: the vendor-class interface that is not the
@@ -169,7 +169,7 @@ pub fn choose_scan_interface(
         number: interface.number,
         bulk_out,
         bulk_in,
-        max_packet_in: interface.max_packet_in,
+        in_packet_size: interface.in_packet_size,
       }),
       _ => None,
     }
@@ -190,7 +190,7 @@ mod backend {
   use nusb::{Device, Endpoint, Interface, MaybeFuture};
 
   use super::{
-    BulkPipe, InterfaceLayout, UsbDeviceInfo, UsbTransport, choose_epson, choose_scan_interface,
+    BulkPipe, InterfaceLayout, UsbDevice, UsbTransport, choose_epson, choose_scan_interface,
     round_up_to_packet,
   };
   use crate::transport::TransportError;
@@ -200,7 +200,7 @@ mod backend {
   pub struct NusbPipe {
     out: Endpoint<Bulk, Out>,
     input: Endpoint<Bulk, In>,
-    max_packet_in: usize,
+    in_packet_size: usize,
     timeout: Duration,
     _interface: Interface,
     _device: Device,
@@ -221,7 +221,7 @@ mod backend {
     }
 
     fn read_bulk(&mut self, maximum: usize) -> Result<Vec<u8>, TransportError> {
-      let requested = round_up_to_packet(maximum, self.max_packet_in);
+      let requested = round_up_to_packet(maximum, self.in_packet_size);
       let completion = self
         .input
         .transfer_blocking(Buffer::new(requested), self.timeout);
@@ -233,14 +233,14 @@ mod backend {
   /// Opens the single connected Epson scanner over USB and claims its scan
   /// interface, waiting at most `timeout` for each transfer.
   pub fn open_epson_scanner(timeout: Duration) -> Result<UsbTransport<NusbPipe>, TransportError> {
-    let infos: Vec<nusb::DeviceInfo> = nusb::list_devices()
+    let connected: Vec<nusb::DeviceInfo> = nusb::list_devices()
       .wait()
       .map_err(map_open_error)?
       .collect();
-    let summaries: Vec<UsbDeviceInfo> = infos.iter().map(summarize).collect();
+    let summaries: Vec<UsbDevice> = connected.iter().map(summarize).collect();
     let index = choose_epson(&summaries)?;
-    let info = infos.get(index).ok_or(TransportError::NoUsbDevice)?;
-    let device = info.open().wait().map_err(map_open_error)?;
+    let chosen = connected.get(index).ok_or(TransportError::NoUsbDevice)?;
+    let device = chosen.open().wait().map_err(map_open_error)?;
     let configuration = device
       .active_configuration()
       .map_err(|_| TransportError::NoScanInterface)?;
@@ -259,20 +259,20 @@ mod backend {
     Ok(UsbTransport::new(NusbPipe {
       out,
       input,
-      max_packet_in: scan.max_packet_in,
+      in_packet_size: scan.in_packet_size,
       timeout,
       _interface: interface,
       _device: device,
     }))
   }
 
-  fn summarize(info: &nusb::DeviceInfo) -> UsbDeviceInfo {
-    UsbDeviceInfo {
-      vendor_id: info.vendor_id(),
-      product_id: info.product_id(),
-      product: info.product_string().map(str::to_string),
-      serial_number: info.serial_number().map(str::to_string),
-      bus_address: info.device_address(),
+  fn summarize(device: &nusb::DeviceInfo) -> UsbDevice {
+    UsbDevice {
+      vendor_id: device.vendor_id(),
+      product_id: device.product_id(),
+      product: device.product_string().map(str::to_string),
+      serial_number: device.serial_number().map(str::to_string),
+      bus_address: device.device_address(),
     }
   }
 
@@ -280,7 +280,7 @@ mod backend {
     let descriptor = interface.first_alt_setting();
     let mut bulk_out = None;
     let mut bulk_in = None;
-    let mut max_packet_in = 0;
+    let mut in_packet_size = 0;
     for endpoint in descriptor.endpoints() {
       if endpoint.transfer_type() != TransferType::Bulk {
         continue;
@@ -289,7 +289,7 @@ mod backend {
         Direction::Out => bulk_out = bulk_out.or(Some(endpoint.address())),
         Direction::In if bulk_in.is_none() => {
           bulk_in = Some(endpoint.address());
-          max_packet_in = endpoint.max_packet_size();
+          in_packet_size = endpoint.max_packet_size();
         }
         Direction::In => {}
       }
@@ -301,7 +301,7 @@ mod backend {
       protocol: descriptor.protocol(),
       bulk_out,
       bulk_in,
-      max_packet_in,
+      in_packet_size,
     }
   }
 
@@ -435,8 +435,8 @@ mod tests {
     assert_eq!(round_up_to_packet(10, 0), 10);
   }
 
-  fn device(vendor_id: u16, serial: &str) -> UsbDeviceInfo {
-    UsbDeviceInfo {
+  fn device(vendor_id: u16, serial: &str) -> UsbDevice {
+    UsbDevice {
       vendor_id,
       product_id: 0x016c,
       product: Some("Epson ES-50".to_string()),
@@ -481,7 +481,7 @@ mod tests {
       protocol,
       bulk_out,
       bulk_in,
-      max_packet_in: 512,
+      in_packet_size: 512,
     }
   }
 

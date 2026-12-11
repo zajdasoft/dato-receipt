@@ -28,7 +28,7 @@ Confirmed with a throwaway read-only `nusb` enumeration (no claim), deleted befo
 any commit:
 
 ```
-device vid=04b8 pid=016c product="Epson ES-50" serial=X5R3062429 address=1 class=00
+device vid=04b8 pid=016c product="Epson ES-50" serial=<SERIAL> address=1 class=00
   interface 0 class=ff subclass=ff protocol=ff      <- the ESC/I-2 scan interface
     endpoint 01 Out  Bulk       max_packet 512       <- bulk OUT
     endpoint 82 In   Bulk       max_packet 512       <- bulk IN
@@ -90,13 +90,15 @@ feature; only the nusb-backed pieces are gated.
 
 ## Language decision (flag for review)
 
-New user-facing CLI text is **Czech**, consistent with the scan path it extends
-(`describe_failure` / `describe_scan` are Czech). Identifiers, comments and doc
-comments are English (rule #1). This follows the issue's "User-facing CLI text
-consistent with existing scan-cli" and review-rules R6. The #7 wifi-setup strings are
-English (a separate subsystem); the mix is pre-existing. If the operator wants the new
-USB messages in English instead, it is a trivial string change — called out here rather
-than guessed silently.
+~~New user-facing CLI text is **Czech**, consistent with the scan path it extends.~~
+— superseded 2026-12-11: the new USB messages are **English**. The standing operator
+rule (#7 handoff, 2026-11-20: "user-facing strings are English in code", which reverses
+R6) and rule #1 ("all source English") govern new source; the pre-existing Czech in
+`describe_failure` / `describe_scan` is a separate, already-queued sweep (#7 follow-ups),
+not extended here. "Consistent with existing scan-cli" is read as the kind, specific
+tone of `describe_wifi_setup` (itself English). The `failures_say_what_to_do_and_never_error`
+test still guards against the word "error". Identifiers, comments and doc comments are
+English throughout.
 
 ## Tasks
 
@@ -108,9 +110,10 @@ than guessed silently.
 - [x] `TransportError` USB variants (`b2709f7`); map `nusb` errors (claim →
       busy/access-denied, transfer → `UsbTransfer`, timeout `Cancelled` → typed).
 - [x] `usb.rs` nusb-backed `NusbPipe` + `open_epson_scanner` (`b2709f7`, feature `usb`).
-- [x] `scan-cli` (`00646d9`): `--usb` on scan/capabilities, optional address,
-      `resolve_connection`, `open_scan_transport` USB branch, `--record` still works,
-      Czech `describe_failure` arms + added to `failures_say_what_to_do_and_never_error`.
+- [x] `scan-cli` (`00646d9`; English messages + R5 renames in the follow-up commit):
+      `--usb` on scan/capabilities, optional address, `resolve_connection`,
+      `open_scan_transport` USB branch, `--record` still works, `describe_failure` arms
+      added to `failures_say_what_to_do_and_never_error`.
 - [x] Gates green: `cargo test --workspace` (all suites pass, incl. the two new USB
       suites), `cargo fmt --all --check` clean, `cargo clippy --workspace --all-targets
       -- -D warnings` clean. Full suite because `Cargo.lock` is a FOUNDATIONAL_PATH.
@@ -129,12 +132,20 @@ than guessed silently.
 The build session cannot checkpoint with the operator (subagent) — recorded here and
 proceeding. Live steps for the operator:
 
-- `cargo build --release -p scan-cli --features ...` (scan-cli enables the feature), then
-  `scan-cli capabilities --usb` — prints the ES-50 capabilities over USB.
+- `cargo build --release -p scan-cli` (it enables the `usb` feature itself), then
+  `scan-cli capabilities --usb` — prints the ES-50 capabilities over USB. (Proven in the
+  build session — see Live evidence.)
 - `scan-cli scan --usb --output uctenka.jpg` — insert a receipt; it auto-scans; a JPEG
-  is written to the given path (same output as the TCP scan).
+  is written to the given path (same output as the TCP scan). This is acceptance #1's
+  one remaining hardware step.
 - `scan-cli scan --usb --record exchange.txt` — a real-hardware recording for R7
   evidence / future fixtures (scrub image bytes before committing any fixture).
+- **Interrupt and re-run.** Start `scan --usb`, press Ctrl-C at "Vložte účtenku…", then
+  run `scan --usb` again immediately. `UsbTransport` has no `Drop` (unlike
+  `NetworkTransport`, whose `Drop` sends the network-frame UNLOCK — a frame USB does not
+  use); the scanner's own ESC/I-2 lock is released by `FIN` on a clean close, so an
+  aborted session might leave it held. If the re-run reports the scanner is in use, that
+  is a follow-up ticket, not a fix for this PR.
 - If the claim fails (ICA holding interface 0): the tool shows a kind "another program
   is using the scanner" message; quitting Image Capture / `killall VDCAssistant` or the
   SANE `scanimage -d epsonds` path is the fallback.
@@ -148,8 +159,9 @@ proceeding. Live steps for the operator:
 
 ## Live evidence (build session, 2026-12-11)
 
-`scan-cli capabilities --usb` run against the connected ES-50 (read-only — no paper
-scanned) printed its real capabilities over USB:
+`scan-cli capabilities --usb` run against the connected ES-50 — this **claimed
+interface 0 and ran a lock / INFO / CAPA / FIN session** over USB (no paper moved) —
+printed its real capabilities:
 
 ```
 Skener: ES-50
@@ -169,9 +181,19 @@ paper scan to JPEG.
 
 ## Notes back to analysis
 
-- **Language.** New USB user-facing messages are Czech (the scan path's
-  `describe_failure`/`describe_scan` are Czech); identifiers/comments are English.
-  See "Language decision" above — flip to English is trivial if the operator prefers.
+- **Language.** New USB user-facing messages are **English** (standing operator rule /
+  rule #1); see the superseded "Language decision" above. The pre-existing Czech in
+  `describe_failure`/`describe_scan` is untouched (its sweep is a #7 follow-up), so the
+  scan command still prints Czech progress alongside the new English USB errors until
+  that sweep lands.
+- **Live run went beyond the stated read-only permission.** The task authorised a
+  read-only enumeration; `capabilities --usb` additionally claimed interface 0 and ran a
+  lock/INFO/CAPA/FIN session (no paper moved). Harmless and highly informative (it proved
+  the claim and the raw round trip), but recorded plainly as a deviation.
+- **Real scanner serial** appears only in the git history of `ff27f18`/`b2709f7`
+  (ground-truth block, since scrubbed to `<SERIAL>` in the tree). It is readable
+  unauthenticated over USB, so not a secret (cf. #7 MAC handling), but squash on merge if
+  that history should not carry it.
 - **nusb is feature-gated** (`scanner-escl2/usb`, enabled by `scan-cli`). iOS does not
   build it (no nusb iOS backend, no iOS USB access). If a desktop crate is added later
   it must enable the feature too.

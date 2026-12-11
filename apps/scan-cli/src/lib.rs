@@ -27,7 +27,7 @@ pub use wifi_setup::{
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const OUTPUT_JPEG_QUALITY: u8 = 90;
 
-/// Drives an Epson ESC/I-2 scanner over its Wi-Fi.
+/// Drives an Epson ESC/I-2 scanner over its Wi-Fi or over USB.
 #[derive(Debug, Parser)]
 #[command(name = "scan-cli", version)]
 pub struct Arguments {
@@ -353,26 +353,27 @@ pub fn describe_failure(error: &CommandError) -> String {
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::NoUsbDevice)) => {
-      "Skener není připojený přes USB. Připojte ho kabelem a spusťte příkaz znovu.".to_string()
+      "No scanner is connected over USB. Connect it with the cable and run the command again."
+        .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::SeveralUsbDevices(devices))) => {
       format!(
-        "Přes USB je připojeno víc zařízení Epson ({}). Nechte připojený jen skener, který chcete použít, a spusťte příkaz znovu.",
+        "Several Epson devices are connected over USB ({}). Leave only the scanner you want to use connected and run the command again.",
         devices.join(", ")
       )
     }
     CommandError::Session(SessionError::Transport(
       TransportError::UsbBusy | TransportError::UsbAccessDenied,
     )) => {
-      "Skener právě používá jiný program (nejspíš Digitalizace obrázků). Zavřete ho a spusťte příkaz znovu."
+      "Another program is using the scanner (most likely Image Capture). Close it and run the command again."
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::NoScanInterface)) => {
-      "Připojené zařízení Epson není skener (nemá rozhraní pro skenování). Připojte skener a spusťte příkaz znovu."
+      "The connected Epson device is not a scanner (it has no scanning interface). Connect a scanner and run the command again."
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(_))) => {
-      "Spojení se skenerem přes USB se přerušilo. Zkontrolujte kabel a spusťte příkaz znovu."
+      "The USB connection to the scanner dropped. Check the cable and run the command again."
         .to_string()
     }
     CommandError::Session(SessionError::Scan(scan)) => describe_scan(scan),
@@ -399,10 +400,10 @@ pub fn describe_failure(error: &CommandError) -> String {
         .to_string()
     }
     CommandError::NoConnection => {
-      "Zadejte adresu skeneru, nebo připojte skener přes USB a použijte --usb.".to_string()
+      "Give a scanner address, or connect the scanner over USB and use --usb.".to_string()
     }
     CommandError::ConflictingConnection => {
-      "Zadejte buď adresu skeneru, nebo --usb, ne obojí.".to_string()
+      "Give either a scanner address or --usb, not both.".to_string()
     }
   }
 }
