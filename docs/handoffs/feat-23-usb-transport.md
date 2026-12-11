@@ -895,3 +895,29 @@ untouched — per the caller's standing instruction and because, as in the F1 pa
 remaining hold is the operator's unticked live re-UAT (B2), not a reviewer code concern.
 Relabel/un-draft is the caller's to make once the corrected re-UAT passes and (if its
 recording triggers nothing) the drain follow-up is filed as its own issue.
+
+### Re-UAT outcomes — PASSED (2026-12-11, live ES-50)
+
+Fresh `--release` build (F1 + F2 in). All on USB, no network.
+
+- **F1 Case R1 — PASS.** `scan --usb --resolution 150` errored after the lock was taken
+  ("nenabízí 150 dpi"); the immediate follow-up `scan --usb --output r1.jpg` with no
+  replug acquired the lock and scanned (r1.jpg 2526 × 3504). The pre-fix stuck-lock is
+  gone — F1 confirmed.
+- **F2 — PASS.** A second `scan --usb --output r2.jpg --record` immediately after, no
+  replug, waited through and scanned (r2.jpg 2489 × 3487) instead of dying on BUSY. F2
+  confirmed. (Earlier Case 2 / Case 3 also passed: scan to JPEG, and long-paper 659 mm
+  over USB past the SANE 355 mm ceiling.)
+- **Case 4 zero device — PASS.** With the ES-50 unplugged, `scan --usb` gave the clear
+  "No scanner is connected over USB. Connect it with the cable…" message.
+- **Case 4 several devices — N/A.** Not testable now (only one USB-C cable); the
+  `SeveralUsbDevices` path is unit-tested.
+- **#28 (F3 BUSY-drain) — not settled empirically.** The `--record` capture contained no
+  BUSY exchange (grep for the `BUSY` bytes: none), so the scan ran clean and the escalation
+  trigger (a BUSY reply with `data_length > 0`, or a framing error after a BUSY) did not
+  occur. #28 stays an OPEN hardening follow-up, not a blocker — no trigger observed.
+
+**UAT: passed**
+
+Open follow-ups (none blocking merge): #25 Czech scan-cli sweep, #26 jam→USB wedge
+hardening, #27 Ctrl-C/SIGINT lock leak, #28 command() BUSY data-block drain.
