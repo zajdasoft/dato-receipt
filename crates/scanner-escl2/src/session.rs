@@ -365,7 +365,44 @@ fn check_scan_reply(reply: &Reply) -> Result<(), ScanError> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION};
+  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION, FakeScanner};
+  use crate::recording::{RecordingTransport, parse_recording};
+
+  fn finish_requests(recording: &str) -> usize {
+    let finish = encode_request(Command::Finish, 0);
+    parse_recording(recording)
+      .expect("recording parses")
+      .iter()
+      .filter(|exchange| exchange.request == finish)
+      .count()
+  }
+
+  #[test]
+  fn a_dropped_scanner_sends_a_finish() {
+    let mut recording = Vec::new();
+    let scanner =
+      Scanner::open(RecordingTransport::new(FakeScanner::ds80w(), &mut recording)).expect("opens");
+    drop(scanner);
+
+    let text = String::from_utf8(recording).expect("recording is text");
+    assert_eq!(finish_requests(&text), 1, "a bare drop still releases the lock");
+  }
+
+  #[test]
+  fn a_closed_scanner_sends_exactly_one_finish() {
+    let mut recording = Vec::new();
+    let scanner =
+      Scanner::open(RecordingTransport::new(FakeScanner::ds80w(), &mut recording)).expect("opens");
+    let transport = scanner.close().expect("session closes");
+    drop(transport);
+
+    let text = String::from_utf8(recording).expect("recording is text");
+    assert_eq!(
+      finish_requests(&text),
+      1,
+      "a clean close sends one FIN and the later drop adds none"
+    );
+  }
 
   fn ds80w() -> Capabilities {
     Capabilities::from_tokens(
