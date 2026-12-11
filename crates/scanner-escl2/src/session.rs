@@ -162,12 +162,27 @@ impl<T: Transport> Scanner<T> {
     interval: Duration,
     pause: &mut dyn FnMut(Duration),
   ) -> Result<(), SessionError> {
+    let mut busy_for = Duration::ZERO;
     loop {
-      match self.feeder_state()? {
-        FeederState::Ready => return Ok(()),
-        FeederState::Empty => pause(interval),
-        FeederState::CoverOpen => return Err(ScanError::CoverOpen.into()),
-        FeederState::Other(report) => return Err(ScanError::Scanner(report).into()),
+      match self.feeder_state() {
+        Ok(FeederState::Ready) => return Ok(()),
+        Ok(FeederState::Empty) => {
+          busy_for = Duration::ZERO;
+          pause(interval);
+        }
+        Ok(FeederState::CoverOpen) => return Err(ScanError::CoverOpen.into()),
+        Ok(FeederState::Other(report)) => return Err(ScanError::Scanner(report).into()),
+        // A BUSY status means "not ready, retry", like an empty feeder; retry
+        // it, but give up once it persists past the bound so the operator gets
+        // the clear "scanner is busy" message instead of an endless wait.
+        Err(SessionError::Busy) => {
+          if busy_for >= BUSY_TIMEOUT {
+            return Err(SessionError::Busy);
+          }
+          pause(interval);
+          busy_for = busy_for.saturating_add(interval);
+        }
+        Err(other) => return Err(other),
       }
     }
   }
@@ -460,7 +475,10 @@ mod tests {
     let result = scanner.wait_for_paper(Duration::from_secs(1), &mut |interval| waited += interval);
 
     assert!(matches!(result, Err(SessionError::Busy)), "{result:?}");
-    assert_eq!(waited, BUSY_TIMEOUT, "it waited out the bound, then gave up");
+    assert_eq!(
+      waited, BUSY_TIMEOUT,
+      "it waited out the bound, then gave up"
+    );
   }
 
   fn ds80w() -> Capabilities {
