@@ -383,7 +383,7 @@ pub fn describe_failure(error: &CommandError) -> String {
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::SeveralScanInterfaces(_))) => {
-      "The connected Epson device offers several scanning interfaces and we cannot tell which to use. Connect a single, supported scanner and run the command again."
+      "The connected Epson scanner offers more than one scanning interface and we cannot tell which to use. This model may not be supported yet; please report it so we can add it."
         .to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(_))) => {

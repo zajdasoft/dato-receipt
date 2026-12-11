@@ -153,8 +153,9 @@ pub struct ScanInterface {
 }
 
 /// Picks the ESC/I-2 scan interface: the vendor-class interface that is not the
-/// EPSON Utility and carries both a bulk OUT and a bulk IN endpoint. Errors
-/// when none, or more than one, qualify.
+/// EPSON Utility and carries both a bulk OUT and a bulk IN endpoint.
+/// `NoScanInterface` when none qualify; `SeveralScanInterfaces` when more than
+/// one does.
 pub fn choose_scan_interface(
   interfaces: &[InterfaceLayout],
 ) -> Result<ScanInterface, TransportError> {
