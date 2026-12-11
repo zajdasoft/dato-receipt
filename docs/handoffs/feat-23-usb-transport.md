@@ -506,3 +506,123 @@ Findings:
   consecutive long scans, no replug between) to prove the lock releases, then Case 4
   (zero / several Epson devices → clear error each way). **Operator's to run** (live
   ES-50); PR stays a draft with `status:reviewer-blocked` until then.
+
+## Review (2026-12-11, F1 fix delta `df66868..28beeb0`)
+
+Re-review after the UAT F1 failure and fix. HEAD `28beeb0`, PR #24. Scope of this
+review: the delta only — `crates/scanner-escl2/src/session.rs` (the `Option<T>` +
+`Drop` change and two new unit tests) and this handoff ledger. Verdict: **clean pass
+on the code delta — no blockers, no open security finding.** The hold is now the
+operator's **live re-UAT**, not a reviewer code concern; PR stays a draft and keeps
+`status:reviewer-blocked` (the project's rules name no label transition, and the
+re-UAT Task is unticked — B2), per the caller's standing instruction. See the
+should-fix on the re-UAT procedure below: as written it cannot catch F1.
+
+**Gate (B1–B4)**
+- B1 — Re-ran all gates: `cargo test --workspace` green, **113 passed** across 15
+  suites, incl. the two new FIN tests (`a_dropped_scanner_sends_a_finish`,
+  `a_closed_scanner_sends_exactly_one_finish`); `cargo fmt --all --check` clean;
+  `cargo clippy --workspace --all-targets -- -D warnings` clean both default and
+  `--features scanner-escl2/usb`. Delta touches no FOUNDATIONAL_PATH; full suite run
+  anyway (affected-only is `n/a`).
+- B2 — Status `completed` for the implementer's work; the F1 Task is ticked and maps
+  to `3c71af7` (failing test) + `50bf392` (fix), both on the branch; `28beeb0` is this
+  ledger. No unstated scope — the code diff is confined to `session.rs`. One Task
+  remains unticked by design: the re-UAT (operator-gated) — which is why the ticket is
+  not clear to pass and the draft/`reviewer-blocked` state is correct.
+- B3 — No secret in the delta (a drop-ordering fix plus tests). Clean.
+- B4 — One branch, one PR (#24); no commit to `main`. Clean.
+
+**Project rules (docs/review-rules.md)**
+- R1/R2/R8 — not triggered (no change to receipt lifecycle, journal, upload queue,
+  confirmation or extraction; the change is in the scanner session's teardown).
+- R3 — `crates/receipt-core` untouched; core stays pure. Clean.
+- R4 — hardware still behind the `Transport` trait; the tests use `RecordingTransport`
+  wrapping `FakeScanner`, no real scanner or network in the suite. Clean.
+- R9 — no SANE-derived code; no new hard-coded scanner limits. The FIN release is the
+  ESC/I-2 `Finish` already in the protocol. Clean.
+- R5 — fmt/clippy clean; **no `unwrap`/`expect` added outside `#[cfg(test)]`**. The new
+  `Option<T>` None case is handled with `ok_or_else(disconnected)` (typed error), not a
+  panic; verified `None` is unreachable from the public API (only `close()`'s `.take()`
+  at session.rs:224 produces it, and `close` consumes `self`). Identifiers spelled out
+  (`transport`, `disconnected`). Clean.
+- R6 — no new user-facing text. The reused `TransportError::Io(NotConnected)` maps to
+  the existing `Io(_)` arm (lib.rs:351); irrelevant in practice since the None path is
+  unreachable. Clean.
+- R7 — the delta is a teardown fix; the PR's `capabilities --usb` result stands. The
+  behavioural proof is the live re-UAT (hardware), correctly deferred per PROJECT_NOTES
+  l.32.
+
+**Scrutiny points (caller-requested)**
+1. *"FIN then take()" disarm.* Happy path is exactly one FIN: `close()` sends FIN via
+   `command`, then `take()`s the transport; `self` drops with `None` so `Drop` sends
+   nothing. Any other drop of a locked `Scanner` (the F1 `?` path) finds `Some` and
+   sends one best-effort FIN. Correct — never a *missing* FIN (the lock is always
+   released at least once) and never a double-FIN on the happy path. Narrow exception,
+   see nit: on a `close()` whose FIN `exchange` *succeeds* but whose reply fails to
+   decode or is refused, `close` returns `Err` via `?` before `take()`, so `self` drops
+   with `Some` and FIN is sent a second time. Non-blocking (error path; a re-sent FIN is
+   harmless and arguably the desired retry).
+2. *None-handling.* No panic, no `unwrap`/`expect` outside tests; the unreachable `None`
+   is a typed error. Clean.
+3. *Drop calling `exchange()` best-effort.* Sound in principle. Caveat quantified:
+   `USB_TIMEOUT = 30s` (main.rs:13), so on a genuinely dead/wedged transport the Drop
+   FIN can block up to ~30s per transfer, and on the close-error path it is attempted
+   twice. See should-fix.
+4. *Reuse of `Io(NotConnected)` for the unreachable case.* Acceptable — avoids a new
+   public error variant and the R6 text it would need; the path cannot be reached.
+5. *Do the tests prove exactly-one-FIN?* Yes for the two paths they drive: a bare drop
+   of a locked `Scanner` = 1 FIN, and close-then-drop = 1 FIN (no double-send), both by
+   parsing the recording and counting `Finish` requests. They do **not** drive the real
+   `wait_for_paper` `?` error path or the close-error double-FIN path (see nit).
+
+**Should fix (not blockers)**
+- **The re-UAT as written cannot catch F1.** The re-UAT Task says "Case 3 twice in a
+  row, two consecutive long scans, no replug." Two *successful* scans each release the
+  lock through `close()` — which worked before `50bf392` too (F1 was only the error
+  path; this handoff's own F1 note, l.481, confirms "clean sequential successful scans
+  are fine"). So that procedure passes with or without the fix and proves nothing.
+  F1 is only exercised by an **error-path exit** (a mid-session feeder error, not Ctrl-C
+  — `Drop` does not run on SIGINT) **followed by a run with no replug** that must get the
+  lock. `wait_for_paper` (session.rs:156) loops forever on an empty feeder, so "insert
+  nothing" will not trigger it; a jam/`FeederState::Other` or the transient `Refused`/
+  `Busy` does. Note the interaction with #26: a real jam can also wedge the USB bus
+  (pipe error), which would stop the Drop FIN from going out — so the demonstration
+  needs an error exit on a *still-alive* transport. Cite: B1 (coverage for the fixed
+  behaviour), PROJECT_NOTES l.32 (hardware behaviour verified in UAT).
+- **SIGINT leak has no tracking ticket.** Notes-back flags that Ctrl-C still leaks the
+  lock (Rust runs no `Drop` on SIGINT) and calls it "its own ticket," but no issue
+  number is given and none in the repo covers it (#26 is the jam→wedge hardening, #25
+  is the Czech sweep). Recognized debt must be tracked, not grandfathered — create a
+  ticket. Cite: reviewer recognized-debt rule.
+- **Drop FIN latency on a dead transport.** With `USB_TIMEOUT = 30s`, a wedged transport
+  makes the Drop FIN block up to ~30s per transfer (write then read), and on the
+  close-error path it is retried, so the tool can appear to hang for up to ~1 min before
+  exiting. Only on an already-failed session, and overlaps #26's wedge scenario — but in
+  the accounting/box flow a visible minute-long hang is poor UX; consider a shorter
+  teardown timeout for the best-effort FIN. Cite: R6 (the user experience of a failure).
+
+**Nits (optional)**
+- Close-error double-FIN (scrutiny point 1): untested and harmless; worth a one-line
+  doc note on `close`/`Drop` that a failed `close` still triggers the Drop FIN.
+- The two new tests prove the two happy paths but do not drive the actual `?` error path
+  or the close-error path; a test that drops a `Scanner` mid-`wait_for_paper`-style error
+  would bind the fix to the real F1 scenario.
+- `disconnected()`'s `Io(NotConnected)` renders via the generic `Io(_)` arm; immaterial
+  while unreachable, but a dedicated phrasing would read better if the state ever becomes
+  reachable.
+
+**Looks good** — the `Option<T>` guard is the right minimal shape: exactly one FIN on a
+clean close, one best-effort FIN on any other drop, no `unsafe`, no new public error
+variant, no API change. Being at the transport-agnostic `Scanner` level, it closes the
+identical latent leak on the TCP/Wi-Fi path too, with `Drop` ordering sending the ESC/I-2
+FIN before `NetworkTransport`'s own UNLOCK. The fix itself is clean; the remaining risk
+is entirely in whether the live re-UAT actually exercises it.
+
+**Label/draft decision.** Left `status:reviewer-blocked` and the PR a draft, PR body
+untouched. The project's review rules name no label transition, and on a clean *code*
+pass the normal `status:ready-for-uat` + un-draft would signal "done, go merge after
+UAT" — wrong here, because F1 was a live failure and only the operator's re-UAT can
+confirm the fix. The hold now belongs to UAT, not the reviewer; the label's literal
+meaning lags that. Relabel/un-draft is the caller's to make once the re-UAT (corrected
+per the should-fix above) passes.
