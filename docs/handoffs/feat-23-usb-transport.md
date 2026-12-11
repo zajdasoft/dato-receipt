@@ -732,6 +732,13 @@ degrades to a clear error (not an infinite hang) if BUSY persists.
     `SessionError::Busy`).
 - [ ] Re-UAT (operator): the F1 Case R1 above, then a scan immediately after a prior
   scan/capabilities with no replug — must now wait through the BUSY and scan, not die.
+  Run that second step with `--record` to a scratch file (works with `--usb`), e.g.
+  `scan --usb --output r2.jpg --record $TMPDIR/busy.rec` — keep the recording in scratch,
+  do NOT commit it (image bytes). It settles the F3 question: an agent then reads the
+  BUSY `STAT` reply header for `data_length`. ESCALATION: if a BUSY reply announces
+  `data_length > 0`, or a scan dies with an "unexpected reply"/framing error right after
+  a BUSY, F3 (#28) becomes a blocker on #24 (the F2 retry is defeated). A recording with
+  no BUSY settles nothing — rerun until a BUSY is captured.
 
 **F2 hardware observation (operator, 2026-12-11):** on paper insert the ES-50 auto-feeds
 ("Vtažení papíru po vložení: ano") — it pulls the sheet in slightly and holds it, ready,
