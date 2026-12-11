@@ -211,3 +211,4 @@ paper scan to JPEG.
 - `ff27f18` test: failing integration tests for USB transport (#23) + nusb optional feature + handoff
 - `b2709f7` feat(scanner-escl2): UsbTransport over the vendor bulk interface (#23)
 - `00646d9` feat(scan-cli): scan and capabilities over USB with --usb (#23)
+- `f8d0073` refactor(scan-cli): English USB messages; spell out abbreviations (#23)
