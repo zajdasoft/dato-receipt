@@ -16,11 +16,6 @@ struct DoneView: View {
         outcome
         Spacer(minLength: 0)
 
-        if viewModel.photoFailed {
-          Text("photo.failed")
-            .font(Typography.caption)
-            .foregroundStyle(Theme.attention)
-        }
         Button {
           Task { await viewModel.captureAnother() }
         } label: {

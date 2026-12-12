@@ -388,3 +388,58 @@ fn a_scanner_that_stays_busy_is_reported_busy() {
     result.err()
   );
 }
+
+/// What a BUSY reply might carry in a data block (#28): whether the ES-50
+/// or the DS-80W ever announce one is not recorded yet.
+const BUSY_DATA: &[u8] = b"#nrdBUSY#---";
+
+#[test]
+fn a_busy_status_carrying_data_is_drained_and_the_wait_goes_on() {
+  let page = scanned_page(
+    pixels(MAXIMUM_WIDTH, RESOLUTION),
+    100,
+    100,
+    &Paper::Straight {
+      width: 100,
+      height: 100,
+    },
+    100,
+  );
+  let fake = FakeScanner::ds80w()
+    .with_empty_polls(1)
+    .with_busy("STAT", 2)
+    .with_busy_data(BUSY_DATA)
+    .with_page(page);
+  let mut scanner = Scanner::open(fake)
+    .expect("scanner opens")
+    .with_busy_retry(no_wait(3));
+  let capabilities = scanner.capabilities().expect("capabilities are read");
+  let mut pauses = 0;
+
+  let waited = scanner.wait_for_paper(Duration::ZERO, &mut |_| pauses += 1);
+  let scanned = scanner.scan(&capabilities, &settings());
+
+  assert!(waited.is_ok(), "{waited:?}");
+  assert_eq!(pauses, 3, "one empty poll, two busy ones");
+  assert!(scanned.is_ok(), "{:?}", scanned.err());
+}
+
+#[test]
+fn a_busy_reply_carrying_data_is_drained_before_it_is_sent_again() {
+  let fake = FakeScanner::ds80w()
+    .with_busy("INFO", 2)
+    .with_busy_data(BUSY_DATA);
+  let mut scanner = Scanner::open(fake)
+    .expect("scanner opens")
+    .with_busy_retry(no_wait(3));
+
+  let capabilities = scanner.capabilities();
+
+  assert_eq!(
+    capabilities
+      .ok()
+      .and_then(|capabilities| capabilities.product),
+    Some("DS-80W".to_string()),
+    "the reply after the busy ones reads cleanly"
+  );
+}

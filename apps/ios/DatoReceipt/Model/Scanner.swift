@@ -15,8 +15,6 @@ enum ScannerConnection: Hashable, Sendable {
   case connected
   case searching
   case notConnected
-  /// This build cannot talk to the scanner yet.
-  case notYetSupported
 }
 
 /// What the scanner is doing for the scan in progress.
@@ -35,6 +33,8 @@ enum ScanProblem: Error, Hashable, Sendable {
   case connectionLost
   /// Another device holds the scanner.
   case busy
+  /// The scanner itself stayed busy after every retry.
+  case stillBusy
   case noPaper
   case paperJam
   case coverOpen

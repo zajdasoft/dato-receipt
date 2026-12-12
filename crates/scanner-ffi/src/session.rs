@@ -1,11 +1,15 @@
 //! One scan session as the app drives it: open, wait for paper (cancellable,
 //! reconnecting when the connection breaks), scan one receipt, finish. Every
 //! call blocks; the app runs them off its main thread and may call `cancel`
-//! from any thread meanwhile.
+//! from any thread meanwhile. Connecting is cancellable too: the TCP connect
+//! runs on a helper thread the session stops waiting for, and the scanner's
+//! welcome, lock and capabilities are cut by shutting the connection down.
 
 use std::collections::VecDeque;
 use std::io::Write;
+use std::net::Shutdown;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -38,10 +42,39 @@ struct OpenScanner {
   capabilities: Capabilities,
 }
 
+/// Cuts a connection from another thread: every blocked read and write on it
+/// fails at once (`shutdown(Both)` on the socket).
+pub type Interrupt = Box<dyn Fn() + Send>;
+
+/// Turns a connection into a transport; over the network, reads the
+/// scanner's welcome and sends the frame-level lock.
+pub type Greeting = Box<dyn FnOnce() -> Result<Box<dyn Transport + Send>, ScannerProblem> + Send>;
+
+/// A connection just made, before the scanner is greeted.
+pub struct Connection {
+  pub interrupt: Interrupt,
+  pub greeting: Greeting,
+}
+
+impl Connection {
+  /// A connection over `transport` that needs no greeting and has nothing to cut
+  /// (fake scanners in tests).
+  pub fn ready(transport: Box<dyn Transport + Send>) -> Self {
+    Connection {
+      interrupt: Box::new(|| {}),
+      greeting: Box::new(move || Ok(transport)),
+    }
+  }
+}
+
+/// Makes one connection (the TCP connect). Runs on a helper thread, which the
+/// session stops waiting for when cancelled.
+pub type Connect = Box<dyn FnOnce() -> Result<Connection, ScannerProblem> + Send>;
+
 enum Source {
   Address(String),
-  /// One transport per connection, in order (fake scanners in tests).
-  Transports(VecDeque<Box<dyn Transport + Send>>),
+  /// One connection per call, in order (fake scanners in tests).
+  Connections(VecDeque<Connect>),
 }
 
 /// A receipt cut to the paper: a gray JPEG and its size in pixels.
@@ -61,6 +94,8 @@ pub struct ScanSession {
   product: Mutex<Option<String>>,
   recording: SharedRecording,
   cancelled: AtomicBool,
+  /// Set only while the scanner is being greeted, locked and asked what it can do.
+  interrupt: Mutex<Option<Interrupt>>,
   poll_interval: Duration,
   settings: ScanSettings,
 }
@@ -73,6 +108,7 @@ impl ScanSession {
       product: Mutex::new(None),
       recording: SharedRecording::default(),
       cancelled: AtomicBool::new(false),
+      interrupt: Mutex::new(None),
       poll_interval,
       settings: ScanSettings::default(),
     })
@@ -99,39 +135,78 @@ impl ScanSession {
     transports: Vec<Box<dyn Transport + Send>>,
     poll_interval: Duration,
   ) -> Result<Arc<Self>, ScannerProblem> {
-    let session = ScanSession::with_source(Source::Transports(transports.into()), poll_interval);
+    let connectors = transports
+      .into_iter()
+      .map(|transport| -> Connect { Box::new(move || Ok(Connection::ready(transport))) })
+      .collect();
+    ScanSession::over_connectors(connectors, poll_interval)
+  }
+
+  /// Opens a session with the first of `connectors`; each reconnection
+  /// takes the next one.
+  pub fn over_connectors(
+    connectors: Vec<Connect>,
+    poll_interval: Duration,
+  ) -> Result<Arc<Self>, ScannerProblem> {
+    let session = ScanSession::with_source(Source::Connections(connectors.into()), poll_interval);
     session.open()?;
     Ok(session)
   }
 
-  fn transport(&self) -> Result<Box<dyn Transport + Send>, ScannerProblem> {
-    let mut source = lock(&self.source);
-    match &mut *source {
-      Source::Transports(transports) => {
-        transports
+  /// Makes the next connection on a helper thread and waits for it, giving up
+  /// on cancel; an abandoned attempt ends within its connect timeout and drops
+  /// its socket.
+  fn connection(&self) -> Result<Connection, ScannerProblem> {
+    let connect = match &mut *lock(&self.source) {
+      Source::Connections(connectors) => {
+        connectors
           .pop_front()
           .ok_or_else(|| ScannerProblem::NotReachable {
             detail: "no more connections".to_string(),
-          })
+          })?
       }
-      Source::Address(address) => {
-        let not_reachable = |error: &dyn std::fmt::Display| ScannerProblem::NotReachable {
-          detail: format!("{address}: {error}"),
-        };
-        let stream = connect(address, CONNECT_TIMEOUT).map_err(|error| not_reachable(&error))?;
-        stream
-          .set_read_timeout(Some(REPLY_TIMEOUT))
-          .and_then(|()| stream.set_write_timeout(Some(REPLY_TIMEOUT)))
-          .map_err(|error| not_reachable(&error))?;
-        let transport = NetworkTransport::open(stream).map_err(|error| not_reachable(&error))?;
-        Ok(Box::new(transport))
+      Source::Address(address) => network_connection(address.clone()),
+    };
+    let (sender, receiver) = mpsc::channel();
+    std::thread::Builder::new()
+      .name("scanner-connect".to_string())
+      .spawn(move || {
+        let _ = sender.send(connect());
+      })
+      .map_err(|error| ScannerProblem::NotReachable {
+        detail: format!("connecting: {error}"),
+      })?;
+    loop {
+      if self.cancelled() {
+        return Err(ScannerProblem::Cancelled);
+      }
+      match receiver.recv_timeout(self.poll_interval) {
+        Ok(connection) => return connection,
+        Err(RecvTimeoutError::Timeout) => {}
+        Err(RecvTimeoutError::Disconnected) => {
+          return Err(ScannerProblem::NotReachable {
+            detail: "the connection attempt ended without an answer".to_string(),
+          });
+        }
       }
     }
   }
 
-  /// Connects, locks the scanner and reads what it can do.
+  /// Connects, locks the scanner and reads what it can do. `cancel` cuts the
+  /// connection while this runs.
   fn connect_scanner(&self) -> Result<OpenScanner, ScannerProblem> {
-    let transport = RecordingTransport::new(self.transport()?, self.recording.clone());
+    let connection = self.connection()?;
+    self.arm(connection.interrupt);
+    let greeted = self.greet(connection.greeting);
+    *lock(&self.interrupt) = None;
+    match greeted {
+      Err(_) if self.cancelled() => Err(ScannerProblem::Cancelled),
+      greeted => greeted,
+    }
+  }
+
+  fn greet(&self, greeting: Greeting) -> Result<OpenScanner, ScannerProblem> {
+    let transport = RecordingTransport::new(greeting()?, self.recording.clone());
     let mut scanner = Scanner::open(transport)?;
     let capabilities = scanner.capabilities()?;
     *lock(&self.product) = capabilities.product.clone();
@@ -140,6 +215,15 @@ impl ScanSession {
       scanner,
       capabilities,
     })
+  }
+
+  /// Keeps `interrupt` for `cancel`; a cancel that came first cuts at once.
+  fn arm(&self, interrupt: Interrupt) {
+    let mut armed = lock(&self.interrupt);
+    if self.cancelled() {
+      interrupt();
+    }
+    *armed = Some(interrupt);
   }
 
   fn cancelled(&self) -> bool {
@@ -217,7 +301,10 @@ impl ScanSession {
         Ok(FeederState::Other(detail)) => return Err(ScannerProblem::ScannerReport { detail }),
         Err(ScannerProblem::ConnectionLost { detail }) if reconnects < RECONNECT_ATTEMPTS => {
           reconnects += 1;
-          *open = None;
+          // The connection is lost: no FIN, which could block on a dead read.
+          if let Some(lost) = open.take() {
+            lost.scanner.abandon();
+          }
           self.note(&format!(
             "connection lost ({detail}); reconnecting, attempt {reconnects} of {RECONNECT_ATTEMPTS}"
           ));
@@ -230,7 +317,10 @@ impl ScanSession {
             Err(problem) => self.note(&format!("reconnecting: {problem}")),
           }
         }
-        Err(problem) => return Err(problem),
+        Err(problem) => {
+          abandon_if_lost(&mut open, &problem);
+          return Err(problem);
+        }
       }
     }
   }
@@ -241,8 +331,15 @@ impl ScanSession {
       return Err(ScannerProblem::Cancelled);
     }
     let mut open = lock(&self.open);
-    let open = open.as_mut().ok_or(ScannerProblem::NotOpen)?;
-    let page = open.scanner.scan(&open.capabilities, &self.settings)?;
+    let current = open.as_mut().ok_or(ScannerProblem::NotOpen)?;
+    let page = match current.scanner.scan(&current.capabilities, &self.settings) {
+      Ok(page) => page,
+      Err(error) => {
+        let problem = ScannerProblem::from(error);
+        abandon_if_lost(&mut open, &problem);
+        return Err(problem);
+      }
+    };
     let receipt = crop_to_paper(&decode_page(&page)?);
     Ok(ScannedReceipt {
       jpeg: encode_jpeg(&receipt)?,
@@ -260,15 +357,47 @@ impl ScanSession {
     }
   }
 
-  /// Makes a waiting `wait_for_paper` return `Cancelled` within one poll.
+  /// Makes a waiting `wait_for_paper` return `Cancelled` within one poll,
+  /// and cuts a connection still being made or greeted.
   pub fn cancel(&self) {
     self.cancelled.store(true, Ordering::SeqCst);
+    if let Some(interrupt) = lock(&self.interrupt).as_ref() {
+      interrupt();
+    }
   }
 
   /// Every exchange of this session so far, image bytes left out.
   pub fn recording(&self) -> String {
     self.recording.text_without_images()
   }
+}
+
+/// The TCP connect to `address`; the greeting reads the scanner's welcome and
+/// locks it, and the interrupt shuts the socket down.
+fn network_connection(address: String) -> Connect {
+  Box::new(move || {
+    let not_reachable = |error: &dyn std::fmt::Display| ScannerProblem::NotReachable {
+      detail: format!("{address}: {error}"),
+    };
+    let stream = connect(&address, CONNECT_TIMEOUT).map_err(|error| not_reachable(&error))?;
+    stream
+      .set_read_timeout(Some(REPLY_TIMEOUT))
+      .and_then(|()| stream.set_write_timeout(Some(REPLY_TIMEOUT)))
+      .map_err(|error| not_reachable(&error))?;
+    let socket = stream.try_clone().map_err(|error| not_reachable(&error))?;
+    Ok(Connection {
+      interrupt: Box::new(move || {
+        let _ = socket.shutdown(Shutdown::Both);
+      }),
+      greeting: Box::new(move || {
+        let transport =
+          NetworkTransport::open(stream).map_err(|error| ScannerProblem::NotReachable {
+            detail: format!("{address}: {error}"),
+          })?;
+        Ok(Box::new(transport) as Box<dyn Transport + Send>)
+      }),
+    })
+  })
 }
 
 fn encode_jpeg(image: &GrayImage) -> Result<Vec<u8>, ScannerProblem> {
@@ -284,6 +413,16 @@ fn encode_jpeg(image: &GrayImage) -> Result<Vec<u8>, ScannerProblem> {
       detail: error.to_string(),
     })?;
   Ok(jpeg)
+}
+
+/// Gives up a session whose connection is lost, so `finish` sends no FIN
+/// that could block on a dead read.
+fn abandon_if_lost(open: &mut Option<OpenScanner>, problem: &ScannerProblem) {
+  if matches!(problem, ScannerProblem::ConnectionLost { .. })
+    && let Some(lost) = open.take()
+  {
+    lost.scanner.abandon();
+  }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

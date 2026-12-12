@@ -3,10 +3,11 @@
 The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
 describe the purchase, save it as a PDF on the phone and in the storage the
 user chooses. The screens are in `docs/ui/mobile/`. On the phone the app uses
-the DS-80W over its Wi-Fi or the camera (VisionKit document scanner), keeps
-the history and PDFs in Application Support, and stores each PDF with a
-storage provider: OneDrive (Microsoft Graph) or a folder on the phone. The UI
-tests run on the sample services (`--sample-services`).
+the camera (VisionKit document scanner), scans with the DS-80W over its Wi-Fi
+through the Rust bridge, keeps the history and PDFs in Application Support, and
+stores each PDF with a storage provider: OneDrive (Microsoft Graph) or a folder
+on the phone. The UI tests run on the sample services (`--sample-services`),
+and so does the app that hosts the unit tests: no test reaches the network.
 
 ## Where things are
 

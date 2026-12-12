@@ -3,6 +3,23 @@ import XCTest
 
 @MainActor
 final class SampleServicesTests: XCTestCase {
+  func testTheUnitTestHostRunsOnTheSampleServicesSoNoTestTouchesTheNetwork() {
+    let process = ProcessInfo.processInfo
+
+    XCTAssertEqual(
+      ServiceChoice(arguments: process.arguments, environment: process.environment),
+      .sample(offline: false)
+    )
+  }
+
+  func testTheAppOnAPhoneRunsOnTheRealServices() {
+    XCTAssertEqual(ServiceChoice(arguments: ["DatoReceipt"], environment: [:]), .live)
+    XCTAssertEqual(
+      ServiceChoice(arguments: ["DatoReceipt", LaunchArgument.sampleServices, LaunchArgument.sampleOffline], environment: [:]),
+      .sample(offline: true)
+    )
+  }
+
   func testTheSampleScannerReturnsAPageOnceFedPaper() async throws {
     let scanner = SampleScanner(now: { TestData.saturdayEvening })
     let scan = Task { try await scanner.scan() }

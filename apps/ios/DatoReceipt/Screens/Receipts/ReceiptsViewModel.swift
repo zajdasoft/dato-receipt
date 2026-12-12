@@ -61,14 +61,7 @@ final class ReceiptsViewModel {
       return LocalizedStringResource("receipts.scanner.searching")
     case .notConnected:
       return LocalizedStringResource("receipts.scanner.notConnected")
-    case .notYetSupported:
-      return LocalizedStringResource("receipts.scanner.notYetSupported")
     }
-  }
-
-  /// The scan button is disabled while the build cannot talk to the scanner.
-  var canScan: Bool {
-    scanner.connection != .notYetSupported
   }
 
   /// Asks the remote store about pending uploads every few seconds while the list shows.
@@ -88,9 +81,6 @@ final class ReceiptsViewModel {
   }
 
   func scan() {
-    guard canScan else {
-      return
-    }
     navigation.show(.scan(.newReceipt))
   }
 

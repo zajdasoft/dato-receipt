@@ -9,6 +9,6 @@ mod session;
 pub use address::{scanner_address, scanner_is_reachable};
 pub use diagnostics::leave_out_images;
 pub use problem::ScannerProblem;
-pub use session::{ScanSession, ScannedReceipt};
+pub use session::{Connect, Connection, Greeting, Interrupt, ScanSession, ScannedReceipt};
 
 uniffi::setup_scaffolding!();

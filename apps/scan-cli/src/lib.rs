@@ -2,18 +2,18 @@
 //! they run against a fake scanner in tests.
 
 use std::io::Write;
-use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use clap::{ArgGroup, Parser, Subcommand};
 use image::ImageEncoder;
 use scanner_escl2::{
-  Alignment, Capabilities, DEFAULT_PORT, ImageError, Resolutions, ScanError, ScanSettings, Scanner,
-  SessionError, Size, TransferFormat, Transport, TransportError, crop_to_paper, decode_page,
-  scan_parameters,
+  Alignment, Capabilities, ImageError, Resolutions, ScanError, ScanSettings, Scanner, SessionError,
+  Size, TransferFormat, Transport, TransportError, crop_to_paper, decode_page, scan_parameters,
 };
 use thiserror::Error;
+
+pub use scanner_escl2::scanner_address;
 
 pub mod enpc;
 pub mod wifi_setup;
@@ -145,19 +145,6 @@ pub fn check_record_allowed(command: &Command, record: Option<&Path>) -> Result<
     return Err(CommandError::RecordingNotForWifiSetup);
   }
   Ok(())
-}
-
-/// Adds the scanner's port to an address that has none.
-pub fn scanner_address(address: &str) -> String {
-  if address.parse::<SocketAddr>().is_ok() {
-    return address.to_string();
-  }
-  match address.parse::<IpAddr>() {
-    Ok(IpAddr::V6(ip)) => format!("[{ip}]:{DEFAULT_PORT}"),
-    Ok(IpAddr::V4(ip)) => format!("{ip}:{DEFAULT_PORT}"),
-    Err(_) if address.contains(':') => address.to_string(),
-    Err(_) => format!("{address}:{DEFAULT_PORT}"),
-  }
 }
 
 /// Reads the scanner's capabilities and prints them to `output`.
@@ -344,9 +331,11 @@ fn or_unknown(text: String) -> String {
 pub fn describe_failure(error: &CommandError) -> String {
   match error {
     CommandError::Session(SessionError::Transport(TransportError::Refused))
-    | CommandError::Session(SessionError::LockRefused)
-    | CommandError::Session(SessionError::Busy) => {
+    | CommandError::Session(SessionError::LockRefused) => {
       "Skener teď používá jiné zařízení. Až skončí, spusťte příkaz znovu.".to_string()
+    }
+    CommandError::Session(SessionError::Busy) => {
+      "Skener je teď zaneprázdněný. Počkejte chvíli a spusťte příkaz znovu.".to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::Io(_))) => {
       "Skener neodpovídá. Zkontrolujte, že je zapnutý a že je počítač připojený k jeho Wi-Fi, a spusťte příkaz znovu."
@@ -500,6 +489,16 @@ mod tests {
 
     assert!(text.contains("Skener: neuvedeno"), "{text}");
     assert!(text.contains("Podavač: skener žádný nehlásí"), "{text}");
+  }
+
+  #[test]
+  fn a_scanner_that_stays_busy_is_not_blamed_on_another_device() {
+    let busy = describe_failure(&CommandError::Session(SessionError::Busy));
+    let in_use = describe_failure(&CommandError::Session(SessionError::LockRefused));
+
+    assert!(!busy.contains("jiné zařízení"), "{busy}");
+    assert!(busy.contains("zaneprázdněný"), "{busy}");
+    assert!(in_use.contains("jiné zařízení"), "{in_use}");
   }
 
   #[test]

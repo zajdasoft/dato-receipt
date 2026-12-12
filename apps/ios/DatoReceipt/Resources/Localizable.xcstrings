@@ -341,23 +341,6 @@
         }
       }
     },
-    "detail.retakePhoto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit znovu"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take it again"
-          }
-        }
-      }
-    },
     "done.backToReceipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,23 +371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved"
-          }
-        }
-      }
-    },
-    "done.photographAnother" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit další"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photograph another"
           }
         }
       }
@@ -660,23 +626,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanner not reachable · join its DIRECT-… Wi-Fi"
-          }
-        }
-      }
-    },
-    "receipts.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
           }
         }
       }
@@ -1055,6 +1004,23 @@
         }
       }
     },
+    "scan.problem.stillBusy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener je teď zaneprázdněný. Chvíli počkej a klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner is busy right now. Wait a moment and tap Try again."
+          }
+        }
+      }
+    },
     "scan.retry" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1425,23 +1391,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not reachable"
-          }
-        }
-      }
-    },
-    "settings.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
           }
         }
       }
