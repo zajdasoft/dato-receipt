@@ -102,11 +102,12 @@ final class ReceiptLibrary {
     return try await storeAndUpload(updated, replacing: existing.remoteFile)
   }
 
-  /// Deletes the receipt from the phone at once, and every file it had from
-  /// its storage: now, or (offline, signed out) once the provider can. The
-  /// remote deletes are queued in the store before the receipt goes, so a
-  /// restart in between loses none. Files of a provider this build does not
-  /// have, or that cannot delete, stay where they are.
+  /// Deletes the receipt from the phone at once; every file it had in its
+  /// storage is queued and goes on the next `refreshUploads()`, so Odstranit
+  /// never waits for the storage. The remote deletes are queued in the store
+  /// before the receipt goes, so a restart in between loses none. Files of a
+  /// provider this build does not have, or that cannot delete, stay where
+  /// they are.
   func delete(id: Receipt.ID) async throws {
     let receipt = try existingReceipt(id: id)
     let remoteFiles = ([receipt.remoteFile] + receipt.supersededRemoteFiles).filter { file in
@@ -124,7 +125,6 @@ final class ReceiptLibrary {
       }
       throw error
     }
-    await runPendingRemoteDeletes()
   }
 
   /// Runs the queued remote deletes, then asks the storage about every
@@ -137,7 +137,8 @@ final class ReceiptLibrary {
   }
 
   /// Asks the storage about one receipt and records the answer; uploads the
-  /// PDF again when the provider does not have the file.
+  /// PDF again when the provider does not have the file. `nil` once the
+  /// receipt is gone.
   func refreshUpload(of id: Receipt.ID) async -> Receipt? {
     guard let receipt = store.receipt(id: id) else {
       return nil
@@ -151,7 +152,11 @@ final class ReceiptLibrary {
       || receipt.supersededRemoteFiles.contains { storage.provider(id: $0.providerId) != nil }
   }
 
-  private func refresh(_ receipt: Receipt) async -> Receipt {
+  /// Saves the answer only onto the record it was asked for: a receipt
+  /// deleted meanwhile stays deleted, and one corrected, rescanned or
+  /// refreshed by another path meanwhile keeps that newer record (the next
+  /// refresh asks about it).
+  private func refresh(_ receipt: Receipt) async -> Receipt? {
     var updated = receipt
     if let provider = storage.provider(id: receipt.remoteFile.providerId) {
       if receipt.remoteMayHoldOlderVersion == true {
@@ -174,6 +179,12 @@ final class ReceiptLibrary {
       }
     }
     await removeSupersededFiles(of: &updated)
+    guard let current = store.receipt(id: receipt.id) else {
+      return nil
+    }
+    guard current == receipt else {
+      return current
+    }
     if updated != receipt {
       try? await store.save(updated)
     }
