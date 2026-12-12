@@ -57,7 +57,7 @@ Round 2 of the review (§ Review (2026-12-12, round 2)) passed clean with S7 and
 - [x] S7b: FIN on drop is a single best-effort attempt, not BusyRetry (`crates/scanner-escl2/src/session.rs` ~349-355) — test — `d214f5b`
 - [x] S7c: a connection lost during `scan()` or after the last reconnect is abandoned, so `finish()` does not send FIN to a dead connection (`crates/scanner-ffi/src/session.rs` ~218, ~236, ~260-263) — fake with a timeout — `e40e0d4`
 - [x] Nits: commit log hash for `7a3911d`; strike the stale paragraphs (former lines 108, 140-142); PR body `## What changed` up to date (`abandon`, BUSY wait decided) — this commit; PR body edited 2026-12-12
-- [ ] CI green
+- [x] CI green — on `7b2ae05`: Rust run 48999600640 success (https://github.com/zajdasoft/dato-receipt/actions/runs/48999600640); iOS run 48999600637 success (https://github.com/zajdasoft/dato-receipt/actions/runs/48999600637)
 
 ## Resolution (2026-12-12)
 
@@ -114,7 +114,8 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Review 
 - `8836c40` chore(handoff): #14 round-2 findings to fix
 - `d214f5b` fix(scanner-escl2): FIN on drop is one best-effort attempt, without busy retries
 - `e40e0d4` fix(scanner-ffi): a connection lost during the scan or after the last reconnect gets no FIN
-- chore(handoff): #14 round-2 fixes, S7a stopped, CI pending (this commit)
+- `7b2ae05` chore(handoff): #14 round-2 fixes, S7a stopped, CI pending
+- chore(handoff): #14 round-2 CI green (this commit)
 
 UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`, `d8c3599` — see § UAT.
 
@@ -161,6 +162,7 @@ UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`
 - **S7b** (`d214f5b`): `Drop` sends FIN through `command_once`, one attempt without `BusyRetry`. RED observed: `a_dropped_scanner_tries_its_finish_once_even_when_busy` counted 4 FINs (1 + 3 retries) before the change and 1 after. `close` keeps `BusyRetry` and the existing drop tests stay green.
 - **S7c** (`e40e0d4`): `abandon_if_lost` in the bridge gives up the session when `scan()` or the end of `wait_for_paper` (after the last reconnect) reports `ConnectionLost`, so `finish()` sends no FIN to a dead connection. RED observed: `a_connection_lost_during_the_scan_gets_no_finish` and `a_connection_lost_after_the_last_reconnect_gets_no_finish` each counted 1 FIN before the change and 0 after. `TimedOutConnection` gained a `dead_read` field: the earlier tests keep 2 s and the new ones use 20 ms.
 - **S7a**: stopped, see Questions.
+- Verified locally on `7b2ae05`: fmt, clippy -D warnings, `cargo test --workspace` 151 passed. The two reachability tests were rerun outside the sandbox.
 
 ## Notes back to analysis
 
