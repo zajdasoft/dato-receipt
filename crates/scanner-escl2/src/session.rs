@@ -144,8 +144,8 @@ impl Default for BusyRetry {
 
 /// A locked session with one scanner. The lock is released by `Finish`,
 /// which `close` sends; if the session is dropped without a clean `close`
-/// (an error on the scan path), `Drop` still sends `Finish` best-effort so
-/// the scanner is not left locked until a power cycle.
+/// (an error on the scan path), `Drop` still sends `Finish` once, best-effort,
+/// so the scanner is not left locked until a power cycle.
 pub struct Scanner<T: Transport> {
   transport: Option<T>,
   busy_retry: BusyRetry,
@@ -348,9 +348,10 @@ impl<T: Transport> Scanner<T> {
 
 impl<T: Transport> Drop for Scanner<T> {
   fn drop(&mut self) {
-    // A clean close took the transport; otherwise release the lock best-effort.
+    // A clean close took the transport; otherwise release the lock with one
+    // best-effort FIN, without busy retries, so a drop never waits long.
     if self.transport.is_some() {
-      let _ = self.command(Command::Finish, None);
+      let _ = self.command_once(Command::Finish, None);
     }
   }
 }
@@ -503,6 +504,28 @@ mod tests {
       finish_requests(&text),
       1,
       "a clean close sends one FIN and the later drop adds none"
+    );
+  }
+
+  #[test]
+  fn a_dropped_scanner_tries_its_finish_once_even_when_busy() {
+    let mut recording = Vec::new();
+    let scanner = Scanner::open(RecordingTransport::new(
+      FakeScanner::ds80w().with_busy("FIN ", usize::MAX),
+      &mut recording,
+    ))
+    .expect("opens")
+    .with_busy_retry(BusyRetry {
+      attempts: 3,
+      interval: Duration::ZERO,
+    });
+    drop(scanner);
+
+    let text = String::from_utf8(recording).expect("recording is text");
+    assert_eq!(
+      finish_requests(&text),
+      1,
+      "the drop's FIN is best effort: one attempt, no busy retries"
     );
   }
 
