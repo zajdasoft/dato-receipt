@@ -24,6 +24,9 @@ struct ReceiptsView: View {
     .task {
       await viewModel.keepUploadsFresh()
     }
+    .task {
+      await viewModel.keepScannerStatusFresh()
+    }
   }
 
   private var header: some View {
@@ -48,7 +51,6 @@ struct ReceiptsView: View {
       ) {
         viewModel.scan()
       }
-      .disabled(!viewModel.canScan)
       .accessibilityIdentifier(AccessibilityIdentifier.Receipts.scan)
 
       Button {

@@ -45,15 +45,16 @@ final class ReceiptsViewModelTests: XCTestCase {
     XCTAssertEqual(subject.viewModel.scannerState.key, "receipts.scanner.notConnected")
   }
 
-  func testWhileTheScannerIsNotSupportedScanIsDisabledAndSaysComingSoon() {
+  func testTheListAsksWhetherTheScannerAnswers() async throws {
     let subject = makeSubject()
-    subject.scanner.connection = .notYetSupported
 
-    subject.viewModel.scan()
+    let refresh = Task { await subject.viewModel.keepScannerStatusFresh() }
+    while subject.scanner.connectionChecks == 0 {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    refresh.cancel()
 
-    XCTAssertFalse(subject.viewModel.canScan)
-    XCTAssertEqual(subject.viewModel.scannerState.key, "receipts.scanner.notYetSupported")
-    XCTAssertTrue(subject.navigation.calls.isEmpty)
+    XCTAssertGreaterThanOrEqual(subject.scanner.connectionChecks, 1)
   }
 
   func testScanningOpensTheScanScreen() {

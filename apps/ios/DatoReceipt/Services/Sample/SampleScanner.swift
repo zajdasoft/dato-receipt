@@ -7,6 +7,9 @@ import Observation
 final class SampleScanner: ScannerService, SamplePaperFeeding {
   private(set) var device: ScannerDevice?
   private(set) var connection: ScannerConnection
+  private(set) var activity: ScannerActivity = .idle
+  private(set) var address = "192.168.223.1"
+  let diagnostics: ScannerDiagnostics? = nil
   @ObservationIgnored private var waitingScan: CheckedContinuation<ScannedPage, any Error>?
   @ObservationIgnored private let now: () -> Date
 
@@ -21,7 +24,9 @@ final class SampleScanner: ScannerService, SamplePaperFeeding {
   }
 
   func scan() async throws -> ScannedPage {
-    try await withTaskCancellationHandler {
+    activity = .waitingForPaper
+    defer { activity = .idle }
+    return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
         waitingScan?.resume(throwing: CancellationError())
         waitingScan = continuation
@@ -30,6 +35,15 @@ final class SampleScanner: ScannerService, SamplePaperFeeding {
       Task { @MainActor in
         self.cancelWaitingScan()
       }
+    }
+  }
+
+  func checkConnection() async {}
+
+  func changeAddress(_ address: String) {
+    let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !trimmed.isEmpty {
+      self.address = trimmed
     }
   }
 

@@ -8,34 +8,25 @@ import Observation
 @Observable
 final class DoneViewModel {
   private(set) var outcome: UploadOutcome
-  private(set) var photoFailed = false
 
   private let saved: SavedReceipt
   private let library: ReceiptLibrary
-  private let scanner: any ScannerService
-  private let camera: any CameraCapture
   private let navigation: any AppNavigation
 
   init(
     saved: SavedReceipt,
     library: ReceiptLibrary,
-    scanner: any ScannerService,
-    camera: any CameraCapture,
     navigation: any AppNavigation
   ) {
     self.saved = saved
     self.library = library
-    self.scanner = scanner
-    self.camera = camera
     self.navigation = navigation
     outcome = saved.outcome
   }
 
-  /// "Naskenovat další", or "Vyfotit další" while the build cannot scan.
+  /// "Naskenovat další".
   var captureAnotherTitle: LocalizedStringResource {
-    scanner.connection == .notYetSupported
-      ? LocalizedStringResource("done.photographAnother")
-      : LocalizedStringResource("done.scanAnother")
+    LocalizedStringResource("done.scanAnother")
   }
 
   /// Whether the paper may go in the bin: only when confirmed stored remotely too.
@@ -92,18 +83,7 @@ final class DoneViewModel {
   }
 
   func captureAnother() async {
-    guard scanner.connection == .notYetSupported else {
-      navigation.startOver(with: .scan(.newReceipt))
-      return
-    }
-    photoFailed = false
-    do {
-      if let page = try await camera.capturePhoto() {
-        navigation.startOver(with: .review(page, .newReceipt))
-      }
-    } catch {
-      photoFailed = true
-    }
+    navigation.startOver(with: .scan(.newReceipt))
   }
 
   func backToReceipts() {

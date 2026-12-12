@@ -31,13 +31,6 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
-  func testAScannerNotYetSupportedSaysComingSoon() {
-    let scanner = FakeScanner()
-    scanner.connection = .notYetSupported
-
-    XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notYetSupported")
-  }
-
   func testWithoutAFolderSettingsOfferToChooseOne() {
     let remoteStore = FakeRemoteStore()
     remoteStore.folderName = nil
@@ -65,5 +58,41 @@ final class SettingsViewModelTests: XCTestCase {
 
     viewModel.folderChosen(nil)
     XCTAssertTrue(viewModel.folderFailed)
+  }
+
+  func testTheScannerAddressCanBeChanged() async {
+    let scanner = FakeScanner()
+    let viewModel = makeViewModel(scanner: scanner)
+    XCTAssertEqual(viewModel.addressDraft, "192.168.223.1")
+
+    viewModel.addressDraft = "10.0.0.9"
+    await viewModel.saveAddress()
+
+    XCTAssertEqual(scanner.address, "10.0.0.9")
+    XCTAssertEqual(scanner.connectionChecks, 1)
+  }
+
+  func testWithoutAScanThereIsNothingToShare() {
+    let viewModel = makeViewModel()
+
+    XCTAssertNil(viewModel.diagnosticsFile)
+    XCTAssertEqual(viewModel.diagnosticsSummary.key, "settings.diagnostics.none")
+  }
+
+  func testAnUnfinishedScanCanBeShared() {
+    let scanner = FakeScanner()
+    let file = URL(fileURLWithPath: "/tmp/scanner-diagnostics.txt")
+    scanner.diagnostics = ScannerDiagnostics(file: file, recordedAt: TestData.saturdayEvening, outcome: .problem(.paperJam))
+    let viewModel = makeViewModel(scanner: scanner)
+
+    XCTAssertEqual(viewModel.diagnosticsFile, file)
+    XCTAssertEqual(viewModel.diagnosticsSummary.key, "settings.diagnostics.unfinished %@")
+  }
+
+  func testTheNotReachableStateIsShown() {
+    let scanner = FakeScanner()
+    scanner.connection = .notConnected
+
+    XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notConnected")
   }
 }

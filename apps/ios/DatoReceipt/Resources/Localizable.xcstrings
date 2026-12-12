@@ -341,23 +341,6 @@
         }
       }
     },
-    "detail.retakePhoto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit znovu"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take it again"
-          }
-        }
-      }
-    },
     "done.backToReceipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,23 +371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved"
-          }
-        }
-      }
-    },
-    "done.photographAnother" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit další"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photograph another"
           }
         }
       }
@@ -670,30 +636,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skener není připojený"
+            "value" : "Skener nedostupný · připoj Wi-Fi DIRECT-…"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner is not connected"
-          }
-        }
-      }
-    },
-    "receipts.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
+            "value" : "Scanner not reachable · join its DIRECT-… Wi-Fi"
           }
         }
       }
@@ -902,23 +851,6 @@
         }
       }
     },
-    "scan.failed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sken se nepovedl. Vytáhni účtenku a vlož ji znovu."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That scan didn't work out. Take the receipt out and put it in again."
-          }
-        }
-      }
-    },
     "scan.illustration" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -953,6 +885,176 @@
         }
       }
     },
+    "scan.problem.busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener teď používá jiné zařízení. Ukonči skenování tam a klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another device is using the scanner. Finish scanning there and tap Try again."
+          }
+        }
+      }
+    },
+    "scan.problem.cancelledOnScanner" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skenování se zastavilo na skeneru. Klepni na Zkusit znovu a vlož účtenku."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning was stopped on the scanner. Tap Try again and put the receipt in."
+          }
+        }
+      }
+    },
+    "scan.problem.connectionLost" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spojení se skenerem se přerušilo. Zkontroluj, že je telefon pořád na Wi-Fi skeneru DIRECT-…, a klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection to the scanner dropped. Check the phone is still on the scanner's DIRECT-… Wi-Fi and tap Try again."
+          }
+        }
+      }
+    },
+    "scan.problem.coverOpen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener má otevřený kryt. Zavři ho, klepni na Zkusit znovu a vlož účtenku."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner's cover is open. Close it, tap Try again and put the receipt in."
+          }
+        }
+      }
+    },
+    "scan.problem.noPaper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener účtenku nechytil. Klepni na Zkusit znovu a vlož ji rovně, dokud ucítíš, že ji skener táhne."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner didn't catch the receipt. Tap Try again and put it in straight, until you feel the scanner pull it."
+          }
+        }
+      }
+    },
+    "scan.problem.notReachable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener neodpovídá. Zapni ho a v Nastavení iPhonu → Wi-Fi vyber síť skeneru DIRECT-…. Pak klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner isn't answering. Switch it on, then in the iPhone's Settings → Wi-Fi pick the scanner's DIRECT-… network. Then tap Try again."
+          }
+        }
+      }
+    },
+    "scan.problem.other" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenhle sken se nepodařilo dokončit. Vypni a zapni skener a klepni na Zkusit znovu. Když se to opakuje, pošli záznam z Nastavení → Diagnostika skeneru."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This scan couldn't be finished. Switch the scanner off and on and tap Try again. If it keeps happening, send the record from Settings → Scanner diagnostics."
+          }
+        }
+      }
+    },
+    "scan.problem.paperJam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účtenka se zasekla. Opatrně ji vytáhni a narovnej, klepni na Zkusit znovu a vlož ji znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The receipt got stuck. Pull it out gently and straighten it, tap Try again and put it in again."
+          }
+        }
+      }
+    },
+    "scan.problem.stillBusy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener je teď zaneprázdněný. Chvíli počkej a klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner is busy right now. Wait a moment and tap Try again."
+          }
+        }
+      }
+    },
+    "scan.retry" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zkusit znovu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
     "scan.sampleInsert" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -966,6 +1068,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Show what happens after inserting"
+          }
+        }
+      }
+    },
+    "scan.state.connecting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Připojuji se ke skeneru…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting to the scanner…"
+          }
+        }
+      }
+    },
+    "scan.state.scanning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skenuji…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanning…"
           }
         }
       }
@@ -1010,13 +1146,149 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Telefon je připojený k Wi-Fi skeneru jen po dobu skenu. Mobilní data běží dál."
+            "value" : "Telefon musí být připojený k Wi-Fi skeneru DIRECT-… (Nastavení iPhonu → Wi-Fi)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The phone joins the scanner's Wi-Fi only while scanning. Mobile data keeps working."
+            "value" : "The phone has to be on the scanner's DIRECT-… Wi-Fi (iPhone Settings → Wi-Fi)."
+          }
+        }
+      }
+    },
+    "settings.diagnostics.cancelled %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zrušeno %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled %@"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.earlier %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poslední skenování %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last scan %@"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.heading" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostika skeneru"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanner diagnostics"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Záznam komunikace se skenerem, bez obrázků účtenek. Pošli ho, když skenování nejde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A record of the talk with the scanner, without receipt images. Send it when scanning doesn't work."
+          }
+        }
+      }
+    },
+    "settings.diagnostics.none" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zatím žádné skenování"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No scans yet"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.scanned %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naskenováno %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scanned %@"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sdílet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "settings.diagnostics.unfinished %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nedokončeno %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not finished %@"
           }
         }
       }
@@ -1123,6 +1395,40 @@
         }
       }
     },
+    "settings.scanner.address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresa"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Address"
+          }
+        }
+      }
+    },
+    "settings.scanner.addressHint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na Wi-Fi DIRECT-… skeneru obvykle 192.168.223.1"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usually 192.168.223.1 on the scanner's DIRECT-… Wi-Fi"
+          }
+        }
+      }
+    },
     "settings.scanner.connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1197,30 +1503,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nepřipojen"
+            "value" : "Nedostupný"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not connected"
-          }
-        }
-      }
-    },
-    "settings.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
+            "value" : "Not reachable"
           }
         }
       }

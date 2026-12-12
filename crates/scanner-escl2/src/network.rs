@@ -2,13 +2,28 @@
 //! that starts with `IS`, as the DS-80W behaves on its Wi-Fi Direct network.
 
 use std::io::{Read, Write};
-use std::net::{TcpStream, ToSocketAddrs};
+use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 use crate::transport::{Transport, TransportError};
 
 /// The TCP port the scanner listens on.
 pub const DEFAULT_PORT: u16 = 1865;
+
+/// Adds the scanner's port to an address that has none; surrounding spaces
+/// (from a typed address) are dropped.
+pub fn scanner_address(address: &str) -> String {
+  let address = address.trim();
+  if address.parse::<SocketAddr>().is_ok() {
+    return address.to_string();
+  }
+  match address.parse::<IpAddr>() {
+    Ok(IpAddr::V6(ip)) => format!("[{ip}]:{DEFAULT_PORT}"),
+    Ok(IpAddr::V4(ip)) => format!("{ip}:{DEFAULT_PORT}"),
+    Err(_) if address.contains(':') => address.to_string(),
+    Err(_) => format!("{address}:{DEFAULT_PORT}"),
+  }
+}
 
 const FRAME_HEADER_LENGTH: usize = 12;
 const DATA_HEADER_LENGTH: u32 = 8;
@@ -117,15 +132,19 @@ impl<S: Read + Write> NetworkTransport<S> {
 }
 
 impl<S: Read + Write> Transport for NetworkTransport<S> {
+  /// The scanner answers every passthrough frame with a frame, an empty one
+  /// when no reply is expected (a request block announcing parameters); it is
+  /// read here so the next reply belongs to the next request.
   fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
     self
       .stream
       .write_all(&encode_passthrough(request, reply_length)?)?;
     self.stream.flush()?;
+    let reply = self.read_frame()?;
     if reply_length == 0 {
       return Ok(Vec::new());
     }
-    self.read_frame()
+    Ok(reply)
   }
 }
 
@@ -142,6 +161,14 @@ impl<S: Read + Write> Drop for NetworkTransport<S> {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn the_scanner_port_is_added_to_an_address_without_one() {
+    assert_eq!(scanner_address(" 192.168.223.1 "), "192.168.223.1:1865");
+    assert_eq!(scanner_address("10.0.0.5:9000"), "10.0.0.5:9000");
+    assert_eq!(scanner_address("fe80::1"), "[fe80::1]:1865");
+    assert_eq!(scanner_address("scanner.local"), "scanner.local:1865");
+  }
 
   #[test]
   fn a_frame_header_starts_with_is_and_carries_the_length() {

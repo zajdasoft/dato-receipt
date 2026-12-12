@@ -15,17 +15,72 @@ final class CaptureViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.replaceCurrent(.review(page, .newReceipt))])
   }
 
-  func testAFailedScanIsReportedAndTheScannerWaitsAgain() async {
+  func testAFailedScanStopsAndSaysWhatHappened() async {
     let scanner = FakeScanner()
-    let page = TestData.scan()
-    scanner.results = [.failure(FakeFailure.unavailable), .success(page)]
+    scanner.results = [.failure(ScanProblem.paperJam), .success(TestData.scan())]
     let navigation = RecordingNavigation()
     let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation)
 
     await viewModel.waitForPaper()
 
     XCTAssertTrue(viewModel.scanFailed)
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.paperJam")
+    XCTAssertEqual(scanner.results.count, 1, "the screen must not start another scan on its own")
+    XCTAssertTrue(navigation.calls.isEmpty)
+  }
+
+  func testAScannerThatStaysBusySaysSoAndDoesNotBlameAnotherDevice() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(ScanProblem.stillBusy)]
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
+
+    await viewModel.waitForPaper()
+
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.stillBusy")
+    let czech = LocalizationCatalog.text(forKey: "scan.problem.stillBusy", language: "cs") ?? ""
+    let english = LocalizationCatalog.text(forKey: "scan.problem.stillBusy", language: "en") ?? ""
+    XCTAssertTrue(czech.contains("zaneprázdněný"), czech)
+    XCTAssertFalse(czech.contains("jiné zařízení"), czech)
+    XCTAssertTrue(english.contains("busy"), english)
+    XCTAssertFalse(english.contains("Another device"), english)
+  }
+
+  func testTryingAgainClearsTheProblemAndScansAgain() async {
+    let scanner = FakeScanner()
+    let page = TestData.scan()
+    scanner.results = [.failure(ScanProblem.notReachable), .success(page)]
+    let navigation = RecordingNavigation()
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: navigation)
+    await viewModel.waitForPaper()
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.notReachable")
+
+    viewModel.retry()
+    XCTAssertNil(viewModel.problem)
+    XCTAssertEqual(viewModel.attempt, 1)
+    await viewModel.waitForPaper()
+
     XCTAssertEqual(navigation.calls, [.replaceCurrent(.review(page, .newReceipt))])
+  }
+
+  func testAnUnexpectedProblemAsksToRestartTheScannerAndPointsToTheDiagnostics() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(FakeFailure.unavailable)]
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
+
+    await viewModel.waitForPaper()
+
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.other")
+  }
+
+  func testTheStateFollowsTheScanner() {
+    let scanner = FakeScanner()
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
+
+    XCTAssertEqual(viewModel.stateText.key, "scan.waitingForPaper")
+    scanner.activity = .connecting
+    XCTAssertEqual(viewModel.stateText.key, "scan.state.connecting")
+    scanner.activity = .scanning
+    XCTAssertEqual(viewModel.stateText.key, "scan.state.scanning")
   }
 
   func testTheSampleShortcutShowsOnlyWithASampleScanner() {

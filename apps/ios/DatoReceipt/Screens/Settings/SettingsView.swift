@@ -3,7 +3,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Screen 7 · Nastavení (`docs/ui/mobile/Settings.dc.html`). Rows without
-/// behaviour in this build (another scanner, signing out) are left out.
+/// behaviour in this build (another scanner, signing out) are left out; the
+/// scanner address and Diagnostika skeneru are added for the DS-80W (#14).
 struct SettingsView: View {
   @State private var viewModel: SettingsViewModel
 
@@ -24,6 +25,7 @@ struct SettingsView: View {
           .accessibilityAddTraits(.isHeader)
 
         scannerGroup
+        diagnosticsGroup
         oneDriveGroup
 
         Spacer(minLength: 0)
@@ -36,6 +38,9 @@ struct SettingsView: View {
       .screenPadding()
     }
     .screenStyle()
+    .task {
+      await viewModel.keepScannerStatusFresh()
+    }
     .fileImporter(isPresented: $viewModel.isChoosingFolder, allowedContentTypes: [.folder]) { result in
       viewModel.folderChosen(try? result.get())
     }
@@ -44,12 +49,46 @@ struct SettingsView: View {
   private var scannerGroup: some View {
     VStack(spacing: Spacing.tight) {
       SectionHeading(Text("settings.scanner.heading"))
-      ListRow(title: scannerTitle, subtitle: Text("settings.scanner.connection")) {
-        ScannerStateChip(
-          Text(viewModel.scannerStatus),
-          indicator: viewModel.scannerConnection.indicator,
-          placement: .inline
-        )
+      VStack(spacing: 0) {
+        ListRow(title: scannerTitle, subtitle: Text("settings.scanner.connection")) {
+          ScannerStateChip(
+            Text(viewModel.scannerStatus),
+            indicator: viewModel.scannerConnection.indicator,
+            placement: .inline
+          )
+        }
+        CardDivider()
+        ListRow(title: Text("settings.scanner.address"), subtitle: Text("settings.scanner.addressHint")) {
+          TextField(text: $viewModel.addressDraft, prompt: Text(verbatim: "192.168.223.1")) {
+            Text("settings.scanner.address")
+          }
+          .font(Typography.body)
+          .multilineTextAlignment(.trailing)
+          .keyboardType(.numbersAndPunctuation)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .submitLabel(.done)
+          .onSubmit {
+            Task { await viewModel.saveAddress() }
+          }
+          .accessibilityIdentifier(AccessibilityIdentifier.Settings.scannerAddress)
+        }
+      }
+      .card()
+    }
+  }
+
+  private var diagnosticsGroup: some View {
+    VStack(alignment: .leading, spacing: Spacing.tight) {
+      SectionHeading(Text("settings.diagnostics.heading"))
+      ListRow(title: Text(viewModel.diagnosticsSummary), subtitle: Text("settings.diagnostics.hint")) {
+        if let file = viewModel.diagnosticsFile {
+          ShareLink(item: file) {
+            Text("settings.diagnostics.share")
+          }
+          .buttonStyle(InlineButtonStyle())
+          .accessibilityIdentifier(AccessibilityIdentifier.Settings.shareDiagnostics)
+        }
       }
       .card()
     }

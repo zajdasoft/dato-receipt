@@ -6,10 +6,23 @@ protocol ScannerService: AnyObject {
   /// The scanner the phone is set up with, if any.
   var device: ScannerDevice? { get }
   var connection: ScannerConnection { get }
+  /// What the scan in progress is doing; `.idle` between scans.
+  var activity: ScannerActivity { get }
+  /// The scanner's address on its Wi-Fi, e.g. `192.168.223.1`.
+  var address: String { get }
+  /// The recording of the latest scan sessions, once there is one.
+  var diagnostics: ScannerDiagnostics? { get }
 
-  /// Waits until paper is inserted and returns the scanned page. Throws
-  /// `CancellationError` when the calling task is cancelled.
+  /// Waits until paper is inserted and returns the scanned page. Throws a
+  /// `ScanProblem` when the scanner cannot scan, and `CancellationError`
+  /// when the calling task is cancelled.
   func scan() async throws -> ScannedPage
+
+  /// Asks whether the scanner answers at its address and updates `connection`.
+  func checkConnection() async
+
+  /// Uses `address` from now on, also after the app restarts.
+  func changeAddress(_ address: String)
 }
 
 /// A sample scanner that the user can feed with pretend paper. Only sample

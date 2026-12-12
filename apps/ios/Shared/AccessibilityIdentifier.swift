@@ -16,6 +16,8 @@ enum AccessibilityIdentifier {
     static let cancel = "scan.cancel"
     static let sampleInsert = "scan.sampleInsert"
     static let scanFailed = "scan.scanFailed"
+    static let state = "scan.state"
+    static let retry = "scan.retry"
   }
 
   enum Review {
@@ -52,6 +54,8 @@ enum AccessibilityIdentifier {
     static let back = "settings.back"
     static let version = "settings.version"
     static let chooseFolder = "settings.chooseFolder"
+    static let scannerAddress = "settings.scannerAddress"
+    static let shareDiagnostics = "settings.shareDiagnostics"
   }
 }
 

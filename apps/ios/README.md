@@ -4,15 +4,19 @@ The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
 describe the purchase, save it as a PDF on the phone and on OneDrive. The
 screens are in `docs/ui/mobile/`. On the phone the app uses the camera
 (VisionKit document scanner), keeps the history and PDFs in Application
-Support, and writes to a OneDrive folder the user picks in Files; the DS-80W
-scanner is not supported yet ("Připravujeme"). The UI tests run on the sample
-services (`--sample-services`).
+Support, writes to a OneDrive folder the user picks in Files, and scans with
+the DS-80W over its Wi-Fi through the Rust bridge. The UI tests run on the
+sample services (`--sample-services`), and so does the app that hosts the unit
+tests: no test reaches the network.
 
 ## Where things are
 
 ```
 apps/ios/
 ├── project.yml              XcodeGen spec; the .xcodeproj is generated, never committed
+├── scripts/                 build-scanner-ffi.sh: the scanner bridge, run before xcodegen (Mac, Rust)
+├── ScannerBridge/           generated, never committed: ScannerFFI.xcframework (Rust, device +
+│                            simulator) and Generated/ (UniFFI Swift bindings, C header, module map)
 ├── DesignSystem/            framework: look only, no app logic, a #Preview per file
 │   ├── Tokens/              Palette (light + dark hex), Theme (colours), Typography, Layout (spacing, radii, sizes)
 │   ├── Components/          buttons, back link, round icon button, card, list row, status badge,
@@ -29,7 +33,8 @@ apps/ios/
 │   ├── Services/Library/    ReceiptLibrary: save, re-scan, correct, delete — the receipt rules over the services
 │   ├── Services/FileNaming/ ReceiptFileNameBuilder: YYYY-MM-DD_HH-MM_<description>.pdf in Účtenky/<year>/<month>
 │   ├── Services/Storage/    FileReceiptStore: index.json + one PDF per receipt, atomic writes
-│   ├── Services/Scanner/    ComingSoonScanner: the scanner of this build ("Připravujeme")
+│   ├── Services/Scanner/    NetworkScanner (the DS-80W: sessions, address, diagnostics) over
+│   │                        ScannerLink; BridgeScannerLink is the only file that sees the bridge
 │   ├── Services/Sample/     sample implementations, wired only in App/
 │   ├── Platform/            device implementations: DocumentCamera (VisionKit), ImagePDFComposer,
 │   │                        FolderRemoteStore (OneDrive via a Files folder, security-scoped bookmark)
@@ -56,12 +61,13 @@ how something is stored or talked to, a service (and its fake in
 client is a new type conforming to the protocol (in `Platform/` when it needs a
 device framework), swapped in `App/`.
 
-Build and test on a Mac with Xcode 26 and XcodeGen (App Store Connect accepts
-only builds made with the iOS 26 SDK or later; the deployment target stays
-iOS 17):
+Build and test on a Mac with Xcode 26, XcodeGen and Rust (rustup; App Store
+Connect accepts only builds made with the iOS 26 SDK or later; the deployment
+target stays iOS 17):
 
 ```sh
 cd apps/ios
+scripts/build-scanner-ffi.sh
 xcodegen generate
 xcodebuild test -project DatoReceipt.xcodeproj -scheme DatoReceipt \
   -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO \
@@ -73,10 +79,16 @@ with the simulator switched to dark (`xcrun simctl ui booted appearance dark`)
 and `-only-testing:` in place of `-skip-testing:`; `ios.yml` does both passes.
 
 Without a Mac, `.github/workflows/ios.yml` does the same on every pull request
-that touches `apps/ios` and uploads the screenshots as the `ios-screenshots`
-artifact.
+that touches `apps/ios`, `crates/` or the Cargo manifest, and uploads the
+screenshots as the `ios-screenshots` artifact.
 
-Shared logic will come from `crates/receipt-core` through UniFFI bindings.
+## Scanner diagnostics
+
+Every scan session is recorded (protocol bytes in hex, image data left out,
+outcome and technical cause in a header) into
+`Caches/ScannerDiagnostics/scanner-diagnostics.txt`, newest session first, up
+to about 2 MB. Nastavení → Diagnostika skeneru shares it through the share
+sheet.
 
 ## TestFlight
 

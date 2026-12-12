@@ -3,6 +3,23 @@ import XCTest
 
 @MainActor
 final class SampleServicesTests: XCTestCase {
+  func testTheUnitTestHostRunsOnTheSampleServicesSoNoTestTouchesTheNetwork() {
+    let process = ProcessInfo.processInfo
+
+    XCTAssertEqual(
+      ServiceChoice(arguments: process.arguments, environment: process.environment),
+      .sample(offline: false)
+    )
+  }
+
+  func testTheAppOnAPhoneRunsOnTheRealServices() {
+    XCTAssertEqual(ServiceChoice(arguments: ["DatoReceipt"], environment: [:]), .live)
+    XCTAssertEqual(
+      ServiceChoice(arguments: ["DatoReceipt", LaunchArgument.sampleServices, LaunchArgument.sampleOffline], environment: [:]),
+      .sample(offline: true)
+    )
+  }
+
   func testTheSampleScannerReturnsAPageOnceFedPaper() async throws {
     let scanner = SampleScanner(now: { TestData.saturdayEvening })
     let scan = Task { try await scanner.scan() }
@@ -41,16 +58,14 @@ final class SampleServicesTests: XCTestCase {
     XCTAssertEqual(offline, .pending)
   }
 
-  func testTheComingSoonScannerNeverScans() async {
-    let scanner = ComingSoonScanner()
+  func testTheSampleScannerKeepsAnEditedAddress() {
+    let scanner = SampleScanner()
 
-    XCTAssertEqual(scanner.connection, .notYetSupported)
-    do {
-      _ = try await scanner.scan()
-      XCTFail("the scanner is not supported yet")
-    } catch {
-      XCTAssertNotNil(error as? ScannerError)
-    }
+    scanner.changeAddress(" 10.0.0.9 ")
+    scanner.changeAddress("")
+
+    XCTAssertEqual(scanner.address, "10.0.0.9")
+    XCTAssertNil(scanner.diagnostics)
   }
 
   func testTheSampleHistoryIsTheDesignsThreeReceiptsNewestFirst() {

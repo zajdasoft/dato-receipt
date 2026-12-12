@@ -1,11 +1,14 @@
 import Foundation
 import Observation
 
-/// Screen 2 · Skenování: waits for paper; the scan starts on its own.
+/// Screen 2 · Skenování: waits for paper; the scan starts on its own. After a
+/// problem it stops and says what happened until the user tries again.
 @MainActor
 @Observable
 final class ScanViewModel {
-  private(set) var scanFailed = false
+  private(set) var problem: ScanProblem?
+  /// Counts "Zkusit znovu"; the screen starts a new scan whenever it changes.
+  private(set) var attempt = 0
 
   private let target: CaptureTarget
   private let scanner: any ScannerService
@@ -29,21 +32,39 @@ final class ScanViewModel {
     samplePaper != nil
   }
 
-  /// Waits for paper until a page arrives or the screen goes away. A failed
-  /// scan is reported and the scanner waits for the paper again.
+  var activity: ScannerActivity {
+    scanner.activity
+  }
+
+  /// "Skener čeká na papír", "Skenuji…".
+  var stateText: LocalizedStringResource {
+    scanner.activity.label
+  }
+
+  var scanFailed: Bool {
+    problem != nil
+  }
+
+  /// One scan: waits for paper and opens the legibility check, or stops with
+  /// the problem. Nothing starts again until `retry()`.
   func waitForPaper() async {
-    while !Task.isCancelled {
-      do {
-        let page = try await scanner.scan()
-        navigation.replaceCurrent(with: .review(page, target))
-        return
-      } catch is CancellationError {
-        return
-      } catch {
-        scanFailed = true
-        try? await Task.sleep(for: .seconds(1))
-      }
+    problem = nil
+    do {
+      let page = try await scanner.scan()
+      navigation.replaceCurrent(with: .review(page, target))
+    } catch is CancellationError {
+      return
+    } catch let problem as ScanProblem {
+      self.problem = problem
+    } catch {
+      problem = .unreadable
     }
+  }
+
+  /// "Zkusit znovu": clears the problem and lets the screen scan again.
+  func retry() {
+    problem = nil
+    attempt += 1
   }
 
   func feedSamplePaper() {

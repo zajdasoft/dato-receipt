@@ -26,3 +26,5 @@ apps/ios/*.xcodeproj/
 apps/ios/build/
 xcuserdata/
 DerivedData/
+# The scanner bridge for iOS, built by apps/ios/scripts/build-scanner-ffi.sh
+apps/ios/ScannerBridge/

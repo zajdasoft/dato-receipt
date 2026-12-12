@@ -35,8 +35,9 @@ pub enum TransportError {
 /// transport wraps each exchange in its frame; a USB transport would not.
 pub trait Transport {
   /// Sends `request` (which may be empty, to only read) and returns the
-  /// reply of up to `reply_length` bytes; nothing is read when
-  /// `reply_length` is zero.
+  /// reply of up to `reply_length` bytes; nothing is returned when
+  /// `reply_length` is zero (the network transport still consumes the
+  /// scanner's empty answer frame).
   fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError>;
 }
 

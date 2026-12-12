@@ -1,0 +1,44 @@
+//! Where the scanner is and whether it answers there.
+
+use std::net::{TcpStream, ToSocketAddrs};
+use std::time::Duration;
+
+pub use scanner_escl2::scanner_address;
+
+/// Opens a TCP connection to the scanner within `timeout`.
+pub(crate) fn connect(address: &str, timeout: Duration) -> std::io::Result<TcpStream> {
+  let mut last_error = None;
+  for socket_address in scanner_address(address).to_socket_addrs()? {
+    match TcpStream::connect_timeout(&socket_address, timeout) {
+      Ok(stream) => return Ok(stream),
+      Err(error) => last_error = Some(error),
+    }
+  }
+  Err(last_error.unwrap_or_else(|| {
+    std::io::Error::new(
+      std::io::ErrorKind::NotFound,
+      format!("{address} resolves to no address"),
+    )
+  }))
+}
+
+/// Whether the scanner accepts a connection at `address` within the timeout.
+/// The connection is closed at once, before any scanner message.
+#[uniffi::export]
+pub fn scanner_is_reachable(address: String, timeout_milliseconds: u32) -> bool {
+  connect(
+    &address,
+    Duration::from_millis(u64::from(timeout_milliseconds)),
+  )
+  .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn an_ipv6_address_gets_brackets_and_the_port() {
+    assert_eq!(scanner_address("fe80::1"), "[fe80::1]:1865");
+  }
+}

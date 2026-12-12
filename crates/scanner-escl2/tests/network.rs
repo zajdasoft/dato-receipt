@@ -91,6 +91,26 @@ fn an_exchange_is_framed_with_the_payload_and_the_expected_reply_size() {
 }
 
 #[test]
+fn the_empty_answer_to_a_request_without_reply_is_read_so_replies_stay_in_step() {
+  let mut incoming = frame([0x80, 0x00], &[0, 0, 0, 0, 0]);
+  incoming.extend(frame([0xA1, 0x00], &[0x06]));
+  incoming.extend(frame([0xA0, 0x00], &[]));
+  incoming.extend(frame([0xA0, 0x00], b"PARAx0000000"));
+  let (stream, _) = stream(incoming);
+  let mut transport = NetworkTransport::open(stream).expect("scanner accepts the lock");
+
+  let announced = transport
+    .exchange(b"PARAx0000004", 0)
+    .expect("the empty answer is read");
+  let reply = transport
+    .exchange(b"#ADF", 12)
+    .expect("the reply to the parameters arrives");
+
+  assert!(announced.is_empty());
+  assert_eq!(reply, b"PARAx0000000");
+}
+
+#[test]
 fn a_reply_that_is_not_a_scanner_frame_is_refused() {
   let mut incoming = frame([0x80, 0x00], &[0, 0, 0, 0, 0]);
   incoming.extend(frame([0xA1, 0x00], &[0x06]));

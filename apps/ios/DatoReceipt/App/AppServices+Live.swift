@@ -1,9 +1,9 @@
 import Foundation
 
 extension AppServices {
-  /// The services of the real app: the VisionKit camera, PDFs and history in
-  /// Application Support, OneDrive through a folder chosen in Files. The
-  /// scanner is not supported yet ("Připravujeme").
+  /// The services of the real app: the DS-80W over its Wi-Fi, the VisionKit
+  /// camera, PDFs and history in Application Support, OneDrive through a
+  /// folder chosen in Files.
   static func live(appVersion: String) -> AppServices {
     let fileNaming = ReceiptFileNameBuilder()
     let remoteStore = FolderRemoteStore()
@@ -14,13 +14,27 @@ extension AppServices {
       fileNaming: fileNaming
     )
     return AppServices(
-      scanner: ComingSoonScanner(),
+      scanner: scanner(appVersion: appVersion),
       samplePaper: nil,
       camera: DocumentCamera(),
       remoteStore: remoteStore,
       fileNaming: fileNaming,
       library: library,
       dateFormatter: ReceiptDateFormatter(),
+      appVersion: appVersion
+    )
+  }
+
+  /// The DS-80W through the Rust protocol; its diagnostics live in Caches,
+  /// scanned images in the temporary folder like the camera's.
+  private static func scanner(appVersion: String) -> NetworkScanner {
+    let fileManager = FileManager.default
+    let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fileManager.temporaryDirectory
+    return NetworkScanner(
+      link: BridgeScannerLink(),
+      settings: .standard,
+      diagnosticsFolder: caches.appendingPathComponent("ScannerDiagnostics", isDirectory: true),
+      capturesFolder: fileManager.temporaryDirectory.appendingPathComponent("Captures", isDirectory: true),
       appVersion: appVersion
     )
   }

@@ -93,6 +93,17 @@ jobs:
           brew install xcodegen
           xcodegen --version
 
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios-scanner-ffi
+
+      - name: Build the scanner bridge (XCFramework and Swift bindings)
+        run: scripts/build-scanner-ffi.sh
+
       - name: Generate the Xcode project
         run: xcodegen generate
 
@@ -159,6 +170,12 @@ jobs:
             exit 1
           fi
           [ -f "$(dirname "$plist")/Assets.car" ]
+          local_network=$(/usr/libexec/PlistBuddy -c 'Print :NSLocalNetworkUsageDescription' "$plist")
+          echo "NSLocalNetworkUsageDescription=$local_network"
+          if [ ! -d "$(dirname "$plist")/Frameworks/ScannerBridge.framework" ]; then
+            echo "::error title=Scanner bridge::ScannerBridge.framework is not embedded in the app."
+            exit 1
+          fi
 
       - name: Export and upload
         run: |
