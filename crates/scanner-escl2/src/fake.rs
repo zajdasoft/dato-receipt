@@ -37,7 +37,6 @@ pub struct FakeScanner {
   information: String,
   capabilities: String,
   empty_polls: usize,
-  busy_polls: usize,
   pages: VecDeque<FakePage>,
   chunk_size: usize,
   scan_error: Option<String>,
@@ -48,6 +47,7 @@ pub struct FakeScanner {
   commands: Vec<String>,
   status_polls: usize,
   busy: HashMap<String, usize>,
+  busy_data: Vec<u8>,
   status_in_data: bool,
 }
 
@@ -58,7 +58,6 @@ impl FakeScanner {
       information: DS80W_INFORMATION.to_string(),
       capabilities: DS80W_CAPABILITIES.to_string(),
       empty_polls: 0,
-      busy_polls: 0,
       status_in_data: false,
       pages: VecDeque::new(),
       chunk_size: 262_144,
@@ -70,6 +69,7 @@ impl FakeScanner {
       commands: Vec::new(),
       status_polls: 0,
       busy: HashMap::new(),
+      busy_data: Vec::new(),
     }
   }
 
@@ -87,11 +87,9 @@ impl FakeScanner {
     self
   }
 
-  /// Answers the first `polls` status requests with an `nrd:BUSY` token, as a
-  /// scanner still finishing a just-ended session does; they come before the
-  /// empty polls.
-  pub fn with_busy_polls(mut self, polls: usize) -> Self {
-    self.busy_polls = polls;
+  /// Sends `data` as a data block with every `#nrdBUSY` reply (#28).
+  pub fn with_busy_data(mut self, data: &[u8]) -> Self {
+    self.busy_data = data.to_vec();
     self
   }
 
@@ -145,18 +143,25 @@ impl FakeScanner {
         .take()
         .ok_or_else(|| TransportError::Framing("data requested but none announced".to_string()));
     }
+    if let Some(unread) = &self.pending_data {
+      // On the wire the unread data block would be read as the next reply.
+      return Err(TransportError::Framing(format!(
+        "a request while {} announced data bytes are unread",
+        unread.len()
+      )));
+    }
     if self.pending_parameters {
       self.pending_parameters = false;
       self.parameters = Some(request.to_vec());
       if self.take_busy("PARA") {
-        return Ok(reply_block("PARA", 0, "#nrdBUSY#---"));
+        return Ok(self.busy_reply("PARA"));
       }
       return Ok(reply_block("PARA", 0, "#nrdNONE#parOK  #---"));
     }
     let code = String::from_utf8_lossy(&request[..request.len().min(4)]).into_owned();
     self.commands.push(code.clone());
     if !matches!(code.as_str(), "STAT" | "PARA") && self.take_busy(&code) {
-      return Ok(reply_block(&code, 0, "#nrdBUSY#---"));
+      return Ok(self.busy_reply(&code));
     }
     match code.as_str() {
       "INFO" => Ok(self.with_data("INFO", self.information.clone().into_bytes(), "")),
@@ -182,6 +187,13 @@ impl FakeScanner {
     block
   }
 
+  fn busy_reply(&mut self, code: &str) -> Vec<u8> {
+    if self.busy_data.is_empty() {
+      return reply_block(code, 0, "#nrdBUSY#---");
+    }
+    self.with_data(code, self.busy_data.clone(), "#nrdBUSY#---")
+  }
+
   fn take_busy(&mut self, code: &str) -> bool {
     match self.busy.get_mut(code) {
       Some(times) if *times > 0 => {
@@ -194,12 +206,8 @@ impl FakeScanner {
 
   fn status(&mut self) -> Vec<u8> {
     self.status_polls += 1;
-    if self.busy_polls > 0 {
-      self.busy_polls -= 1;
-      return reply_block("STAT", 0, "#nrdBUSY");
-    }
     if self.empty_polls == 0 && self.take_busy("STAT") {
-      return reply_block("STAT", 0, "#nrdBUSY#---");
+      return self.busy_reply("STAT");
     }
     let empty = if self.empty_polls > 0 {
       self.empty_polls -= 1;

@@ -557,11 +557,13 @@ mod tests {
 
   #[test]
   fn wait_for_paper_retries_through_a_transient_busy() {
-    let fake = FakeScanner::ds80w().with_busy_polls(3).with_page(FakePage {
-      jpeg: vec![0xFF, 0xD8],
-      width: 1,
-      height: 1,
-    });
+    let fake = FakeScanner::ds80w()
+      .with_busy("STAT", 3)
+      .with_page(FakePage {
+        jpeg: vec![0xFF, 0xD8],
+        width: 1,
+        height: 1,
+      });
     let mut scanner = Scanner::open(fake).expect("scanner opens");
     let mut pauses = 0u32;
 
@@ -575,7 +577,7 @@ mod tests {
   #[test]
   fn wait_for_paper_gives_up_after_a_persistent_busy() {
     // More BUSY replies than the bound will ever poll.
-    let fake = FakeScanner::ds80w().with_busy_polls(usize::MAX);
+    let fake = FakeScanner::ds80w().with_busy("STAT", usize::MAX);
     let mut scanner = Scanner::open(fake).expect("scanner opens");
     let mut waited = Duration::ZERO;
 
