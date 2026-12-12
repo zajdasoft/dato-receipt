@@ -236,6 +236,25 @@ final class OneDriveProviderTests: XCTestCase {
     XCTAssertFalse(calls.contains { $0.hasSuffix(":/content") })
   }
 
+  /// Round 3 / R1: a file at the path that this version did not upload (another
+  /// phone, a reinstall, an upload whose answer was lost) is not a confirmation.
+  func testAFileThisVersionDidNotUploadIsNotTakenAsStored() async throws {
+    let subject = try await signedIn()
+    subject.cloud.store(Data("%PDF-elsewhere".utf8), at: "Účtenky/2026/12/2026-12-05_18-21_Kava.pdf")
+
+    let unknown = await subject.provider.status(of: file)
+    XCTAssertEqual(unknown, .missing)
+    var otherItem = file
+    otherItem.reference = "item-elsewhere"
+    let other = await subject.provider.status(of: otherItem)
+    XCTAssertEqual(other, .missing)
+
+    var uploaded = file
+    uploaded.reference = try await subject.provider.upload(Data("%PDF-1".utf8), to: file).reference
+    let own = await subject.provider.status(of: uploaded)
+    XCTAssertEqual(own, .stored)
+  }
+
   func testDeleteUsesTheItemIdWhenKnownAndThePathOtherwise() async throws {
     let subject = try await signedIn()
     var uploaded = file
@@ -284,6 +303,63 @@ final class OneDriveProviderTests: XCTestCase {
     XCTAssertFalse(subject.provider.isReady)
     XCTAssertNil(subject.provider.account)
     XCTAssertTrue(subject.cloud.files.isEmpty)
+  }
+
+  /// Round 2: a refresh refused after the user signed out and in again does
+  /// not sign the new session out.
+  func testARefusalOfAnOldRefreshLeavesANewSignInAlone() async throws {
+    let cloud = FakeMicrosoftCloud()
+    let tokenStore = FakeTokenStore()
+    let signIn = MicrosoftSignIn(configuration: configuration, transport: cloud, tokenStore: tokenStore, webSignIn: FakeWebSignIn())
+    try await signIn.signIn()
+    cloud.holdsTokenRequests = true
+    cloud.refreshTokenIsValid = false
+    let stale = Task { try await signIn.accessToken(refresh: true) }
+    for _ in 0..<1_000 where cloud.heldTokenRequests.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(cloud.heldTokenRequests.count, 1, "the refresh should be in flight")
+
+    signIn.signOut()
+    try await signIn.signIn()
+    cloud.releaseTokenRequests()
+    _ = try? await stale.value
+
+    XCTAssertTrue(signIn.isSignedIn)
+    XCTAssertNotNil(tokenStore.tokens)
+  }
+
+  /// Round 2: an old refresh ending after a sign-out and a new sign-in does not
+  /// forget the new session's refresh in flight, so callers keep sharing it.
+  func testAnOldRefreshEndingDoesNotForgetTheNewOne() async throws {
+    let cloud = FakeMicrosoftCloud()
+    let signIn = MicrosoftSignIn(configuration: configuration, transport: cloud, tokenStore: FakeTokenStore(), webSignIn: FakeWebSignIn())
+    try await signIn.signIn()
+    cloud.holdsTokenRequests = true
+    let old = Task { try await signIn.accessToken(refresh: true) }
+    for _ in 0..<1_000 where cloud.heldTokenRequests.isEmpty {
+      await Task.yield()
+    }
+    signIn.signOut()
+    try await signIn.signIn()
+    let new = Task { try await signIn.accessToken(refresh: true) }
+    for _ in 0..<1_000 where cloud.heldTokenRequests.count < 2 {
+      await Task.yield()
+    }
+    XCTAssertEqual(cloud.heldTokenRequests.count, 2, "both refreshes should be in flight")
+
+    cloud.releaseOldestTokenRequest()
+    _ = try? await old.value
+    let joining = Task { try await signIn.accessToken(refresh: true) }
+    for _ in 0..<100 {
+      await Task.yield()
+    }
+
+    XCTAssertEqual(cloud.heldTokenRequests.count, 1, "the third caller should join the new refresh")
+    cloud.releaseTokenRequests()
+    let first = try await new.value
+    let second = try await joining.value
+    XCTAssertEqual(first, second)
   }
 
   private static func base64URL(_ data: Data) -> String {

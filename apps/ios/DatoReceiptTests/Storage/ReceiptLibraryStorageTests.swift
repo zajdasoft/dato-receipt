@@ -85,6 +85,7 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     let corrected = try await fixture.library.updateDescription(of: first.receipt.id, to: "Lana a karabiny")
     let second = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
     try await fixture.library.delete(id: first.receipt.id)
+    await fixture.library.refreshUploads()
 
     XCTAssertEqual(corrected.receipt.remoteFile.providerId, fixture.provider.id)
     XCTAssertEqual(fixture.provider.uploadedFiles.map(\.name), ["2026-12-05_18-21_Lana.pdf", "2026-12-05_18-21_Lana_a_karabiny.pdf"])
@@ -204,6 +205,44 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     await library.refreshUploads()
     XCTAssertEqual(library.receipt(id: saved.receipt.id)?.uploadState, .uploaded)
     XCTAssertEqual(cloud.files[path]?.data, Data("Kava".utf8))
+  }
+
+  /// Round 3 / R1 over OneDrive: a receipt saved offline is not stored on the
+  /// strength of a file this phone never uploaded at the same path; it is
+  /// uploaded, and stored on that upload's answer.
+  func testAnUnknownFileAtTheSamePathIsNotTakenAsThisReceiptStoredOnOneDrive() async throws {
+    let cloud = FakeMicrosoftCloud()
+    let signIn = MicrosoftSignIn(
+      configuration: OneDriveConfiguration(clientId: "client-1", tenant: "common", redirectURI: "msauth.com.zajdasoft.dato.receipt://auth"),
+      transport: cloud,
+      tokenStore: FakeTokenStore(),
+      webSignIn: FakeWebSignIn()
+    )
+    let oneDrive = OneDriveProvider(signIn: signIn, transport: cloud)
+    try await oneDrive.signIn()
+    let library = ReceiptLibrary(
+      store: FakeReceiptStore(),
+      pdfComposer: FakePDFComposer(),
+      storage: StorageProviderRegistry(providers: [oneDrive], defaults: nil, initial: .oneDrive),
+      fileNaming: TestData.fileNaming
+    )
+    let path = "Účtenky/2026/12/2026-12-05_18-21_Kava.pdf"
+
+    cloud.online = false
+    let saved = try await library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
+    XCTAssertEqual(saved.outcome, .pending)
+    cloud.store(Data("%PDF-another-phone".utf8), at: path)
+
+    cloud.online = true
+    cloud.nextUploadStatus = 423
+    await library.refreshUploads()
+    XCTAssertEqual(library.receipt(id: saved.receipt.id)?.uploadState, .waitingForUpload)
+
+    await library.refreshUploads()
+    let receipt = try XCTUnwrap(library.receipt(id: saved.receipt.id))
+    XCTAssertEqual(receipt.uploadState, .uploaded)
+    XCTAssertEqual(cloud.files[path]?.data, Data("Káva".utf8))
+    XCTAssertEqual(receipt.remoteFile.reference, cloud.files[path]?.id)
   }
 
   /// Acceptance 10 over OneDrive: signed out, Odstranit removes the receipt from

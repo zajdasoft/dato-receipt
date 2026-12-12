@@ -23,7 +23,9 @@ final class FakeMicrosoftCloud: HTTPTransport {
   /// Answers the next content upload with this status instead of storing it (e.g. 409).
   var nextUploadStatus: Int?
   var accountName = "jana@firma.cz"
-  /// Holds every token request until `releaseTokenRequests()`, to act while a refresh is in flight.
+  /// Holds every refresh-token request until `releaseTokenRequests()` (or
+  /// `releaseOldestTokenRequest()`), to act while a refresh is in flight; a
+  /// sign-in's code redemption goes through.
   var holdsTokenRequests = false
   private(set) var heldTokenRequests: [CheckedContinuation<Void, Never>] = []
   private(set) var files: [String: DriveFile] = [:]
@@ -50,7 +52,7 @@ final class FakeMicrosoftCloud: HTTPTransport {
     }
     switch url.host {
     case "login.microsoftonline.com":
-      if holdsTokenRequests {
+      if holdsTokenRequests, Self.form(request.httpBody ?? Data())["grant_type"] == "refresh_token" {
         await withCheckedContinuation { heldTokenRequests.append($0) }
       }
       return token(request)
@@ -71,6 +73,14 @@ final class FakeMicrosoftCloud: HTTPTransport {
     let held = heldTokenRequests
     heldTokenRequests = []
     held.forEach { $0.resume() }
+  }
+
+  /// Lets the first held token request go and keeps holding the rest.
+  func releaseOldestTokenRequest() {
+    guard !heldTokenRequests.isEmpty else {
+      return
+    }
+    heldTokenRequests.removeFirst().resume()
   }
 
   /// Stores the file; replacing one keeps its item id, as Graph does.

@@ -3,7 +3,7 @@ import Observation
 
 /// Screen 6 · Detail: one receipt from the history and what can be done with it.
 /// Odstranit asks first, naming the receipt's own storage, then deletes it
-/// from the phone at once and from the storage now or once it can.
+/// from the phone at once; the storage follows in the background.
 @MainActor
 @Observable
 final class DetailViewModel {

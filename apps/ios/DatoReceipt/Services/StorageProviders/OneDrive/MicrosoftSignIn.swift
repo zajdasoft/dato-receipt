@@ -112,7 +112,11 @@ final class MicrosoftSignIn {
     }
     let task = Task { try await self.refreshed(current) }
     refreshing = task
-    defer { refreshing = nil }
+    defer {
+      if refreshing == task {
+        refreshing = nil
+      }
+    }
     return try await task.value.accessToken
   }
 
@@ -140,6 +144,9 @@ final class MicrosoftSignIn {
       try keep(fresh)
       return fresh
     } catch MicrosoftSignInError.refused {
+      guard signOuts == signOutsBefore else {
+        throw MicrosoftSignInError.notSignedIn
+      }
       signOut()
       throw MicrosoftSignInError.signInExpired
     }
