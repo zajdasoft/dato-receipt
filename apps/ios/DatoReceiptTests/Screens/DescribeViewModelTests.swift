@@ -111,6 +111,29 @@ final class DescribeViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls.count, 1)
   }
 
+  /// Build-13 UAT: the save shows that it is working until it is done.
+  func testTheScreenShowsItIsBusyWhileSaving() async {
+    let fixture = LibraryFixture()
+    fixture.provider.holdsUploads = true
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+    viewModel.text = "Káva"
+    XCTAssertFalse(viewModel.isBusy)
+
+    let save = Task { await viewModel.save() }
+    for _ in 0..<1_000 where fixture.provider.heldUploads.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(fixture.provider.heldUploads.count, 1, "the upload should be under way")
+    XCTAssertTrue(viewModel.isBusy)
+    XCTAssertFalse(viewModel.canSave)
+
+    fixture.provider.releaseUploads()
+    await save.value
+
+    XCTAssertFalse(viewModel.isBusy)
+    XCTAssertEqual(navigation.calls.count, 1)
+  }
+
   func testASignInThatDoesNotWorkOutSavesNothing() async {
     let fixture = LibraryFixture(active: nil)
     fixture.provider.capabilities = [.needsSignIn, .confirmsStorage, .deletes]

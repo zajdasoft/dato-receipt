@@ -16,11 +16,6 @@ struct DoneView: View {
         outcome
         Spacer(minLength: 0)
 
-        if viewModel.photoFailed {
-          Text("photo.failed")
-            .font(Typography.caption)
-            .foregroundStyle(Theme.attention)
-        }
         Button {
           Task { await viewModel.captureAnother() }
         } label: {
@@ -54,11 +49,28 @@ struct DoneView: View {
           .accessibilityAddTraits(.isHeader)
           .accessibilityIdentifier(AccessibilityIdentifier.Done.title)
         Text(viewModel.message)
-          .font(viewModel.paperCanBeThrownAway ? Typography.callout : Typography.callout.weight(.medium))
-          .foregroundStyle(viewModel.paperCanBeThrownAway ? Theme.secondaryText : Theme.attention)
+          .font(viewModel.isStored ? Typography.callout : Typography.callout.weight(.medium))
+          .foregroundStyle(viewModel.isStored ? Theme.secondaryText : Theme.attention)
           .accessibilityIdentifier(AccessibilityIdentifier.Done.message)
       }
       .multilineTextAlignment(.center)
+
+      if viewModel.waitsForSignIn {
+        Button {
+          Task { await viewModel.signIn() }
+        } label: {
+          Text("storage.signIn")
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(viewModel.storageChoice.isWorking)
+        .accessibilityIdentifier(AccessibilityIdentifier.Done.signIn)
+      }
+      if viewModel.storageChoice.signInProblem {
+        Text("storage.signInProblem")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+          .multilineTextAlignment(.center)
+      }
 
       VStack(alignment: .leading, spacing: Spacing.hairline) {
         Text(viewModel.purchaseDescription)

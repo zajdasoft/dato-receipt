@@ -43,8 +43,6 @@ final class SettingsViewModel {
       LocalizedStringResource("settings.scanner.searching")
     case .notConnected:
       LocalizedStringResource("settings.scanner.notConnected")
-    case .notYetSupported:
-      LocalizedStringResource("settings.scanner.notYetSupported")
     }
   }
 

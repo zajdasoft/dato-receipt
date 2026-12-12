@@ -12,7 +12,7 @@ final class WebAuthenticationSignIn: NSObject, WebSignIn, ASWebAuthenticationPre
   func authorize(at url: URL, callbackScheme: String) async throws -> URL {
     defer { session = nil }
     return try await withCheckedThrowingContinuation { continuation in
-      let session = ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme) { callback, error in
+      let completion: ASWebAuthenticationSession.CompletionHandler = { callback, error in
         if let callback {
           continuation.resume(returning: callback)
         } else if let error = error as? ASWebAuthenticationSessionError, error.code == .canceledLogin {
@@ -21,6 +21,7 @@ final class WebAuthenticationSignIn: NSObject, WebSignIn, ASWebAuthenticationPre
           continuation.resume(throwing: error ?? StorageSignInError.cancelled)
         }
       }
+      let session = Self.session(url: url, callbackScheme: callbackScheme, completion: completion)
       session.presentationContextProvider = self
       session.prefersEphemeralWebBrowserSession = false
       self.session = session
@@ -28,6 +29,18 @@ final class WebAuthenticationSignIn: NSObject, WebSignIn, ASWebAuthenticationPre
         continuation.resume(throwing: StorageSignInError.cancelled)
       }
     }
+  }
+
+  /// The callback initialiser from iOS 17.4; the scheme-only one before it.
+  private static func session(
+    url: URL,
+    callbackScheme: String,
+    completion: @escaping ASWebAuthenticationSession.CompletionHandler
+  ) -> ASWebAuthenticationSession {
+    if #available(iOS 17.4, *) {
+      return ASWebAuthenticationSession(url: url, callback: .customScheme(callbackScheme), completionHandler: completion)
+    }
+    return ASWebAuthenticationSession(url: url, callbackURLScheme: callbackScheme, completionHandler: completion)
   }
 
   nonisolated func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

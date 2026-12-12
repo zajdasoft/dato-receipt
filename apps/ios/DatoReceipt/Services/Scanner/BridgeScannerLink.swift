@@ -80,6 +80,8 @@ final class BridgeScannerSession: ScannerLinkSession {
       .problem(.connectionLost, detail: detail)
     case .Busy:
       .problem(.busy, detail: "\(problem)")
+    case .StillBusy:
+      .problem(.stillBusy, detail: "\(problem)")
     case .NoPaper:
       .problem(.noPaper, detail: "\(problem)")
     case .PaperJam:

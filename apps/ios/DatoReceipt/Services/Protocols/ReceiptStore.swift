@@ -19,4 +19,11 @@ protocol ReceiptStore: AnyObject {
 
   /// Removes the receipt and its PDF.
   func delete(id: Receipt.ID) async throws
+
+  /// Remote files of deleted receipts whose delete has not gone through yet
+  /// (offline, signed out); kept across restarts.
+  var pendingRemoteDeletes: [RemoteFile] { get }
+
+  /// Replaces the remote deletes still to run.
+  func savePendingRemoteDeletes(_ files: [RemoteFile]) async throws
 }

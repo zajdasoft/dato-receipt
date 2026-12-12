@@ -13,6 +13,9 @@ pub enum ScannerProblem {
   ConnectionLost { detail: String },
   #[error("the scanner is in use by someone else")]
   Busy,
+  /// The scanner kept answering BUSY after every retry.
+  #[error("the scanner stayed busy")]
+  StillBusy,
   #[error("the feeder has no paper")]
   NoPaper,
   #[error("the paper is jammed")]
@@ -40,7 +43,8 @@ impl From<SessionError> for ScannerProblem {
       SessionError::Message(error) => ScannerProblem::Unreadable {
         detail: error.to_string(),
       },
-      SessionError::LockRefused | SessionError::Busy => ScannerProblem::Busy,
+      SessionError::LockRefused => ScannerProblem::Busy,
+      SessionError::Busy => ScannerProblem::StillBusy,
       SessionError::Unsupported(detail) => ScannerProblem::Unsupported { detail },
       SessionError::Protocol(detail) => ScannerProblem::Unreadable { detail },
       SessionError::Scan(error) => error.into(),
@@ -104,6 +108,22 @@ mod tests {
     ));
     assert!(matches!(
       ScannerProblem::from(SessionError::Busy),
+      ScannerProblem::StillBusy
+    ));
+    assert!(matches!(
+      ScannerProblem::from(SessionError::Transport(TransportError::Refused)),
+      ScannerProblem::Busy
+    ));
+  }
+
+  #[test]
+  fn a_scanner_that_stays_busy_is_told_apart_from_one_in_use_elsewhere() {
+    assert!(matches!(
+      ScannerProblem::from(SessionError::Busy),
+      ScannerProblem::StillBusy
+    ));
+    assert!(matches!(
+      ScannerProblem::from(SessionError::LockRefused),
       ScannerProblem::Busy
     ));
     assert!(matches!(

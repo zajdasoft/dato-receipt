@@ -2,42 +2,37 @@ import Foundation
 import Observation
 
 /// Screen 6 · Detail: one receipt from the history and what can be done with it.
-/// Odstranit asks first, then deletes on the phone and on the remote store.
+/// Odstranit asks first, naming the receipt's own storage, then deletes it
+/// from the phone at once and from the storage now or once it can.
 @MainActor
 @Observable
 final class DetailViewModel {
   var isConfirmingDelete = false
   private(set) var deleteFailed = false
-  private(set) var photoFailed = false
+  let storageChoice: StorageChoiceViewModel
 
   private let receiptId: Receipt.ID
   private let library: ReceiptLibrary
-  private let scanner: any ScannerService
-  private let camera: any CameraCapture
   private let navigation: any AppNavigation
   private let dateFormatter: ReceiptDateFormatter
 
   init(
     receiptId: Receipt.ID,
     library: ReceiptLibrary,
-    scanner: any ScannerService,
-    camera: any CameraCapture,
+    storageChoice: StorageChoiceViewModel,
     navigation: any AppNavigation,
     dateFormatter: ReceiptDateFormatter
   ) {
     self.receiptId = receiptId
     self.library = library
-    self.scanner = scanner
-    self.camera = camera
+    self.storageChoice = storageChoice
     self.navigation = navigation
     self.dateFormatter = dateFormatter
   }
 
-  /// "Naskenovat znovu", or "Vyfotit znovu" while the build cannot scan.
+  /// "Naskenovat znovu".
   var recaptureTitle: LocalizedStringResource {
-    scanner.connection == .notYetSupported
-      ? LocalizedStringResource("detail.retakePhoto")
-      : LocalizedStringResource("detail.rescan")
+    LocalizedStringResource("detail.rescan")
   }
 
   /// `nil` once the receipt is gone.
@@ -71,19 +66,32 @@ final class DetailViewModel {
     return receipt.remoteFile.folderLabel(storageName: storageName)
   }
 
-  func recapture() async {
-    guard scanner.connection == .notYetSupported else {
-      navigation.show(.scan(.replacement(of: receiptId)))
+  /// Waiting only because the receipt's provider is signed out; Přihlásit shows.
+  var waitsForSignIn: Bool {
+    receipt.map { library.waitsForSignIn($0) } ?? false
+  }
+
+  /// "…i ze zvoleného úložiště (OneDrive)", or from the phone only when the
+  /// receipt's storage keeps its file (cannot delete, or not in this build).
+  var deleteMessage: LocalizedStringResource {
+    guard let receipt, let provider = library.provider(of: receipt), provider.capabilities.contains(.deletes) else {
+      return LocalizedStringResource("detail.delete.phoneOnly")
+    }
+    let storageName = String(localized: provider.name)
+    return LocalizedStringResource("detail.delete.message \(storageName)")
+  }
+
+  /// Přihlásit: signs in to the receipt's provider, then asks it about the upload.
+  func signIn() async {
+    guard let providerId = receipt?.remoteFile.providerId else {
       return
     }
-    photoFailed = false
-    do {
-      if let page = try await camera.capturePhoto() {
-        navigation.show(.review(page, .replacement(of: receiptId)))
-      }
-    } catch {
-      photoFailed = true
-    }
+    await storageChoice.signIn(providerId)
+    _ = await library.refreshUpload(of: receiptId)
+  }
+
+  func recapture() async {
+    navigation.show(.scan(.replacement(of: receiptId)))
   }
 
   func editDescription() {

@@ -6,6 +6,7 @@ import Observation
 @Observable
 final class SampleReceiptStore: ReceiptStore {
   private(set) var receipts: [Receipt]
+  private(set) var pendingRemoteDeletes: [RemoteFile] = []
   @ObservationIgnored private var pdfs: [Receipt.ID: Data] = [:]
 
   init(receipts: [Receipt]) {
@@ -29,6 +30,10 @@ final class SampleReceiptStore: ReceiptStore {
   /// Sample PDFs stay in memory; there is no file to show.
   func pdfFile(of id: Receipt.ID) -> URL? {
     nil
+  }
+
+  func savePendingRemoteDeletes(_ files: [RemoteFile]) async throws {
+    pendingRemoteDeletes = files
   }
 
   func delete(id: Receipt.ID) async throws {

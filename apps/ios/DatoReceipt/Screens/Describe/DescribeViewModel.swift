@@ -35,6 +35,11 @@ final class DescribeViewModel {
     text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
+  /// Saving, or signing in on the way to the first save: the screen shows it is working.
+  var isBusy: Bool {
+    isSaving || storageChoice.isWorking
+  }
+
   /// Uložit stays disabled until the text holds more than whitespace.
   var canSave: Bool {
     !isSaving && !needsDescription

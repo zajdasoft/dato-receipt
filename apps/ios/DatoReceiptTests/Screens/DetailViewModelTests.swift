@@ -5,17 +5,12 @@ import XCTest
 final class DetailViewModelTests: XCTestCase {
   private let receipt = TestData.receipt()
 
-  private func makeViewModel(
-    fixture: LibraryFixture,
-    scanner: FakeScanner = FakeScanner(),
-    camera: FakeCamera = FakeCamera()
-  ) -> (DetailViewModel, RecordingNavigation) {
+  private func makeViewModel(fixture: LibraryFixture) -> (DetailViewModel, RecordingNavigation) {
     let navigation = RecordingNavigation()
     let viewModel = DetailViewModel(
       receiptId: receipt.id,
       library: fixture.library,
-      scanner: scanner,
-      camera: camera,
+      storageChoice: StorageChoiceViewModel(storage: fixture.storage, fileNaming: TestData.fileNaming),
       navigation: navigation,
       dateFormatter: ReceiptDateFormatter(timeZone: TestData.timeZone, now: { TestData.saturdayEvening })
     )
@@ -68,9 +63,11 @@ final class DetailViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
+  /// The phone itself could not delete. (A storage that cannot delete now no
+  /// longer stops Odstranit: acceptance 10, 2026-12-12.)
   func testAFailedDeleteStaysAndSaysSo() async {
     let fixture = LibraryFixture(receipts: [receipt])
-    fixture.provider.failsToDelete = true
+    fixture.store.failsToDelete = true
     let (viewModel, navigation) = makeViewModel(fixture: fixture)
 
     viewModel.requestDelete()
@@ -79,6 +76,61 @@ final class DetailViewModelTests: XCTestCase {
     XCTAssertTrue(viewModel.deleteFailed)
     XCTAssertTrue(navigation.calls.isEmpty)
     XCTAssertEqual(fixture.library.receipts, [receipt])
+  }
+
+  /// Acceptance 10: offline, Odstranit still takes the receipt off the phone.
+  func testOfflineConfirmingStillRemovesTheReceiptFromThePhone() async {
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.provider.failsToDelete = true
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+    await viewModel.confirmDelete()
+
+    XCTAssertFalse(viewModel.deleteFailed)
+    XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
+    XCTAssertEqual(fixture.store.pendingRemoteDeletes, [receipt.remoteFile])
+    XCTAssertEqual(navigation.calls, [.goBack])
+  }
+
+  /// Acceptance 13: the prompt names the receipt's own storage.
+  func testTheDeletePromptNamesTheReceiptsOwnStorage() {
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.provider.name = LocalizedStringResource("storage.onThisPhone.name")
+    let (viewModel, _) = makeViewModel(fixture: fixture)
+
+    XCTAssertEqual(viewModel.deleteMessage.key, "detail.delete.message %@")
+    let text = String(localized: viewModel.deleteMessage)
+    XCTAssertFalse(text.contains("OneDrive"), text)
+    XCTAssertTrue(text.contains("iPhon"), text)
+  }
+
+  /// Acceptance 13: a receipt whose storage cannot delete, or that has none here, is removed from the phone only.
+  func testTheDeletePromptSaysPhoneOnlyWhenTheStorageKeepsTheFile() {
+    let cannotDelete = LibraryFixture(receipts: [receipt])
+    cannotDelete.provider.capabilities = [.confirmsStorage]
+    XCTAssertEqual(makeViewModel(fixture: cannotDelete).0.deleteMessage.key, "detail.delete.phoneOnly")
+
+    var older = receipt
+    older.remoteFile.providerId = nil
+    let beforeProviders = LibraryFixture(receipts: [older])
+    XCTAssertEqual(makeViewModel(fixture: beforeProviders).0.deleteMessage.key, "detail.delete.phoneOnly")
+  }
+
+  /// Acceptance 12: a receipt waiting because its storage is signed out says so and offers Přihlásit.
+  func testASignedOutReceiptOffersSignIn() async {
+    var waiting = receipt
+    waiting.uploadState = .waitingForUpload
+    let fixture = LibraryFixture(receipts: [waiting])
+    fixture.provider.capabilities = [.needsSignIn, .confirmsStorage, .deletes]
+    fixture.provider.isReady = false
+    let (viewModel, _) = makeViewModel(fixture: fixture)
+
+    XCTAssertTrue(viewModel.waitsForSignIn)
+    await viewModel.signIn()
+
+    XCTAssertEqual(fixture.provider.signIns, 1)
+    XCTAssertFalse(viewModel.waitsForSignIn)
   }
 
   func testTheDetailShowsTheReceipt() {
@@ -100,19 +152,5 @@ final class DetailViewModelTests: XCTestCase {
       navigation.calls,
       [.show(.scan(.replacement(of: receipt.id))), .show(.describe(.correction(of: receipt.id)))]
     )
-  }
-
-  func testWithoutAScannerTheReceiptIsPhotographedAgain() async {
-    let scanner = FakeScanner()
-    scanner.connection = .notYetSupported
-    let camera = FakeCamera()
-    let photo = TestData.photo()
-    camera.result = .success(photo)
-    let (viewModel, navigation) = makeViewModel(fixture: LibraryFixture(receipts: [receipt]), scanner: scanner, camera: camera)
-
-    XCTAssertEqual(viewModel.recaptureTitle.key, "detail.retakePhoto")
-    await viewModel.recapture()
-
-    XCTAssertEqual(navigation.calls, [.show(.review(photo, .replacement(of: receipt.id)))])
   }
 }

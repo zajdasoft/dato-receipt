@@ -81,7 +81,16 @@ struct DescribeView: View {
       Button {
         Task { await viewModel.save() }
       } label: {
-        Text("describe.save")
+        if viewModel.isBusy {
+          HStack(spacing: Spacing.small) {
+            ProgressView()
+            Text("describe.saving")
+          }
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier(AccessibilityIdentifier.Describe.saving)
+        } else {
+          Text("describe.save")
+        }
       }
       .buttonStyle(PrimaryButtonStyle())
       .disabled(!viewModel.canSave)

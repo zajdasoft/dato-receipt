@@ -14,7 +14,7 @@ pub mod usb;
 pub use capabilities::{
   Alignment, Capabilities, FeederCapabilities, Resolutions, Size, TransferFormat, ValueRange,
 };
-pub use network::{DEFAULT_PORT, NetworkTransport};
+pub use network::{DEFAULT_PORT, NetworkTransport, scanner_address};
 pub use page_image::{GrayImage, ImageError, crop_to_paper, decode_page};
 pub use recording::{Exchange, RecordingError, RecordingTransport, ScriptedTransport};
 pub use session::{

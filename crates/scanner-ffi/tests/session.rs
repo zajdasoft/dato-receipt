@@ -4,13 +4,16 @@
 mod support;
 
 use std::net::TcpListener;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use scanner_escl2::fake::FakeScanner;
 use scanner_escl2::{ScannedPage, Transport, TransportError, decode_page};
-use scanner_ffi::{ScanSession, ScannerProblem, scanner_address, scanner_is_reachable};
+use scanner_ffi::{
+  Connect, Connection, ScanSession, ScannerProblem, scanner_address, scanner_is_reachable,
+};
 use support::{RESOLUTION, hex, receipt_page};
 
 const POLL: Duration = Duration::from_millis(5);
@@ -246,4 +249,398 @@ fn a_scanner_busy_pulling_in_the_paper_is_asked_again() {
 
   assert!(receipt.is_ok(), "{:?}", receipt.err());
   assert!(session.recording().contains(&hex(b"#nrdBUSY")));
+}
+
+/// How long a read on the timed-out connection blocks before it fails: the
+/// phone's reply timeout, shortened for the test.
+const DEAD_READ: Duration = Duration::from_secs(2);
+
+/// A connection lost by a timeout after `exchanges` exchanges: every later
+/// write goes through, every read blocks for `dead_read` and then times out.
+/// Counts the FIN sent to it.
+struct TimedOutConnection {
+  scanner: FakeScanner,
+  exchanges: usize,
+  finishes: Arc<AtomicUsize>,
+  dead_read: Duration,
+}
+
+impl Transport for TimedOutConnection {
+  fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
+    if self.exchanges == 0 {
+      if request.starts_with(b"FIN ") {
+        self.finishes.fetch_add(1, Ordering::SeqCst);
+      }
+      thread::sleep(self.dead_read);
+      return Err(TransportError::Io(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "Operation timed out (os error 60)",
+      )));
+    }
+    self.exchanges -= 1;
+    self.scanner.exchange(request, reply_length)
+  }
+}
+
+fn timing_out_after_three_polls(finishes: &Arc<AtomicUsize>) -> Box<dyn Transport + Send> {
+  Box::new(TimedOutConnection {
+    scanner: FakeScanner::ds80w(),
+    exchanges: EXCHANGES_BEFORE_THE_BREAK,
+    finishes: Arc::clone(finishes),
+    dead_read: DEAD_READ,
+  })
+}
+
+fn timing_out(
+  scanner: FakeScanner,
+  exchanges: usize,
+  finishes: &Arc<AtomicUsize>,
+) -> Box<dyn Transport + Send> {
+  Box::new(TimedOutConnection {
+    scanner,
+    exchanges,
+    finishes: Arc::clone(finishes),
+    dead_read: Duration::from_millis(20),
+  })
+}
+
+#[test]
+fn a_reconnect_after_a_timeout_does_not_wait_for_a_finish_to_the_dead_connection() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let session = ScanSession::over_connections(
+    vec![
+      timing_out_after_three_polls(&finishes),
+      Box::new(FakeScanner::ds80w().with_page(receipt_page(945, 600))),
+    ],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let started = Instant::now();
+  session
+    .wait_for_paper()
+    .expect("paper arrives after reconnecting");
+  let waited = started.elapsed();
+  session.finish();
+
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
+  // One timed-out STAT read, then the reconnect without a second dead read.
+  assert!(waited < DEAD_READ * 2, "waited {waited:?}");
+}
+
+#[test]
+fn cancelling_while_reconnecting_after_a_timeout_returns_at_once() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let session = ScanSession::over_connections(
+    vec![timing_out_after_three_polls(&finishes)],
+    Duration::from_millis(500),
+  )
+  .expect("the first connection opens");
+  let waiting = Arc::clone(&session);
+  let (sender, receiver) = mpsc::channel();
+
+  thread::spawn(move || {
+    let _ = sender.send(waiting.wait_for_paper());
+  });
+  let deadline = Instant::now() + Duration::from_secs(10);
+  while !session.recording().contains("attempt 1 of 4") && Instant::now() < deadline {
+    thread::sleep(Duration::from_millis(10));
+  }
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = receiver
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+  assert_eq!(finishes.load(Ordering::SeqCst), 0);
+}
+
+/// Lock (1), INFO and CAPA with their data (4).
+const EXCHANGES_TO_OPEN: usize = 5;
+
+#[test]
+fn a_connection_lost_during_the_scan_gets_no_finish() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  // Opened, one STAT that finds the paper in, then the connection is gone.
+  let session = ScanSession::over(
+    timing_out(
+      FakeScanner::ds80w().with_page(receipt_page(945, 600)),
+      EXCHANGES_TO_OPEN + 1,
+      &finishes,
+    ),
+    POLL,
+  )
+  .expect("the connection opens");
+
+  session.wait_for_paper().expect("the paper is in");
+  let result = session.scan();
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::ConnectionLost { .. })),
+    "{result:?}"
+  );
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
+}
+
+#[test]
+fn a_connection_lost_after_the_last_reconnect_gets_no_finish() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let mut connections = vec![timing_out(
+    FakeScanner::ds80w(),
+    EXCHANGES_BEFORE_THE_BREAK,
+    &finishes,
+  )];
+  // Every reconnection opens, then loses the connection at the first poll.
+  for _ in 0..4 {
+    connections.push(timing_out(
+      FakeScanner::ds80w(),
+      EXCHANGES_TO_OPEN,
+      &finishes,
+    ));
+  }
+  let session =
+    ScanSession::over_connections(connections, POLL).expect("the first connection opens");
+
+  let result = session.wait_for_paper();
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::ConnectionLost { .. })),
+    "{result:?}"
+  );
+  assert!(session.recording().contains("attempt 4 of 4"));
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
+}
+
+/// A connection made at once over `transport`, with an interrupt that does nothing.
+fn made_at_once(transport: Box<dyn Transport + Send>) -> Connect {
+  Box::new(move || Ok(Connection::ready(transport)))
+}
+
+/// Runs `wait_for_paper` on its own thread; the result arrives on the receiver.
+fn waiting(session: &Arc<ScanSession>) -> mpsc::Receiver<Result<(), ScannerProblem>> {
+  let session = Arc::clone(session);
+  let (sender, receiver) = mpsc::channel();
+  thread::spawn(move || {
+    let _ = sender.send(session.wait_for_paper());
+  });
+  receiver
+}
+
+/// How long a stuck connect or read would block if nothing interrupted it.
+const STUCK: Duration = Duration::from_secs(5);
+
+#[test]
+fn cancelling_while_the_scanner_is_being_connected_returns_at_once() {
+  let (connecting, connect_started) = mpsc::channel();
+  // The reconnect's TCP connect hangs, as to a scanner that does not answer.
+  let hanging: Connect = Box::new(move || {
+    let _ = connecting.send(());
+    thread::sleep(STUCK);
+    Err(ScannerProblem::NotReachable {
+      detail: "connect timed out".to_string(),
+    })
+  });
+  let session = ScanSession::over_connectors(
+    vec![made_at_once(breaking_after_three_polls()), hanging],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let result = waiting(&session);
+  connect_started
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the reconnect starts connecting");
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+}
+
+/// The connection's socket: reads block until `cut` is called, as
+/// `shutdown(Both)` on a real socket makes them fail at once.
+#[derive(Default)]
+struct Socket {
+  cut: Mutex<bool>,
+  changed: Condvar,
+}
+
+impl Socket {
+  fn cut(&self) {
+    *self.cut.lock().expect("socket lock") = true;
+    self.changed.notify_all();
+  }
+
+  fn is_cut(&self) -> bool {
+    *self.cut.lock().expect("socket lock")
+  }
+}
+
+/// A scanner that accepted the connection and never answers: every exchange
+/// blocks until the socket is cut, at most `STUCK`.
+struct SilentScanner {
+  socket: Arc<Socket>,
+  started: mpsc::Sender<()>,
+}
+
+impl Transport for SilentScanner {
+  fn exchange(&mut self, _request: &[u8], _reply_length: usize) -> Result<Vec<u8>, TransportError> {
+    let _ = self.started.send(());
+    let cut = self.socket.cut.lock().expect("socket lock");
+    let _ = self
+      .socket
+      .changed
+      .wait_timeout_while(cut, STUCK, |cut| !*cut)
+      .expect("socket lock");
+    Err(TransportError::Io(std::io::Error::new(
+      std::io::ErrorKind::ConnectionAborted,
+      "the socket was shut down",
+    )))
+  }
+}
+
+/// A connection whose interrupt cuts `socket`.
+fn cut_by_interrupt(transport: Box<dyn Transport + Send>, socket: &Arc<Socket>) -> Connect {
+  let socket = Arc::clone(socket);
+  Box::new(move || {
+    Ok(Connection {
+      interrupt: Box::new(move || socket.cut()),
+      greeting: Box::new(move || Ok(transport)),
+    })
+  })
+}
+
+#[test]
+fn cancelling_while_the_scanner_is_locked_and_asked_returns_at_once() {
+  let socket = Arc::new(Socket::default());
+  let (started, exchange_started) = mpsc::channel();
+  let silent = Box::new(SilentScanner {
+    socket: Arc::clone(&socket),
+    started,
+  });
+  let session = ScanSession::over_connectors(
+    vec![
+      made_at_once(breaking_after_three_polls()),
+      cut_by_interrupt(silent, &socket),
+    ],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let result = waiting(&session);
+  exchange_started
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the reconnect asks the scanner for its lock");
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+  assert!(socket.is_cut(), "cancel shut the connection down");
+}
+
+#[test]
+fn cancelling_an_open_session_leaves_its_connection_for_the_finish() {
+  let socket = Arc::new(Socket::default());
+  let session = ScanSession::over_connectors(
+    vec![cut_by_interrupt(Box::new(FakeScanner::ds80w()), &socket)],
+    POLL,
+  )
+  .expect("the connection opens");
+
+  let result = waiting(&session);
+  thread::sleep(Duration::from_millis(50));
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    !socket.is_cut(),
+    "a connected session is not cut: FIN still releases the scanner"
+  );
+  assert!(session.recording().contains(&hex(b"FIN x0000000")));
+}
+
+#[test]
+fn cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down() {
+  let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+  let address = listener.local_addr().expect("its address").to_string();
+  // Accepts the connection and never sends the scanner's welcome.
+  let accepted = thread::spawn(move || listener.accept().map(|(stream, _)| stream));
+  let session = ScanSession::new(address);
+  let opening = Arc::clone(&session);
+  let (sender, opened) = mpsc::channel();
+  thread::spawn(move || {
+    let _ = sender.send(opening.open());
+  });
+  let _silent = accepted
+    .join()
+    .expect("the listener thread ends")
+    .expect("the session connects");
+  thread::sleep(Duration::from_millis(100));
+
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = opened
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the open returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
 }

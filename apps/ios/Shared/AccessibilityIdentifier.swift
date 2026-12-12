@@ -34,6 +34,7 @@ enum AccessibilityIdentifier {
     static let saveHint = "describe.saveHint"
     static let saveFailed = "describe.saveFailed"
     static let needsStorage = "describe.needsStorage"
+    static let saving = "describe.saving"
   }
 
   enum Done {
@@ -42,6 +43,7 @@ enum AccessibilityIdentifier {
     static let scanAnother = "done.scanAnother"
     static let location = "done.location"
     static let backToReceipts = "done.backToReceipts"
+    static let signIn = "done.signIn"
   }
 
   enum Detail {
@@ -50,6 +52,7 @@ enum AccessibilityIdentifier {
     static let moreActions = "detail.moreActions"
     static let location = "detail.location"
     static let deleteFailed = "detail.deleteFailed"
+    static let signIn = "detail.signIn"
   }
 
   enum Settings {

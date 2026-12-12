@@ -31,13 +31,6 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
-  func testAScannerNotYetSupportedSaysComingSoon() {
-    let scanner = FakeScanner()
-    scanner.connection = .notYetSupported
-
-    XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notYetSupported")
-  }
-
   func testTheAddressIsAutomaticUntilOneIsTyped() async {
     let scanner = FakeScanner()
     let viewModel = makeViewModel(scanner: scanner)

@@ -35,6 +35,25 @@ final class ReceiptsViewModelTests: XCTestCase {
     )
   }
 
+  /// Build-13 UAT: a row waiting because its storage is signed out is told apart from one waiting for signal.
+  func testARowWaitingForSignInIsToldApart() {
+    let receipt = TestData.receipt("Káva", uploadState: .waitingForUpload)
+    let fixture = LibraryFixture(receipts: [receipt])
+    let viewModel = ReceiptsViewModel(
+      library: fixture.library,
+      scanner: FakeScanner(),
+      camera: FakeCamera(),
+      navigation: RecordingNavigation(),
+      dateFormatter: ReceiptDateFormatter(timeZone: TestData.timeZone, now: { TestData.saturdayEvening })
+    )
+    XCTAssertEqual(viewModel.rows.map(\.waitsForSignIn), [false])
+
+    fixture.provider.capabilities = [.needsSignIn, .confirmsStorage, .deletes]
+    fixture.provider.isReady = false
+
+    XCTAssertEqual(viewModel.rows.map(\.waitsForSignIn), [true])
+  }
+
   func testTheScanButtonCarriesTheScannerState() {
     let subject = makeSubject()
 
@@ -43,17 +62,6 @@ final class ReceiptsViewModelTests: XCTestCase {
     XCTAssertEqual(subject.viewModel.scannerState.key, "receipts.scanner.searching")
     subject.scanner.connection = .notConnected
     XCTAssertEqual(subject.viewModel.scannerState.key, "receipts.scanner.notConnected")
-  }
-
-  func testWhileTheScannerIsNotSupportedScanIsDisabledAndSaysComingSoon() {
-    let subject = makeSubject()
-    subject.scanner.connection = .notYetSupported
-
-    subject.viewModel.scan()
-
-    XCTAssertFalse(subject.viewModel.canScan)
-    XCTAssertEqual(subject.viewModel.scannerState.key, "receipts.scanner.notYetSupported")
-    XCTAssertTrue(subject.navigation.calls.isEmpty)
   }
 
   func testTheListAsksWhetherTheScannerAnswers() async throws {

@@ -15,7 +15,7 @@ final class FakeStorageProvider: StorageProvider {
   }
 
   let id: StorageProviderID
-  let name = LocalizedStringResource("storage.oneDrive.name")
+  var name = LocalizedStringResource("storage.oneDrive.name")
   let symbolName = "externaldrive"
   var capabilities: StorageCapabilities
   var isReady = true
@@ -29,6 +29,11 @@ final class FakeStorageProvider: StorageProvider {
   /// What `status(of:)` answers for a file (by location); a file whose last
   /// call was an upload answers as `uploadOutcome` said, any other `.missing`.
   var statuses: [RemoteFile: RemoteFileStatus] = [:]
+  /// Holds every upload until `releaseUploads()`, to see the screen while it saves.
+  var holdsUploads = false
+  private(set) var heldUploads: [CheckedContinuation<Void, Never>] = []
+  /// How often `status(of:)` was asked.
+  private(set) var statusRequests = 0
   private(set) var signIns = 0
   private(set) var signOuts = 0
   /// Uploads and deletes in the order they happened.
@@ -77,6 +82,9 @@ final class FakeStorageProvider: StorageProvider {
   }
 
   func upload(_ pdf: Data, to file: RemoteFile) async throws -> UploadResult {
+    if holdsUploads {
+      await withCheckedContinuation { heldUploads.append($0) }
+    }
     if failsToUpload {
       throw FakeFailure.unavailable
     }
@@ -84,7 +92,15 @@ final class FakeStorageProvider: StorageProvider {
     return UploadResult(outcome: uploadOutcome, reference: uploadReference)
   }
 
+  func releaseUploads() {
+    holdsUploads = false
+    let held = heldUploads
+    heldUploads = []
+    held.forEach { $0.resume() }
+  }
+
   func status(of file: RemoteFile) async -> RemoteFileStatus {
+    statusRequests += 1
     if let status = statuses.first(where: { $0.key.isSameLocation(as: file) })?.value {
       return status
     }

@@ -1,86 +1,105 @@
 import Foundation
 import Observation
 
-/// Screen 5 · Uloženo. "Papír můžeš vyhodit" only once a provider that can
-/// confirm a copy off the phone confirms the receipt stored; otherwise the
-/// user keeps the paper (R1; `ReceiptLibrary` applies the capability). The
-/// screen keeps asking while it shows, so the message turns when the upload lands.
+/// Screen 5 · Uloženo. Shows the storage state only: "Uloženo na OneDrive"
+/// once a provider that confirms a copy off the phone confirmed this version
+/// (R1; `ReceiptLibrary` applies the capability), otherwise on the phone and
+/// waiting — for a connection, or for a sign-in, which it offers. The screen
+/// keeps asking while it shows, so the message turns when the upload lands.
 @MainActor
 @Observable
 final class DoneViewModel {
   private(set) var outcome: UploadOutcome
-  private(set) var photoFailed = false
+  let storageChoice: StorageChoiceViewModel
 
-  private let saved: SavedReceipt
+  private var receipt: Receipt
   private let library: ReceiptLibrary
-  private let scanner: any ScannerService
-  private let camera: any CameraCapture
   private let navigation: any AppNavigation
 
   init(
     saved: SavedReceipt,
     library: ReceiptLibrary,
-    scanner: any ScannerService,
-    camera: any CameraCapture,
+    storageChoice: StorageChoiceViewModel,
     navigation: any AppNavigation
   ) {
-    self.saved = saved
+    receipt = saved.receipt
     self.library = library
-    self.scanner = scanner
-    self.camera = camera
+    self.storageChoice = storageChoice
     self.navigation = navigation
     outcome = saved.outcome
   }
 
-  /// "Naskenovat další", or "Vyfotit další" while the build cannot scan.
+  /// "Naskenovat další".
   var captureAnotherTitle: LocalizedStringResource {
-    scanner.connection == .notYetSupported
-      ? LocalizedStringResource("done.photographAnother")
-      : LocalizedStringResource("done.scanAnother")
+    LocalizedStringResource("done.scanAnother")
   }
 
-  /// Whether the paper may go in the bin: only when confirmed stored remotely too.
-  var paperCanBeThrownAway: Bool {
+  /// Confirmed stored off the phone by its provider.
+  var isStored: Bool {
     outcome == .stored
+  }
+
+  /// Waiting only because the receipt's provider is signed out; Přihlásit shows.
+  var waitsForSignIn: Bool {
+    outcome == .pending && library.waitsForSignIn(receipt)
   }
 
   var title: LocalizedStringResource {
     switch outcome {
     case .stored:
-      LocalizedStringResource("done.stored.title")
+      if let storageName {
+        return LocalizedStringResource("done.storedTo.title \(storageName)")
+      }
+      return LocalizedStringResource("done.stored.title")
     case .pending:
-      LocalizedStringResource("done.waiting.title")
+      return LocalizedStringResource("done.waiting.title")
     case .unconfirmed:
-      LocalizedStringResource("done.unconfirmed.title")
+      return LocalizedStringResource("done.unconfirmed.title")
     }
   }
 
   var message: LocalizedStringResource {
     switch outcome {
     case .stored:
-      LocalizedStringResource("done.stored.message")
+      return LocalizedStringResource("done.stored.message")
     case .pending:
-      LocalizedStringResource("done.waiting.message")
+      if waitsForSignIn, let storageName {
+        return LocalizedStringResource("done.signedOut.message \(storageName)")
+      }
+      return LocalizedStringResource("done.waiting.message")
     case .unconfirmed:
-      LocalizedStringResource("done.unconfirmed.message")
+      return LocalizedStringResource("done.unconfirmed.message")
     }
   }
 
   var purchaseDescription: String {
-    saved.receipt.purchaseDescription
+    receipt.purchaseDescription
   }
 
   /// "OneDrive › Účtenky › 2026 › 12".
   var location: LocalizedStringResource {
-    let storageName = library.provider(of: saved.receipt).map { String(localized: $0.name) }
-    return saved.receipt.remoteFile.folderLabel(storageName: storageName)
+    receipt.remoteFile.folderLabel(storageName: storageName)
+  }
+
+  private var storageName: String? {
+    library.provider(of: receipt).map { String(localized: $0.name) }
   }
 
   /// Asks the storage once and takes over its answer.
   func refreshOutcome() async {
-    if let receipt = await library.refreshUpload(of: saved.receipt.id) {
-      outcome = UploadOutcome(receipt.uploadState)
+    if let current = await library.refreshUpload(of: receipt.id) {
+      receipt = current
+      outcome = UploadOutcome(current.uploadState)
     }
+  }
+
+  /// Přihlásit: signs in to the receipt's provider, then uploads straight away.
+  func signIn() async {
+    guard let providerId = receipt.remoteFile.providerId else {
+      return
+    }
+    await storageChoice.signIn(providerId)
+    await refreshOutcome()
   }
 
   /// Keeps asking every two seconds until the upload is confirmed or the screen goes away.
@@ -95,18 +114,7 @@ final class DoneViewModel {
   }
 
   func captureAnother() async {
-    guard scanner.connection == .notYetSupported else {
-      navigation.startOver(with: .scan(.newReceipt))
-      return
-    }
-    photoFailed = false
-    do {
-      if let page = try await camera.capturePhoto() {
-        navigation.startOver(with: .review(page, .newReceipt))
-      }
-    } catch {
-      photoFailed = true
-    }
+    navigation.startOver(with: .scan(.newReceipt))
   }
 
   func backToReceipts() {

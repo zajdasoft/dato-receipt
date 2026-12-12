@@ -3,10 +3,11 @@
 The iOS app (SwiftUI): scan or photograph a receipt, check it is legible,
 describe the purchase, save it as a PDF on the phone and in the storage the
 user chooses. The screens are in `docs/ui/mobile/`. On the phone the app uses
-the DS-80W over its Wi-Fi or the camera (VisionKit document scanner), keeps
-the history and PDFs in Application Support, and stores each PDF with a
-storage provider: OneDrive (Microsoft Graph) or a folder on the phone. The UI
-tests run on the sample services (`--sample-services`).
+the camera (VisionKit document scanner), scans with the DS-80W over its Wi-Fi
+through the Rust bridge, keeps the history and PDFs in Application Support, and
+stores each PDF with a storage provider: OneDrive (Microsoft Graph) or a folder
+on the phone. The UI tests run on the sample services (`--sample-services`),
+and so does the app that hosts the unit tests: no test reaches the network.
 
 ## Where things are
 
@@ -80,8 +81,10 @@ in Nastavení → Úložiště, kept by `StorageProviderRegistry`). Screens and 
 capabilities only:
 
 - `needsSignIn`: Přihlásit/Odhlásit in Nastavení; a save while signed out asks first.
-- `confirmsStorage`: only then can Uloženo say "Papír můžeš vyhodit" (R1). The
-  folder on the phone does not have it: it is not a second place.
+- `confirmsStorage`: only then can a receipt show as stored, e.g. "Uloženo na
+  OneDrive" (R1), and only once the provider confirmed this version of the
+  file. The folder on the phone does not have it: it is not a copy off the
+  phone. The app says nothing about the paper.
 - `deletes`: Odstranit and a rename (store the new file, then delete the old
   one) reach the provider.
 
@@ -90,7 +93,10 @@ OneDrive item id) in `RemoteFile`, so a receipt stays with the provider it was
 saved to after the user switches. The offline queue is the history: every
 receipt not yet confirmed is asked about again while the list or Uloženo
 shows, and uploaded again from the phone's PDF when its provider does not
-have it.
+have it, or may still hold an earlier version at the same path. Waiting for a
+sign-in reads differently from waiting for a connection, and offers
+Přihlásit. Odstranit takes the receipt off the phone at once; remote deletes
+that cannot run yet wait in `remote-deletes.json` and run once they can.
 
 A new provider (iCloud Drive, Google Drive, Dropbox, WebDAV) is a new type
 conforming to `StorageProvider` that passes `StorageProviderContract`

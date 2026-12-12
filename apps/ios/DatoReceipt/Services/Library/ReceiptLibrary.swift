@@ -2,8 +2,9 @@ import Foundation
 
 /// The receipt rules in one place, over the services: saving composes the PDF,
 /// keeps it on the phone and uploads it; replacing a file stores the new one
-/// before the old one is deleted; deleting removes the receipt from its
-/// storage and the phone. Screens go through it, never past it.
+/// before the old one is deleted; deleting removes the receipt from the phone
+/// at once and from its storage as soon as the provider can. Screens go
+/// through it, never past it.
 ///
 /// New receipts go to the provider the user chose; a saved receipt stays with
 /// the provider it was saved to (its `RemoteFile.providerId`), also when the
@@ -12,7 +13,10 @@ import Foundation
 ///
 /// The offline queue is the history itself: every receipt not yet confirmed
 /// is asked about again on `refreshUploads()`, and uploaded again from the
-/// phone's PDF when its provider does not have it.
+/// phone's PDF when its provider does not have it. A receipt is stored only
+/// once its provider confirmed this version of the file (R1): while an
+/// earlier file may still be at the same path, it is uploaded again instead
+/// of asked about. Remote deletes that could not run wait in the store.
 @MainActor
 final class ReceiptLibrary {
   private let store: any ReceiptStore
@@ -51,6 +55,17 @@ final class ReceiptLibrary {
     storage.provider(id: receipt.remoteFile.providerId)
   }
 
+  /// Whether the receipt waits for upload only because its provider is signed
+  /// out, as opposed to waiting for a connection.
+  func waitsForSignIn(_ receipt: Receipt) -> Bool {
+    guard receipt.uploadState == .waitingForUpload || receipt.uploadState == .uploading,
+      let provider = provider(of: receipt)
+    else {
+      return false
+    }
+    return provider.capabilities.contains(.needsSignIn) && !provider.isReady
+  }
+
   /// Saves a new receipt from a capture, to the chosen provider.
   func addReceipt(page: ScannedPage, purchaseDescription: String) async throws -> SavedReceipt {
     guard let provider = storage.active else {
@@ -87,22 +102,36 @@ final class ReceiptLibrary {
     return try await storeAndUpload(updated, replacing: existing.remoteFile)
   }
 
-  /// Deletes the receipt from its storage (every file it had) and then from the phone.
-  /// Files of a provider this build does not have, or that cannot delete, stay where they are.
+  /// Deletes the receipt from the phone at once, and every file it had from
+  /// its storage: now, or (offline, signed out) once the provider can. The
+  /// remote deletes are queued in the store before the receipt goes, so a
+  /// restart in between loses none. Files of a provider this build does not
+  /// have, or that cannot delete, stay where they are.
   func delete(id: Receipt.ID) async throws {
     let receipt = try existingReceipt(id: id)
-    for file in [receipt.remoteFile] + receipt.supersededRemoteFiles {
-      guard let provider = storage.provider(id: file.providerId), provider.capabilities.contains(.deletes) else {
-        continue
-      }
-      try await provider.delete(file)
+    let remoteFiles = ([receipt.remoteFile] + receipt.supersededRemoteFiles).filter { file in
+      storage.provider(id: file.providerId)?.capabilities.contains(.deletes) == true
     }
-    try await store.delete(id: id)
+    let queued = store.pendingRemoteDeletes
+    if !remoteFiles.isEmpty {
+      try await store.savePendingRemoteDeletes(queued + remoteFiles)
+    }
+    do {
+      try await store.delete(id: id)
+    } catch {
+      if !remoteFiles.isEmpty {
+        try? await store.savePendingRemoteDeletes(queued)
+      }
+      throw error
+    }
+    await runPendingRemoteDeletes()
   }
 
-  /// Asks the storage about every receipt not yet confirmed uploaded.
+  /// Runs the queued remote deletes, then asks the storage about every
+  /// receipt not yet confirmed uploaded or with earlier files to delete.
   func refreshUploads() async {
-    for receipt in store.receipts where receipt.uploadState != .uploaded || !receipt.supersededRemoteFiles.isEmpty {
+    await runPendingRemoteDeletes()
+    for receipt in store.receipts where needsRefresh(receipt) {
       _ = await refresh(receipt)
     }
   }
@@ -116,20 +145,31 @@ final class ReceiptLibrary {
     return await refresh(receipt)
   }
 
+  /// A receipt not confirmed yet, or with an earlier file that a provider here can still delete.
+  private func needsRefresh(_ receipt: Receipt) -> Bool {
+    receipt.uploadState != .uploaded
+      || receipt.supersededRemoteFiles.contains { storage.provider(id: $0.providerId) != nil }
+  }
+
   private func refresh(_ receipt: Receipt) async -> Receipt {
     var updated = receipt
     if let provider = storage.provider(id: receipt.remoteFile.providerId) {
-      switch Self.confirmable(await provider.status(of: receipt.remoteFile), by: provider) {
-      case .stored:
-        updated.uploadState = .uploaded
-      case .pending:
-        updated.uploadState = .waitingForUpload
-      case .unconfirmed:
-        updated.uploadState = .unconfirmed
-      case .missing:
+      if receipt.remoteMayHoldOlderVersion == true {
         if let result = await uploadAgain(receipt, to: provider) {
-          updated.uploadState = Self.uploadState(for: result.outcome)
-          updated.remoteFile.reference = result.reference ?? updated.remoteFile.reference
+          Self.record(result, in: &updated)
+        }
+      } else {
+        switch Self.confirmable(await provider.status(of: receipt.remoteFile), by: provider) {
+        case .stored:
+          updated.uploadState = .uploaded
+        case .pending:
+          updated.uploadState = .waitingForUpload
+        case .unconfirmed:
+          updated.uploadState = .unconfirmed
+        case .missing:
+          if let result = await uploadAgain(receipt, to: provider) {
+            Self.record(result, in: &updated)
+          }
         }
       }
     }
@@ -154,6 +194,12 @@ final class ReceiptLibrary {
     let pdf = try await pdfComposer.composePDF(of: receipt.page, purchaseDescription: receipt.purchaseDescription)
     var receipt = receipt
     receipt.uploadState = .uploading
+    let replacesAtTheSamePath =
+      previousFile?.isSameLocation(as: receipt.remoteFile) == true
+      || receipt.supersededRemoteFiles.contains { $0.isSameLocation(as: receipt.remoteFile) }
+    if replacesAtTheSamePath {
+      receipt.remoteMayHoldOlderVersion = true
+    }
     if let previousFile, !previousFile.isSameLocation(as: receipt.remoteFile),
       !receipt.supersededRemoteFiles.contains(where: { $0.isSameLocation(as: previousFile) })
     {
@@ -163,13 +209,13 @@ final class ReceiptLibrary {
     try await store.savePDF(pdf, of: receipt.id)
     try await store.save(receipt)
     var outcome = UploadOutcome.pending
+    receipt.uploadState = .waitingForUpload
     if let provider = storage.provider(id: receipt.remoteFile.providerId),
       let result = try? await provider.upload(pdf, to: receipt.remoteFile)
     {
       outcome = Self.confirmable(result.outcome, by: provider)
-      receipt.remoteFile.reference = result.reference ?? receipt.remoteFile.reference
+      Self.record(UploadResult(outcome: outcome, reference: result.reference), in: &receipt)
     }
-    receipt.uploadState = Self.uploadState(for: outcome)
     await removeSupersededFiles(of: &receipt)
     try await store.save(receipt)
     return SavedReceipt(receipt: receipt, outcome: outcome)
@@ -177,15 +223,19 @@ final class ReceiptLibrary {
 
   /// Deletes earlier files once the current one is written: confirmed stored,
   /// or written where the provider cannot confirm more. While the current file
-  /// is still pending, the earlier ones stay. Files a provider cannot delete
-  /// are let go (they stay in that storage); files of a provider this build
-  /// does not have are kept track of.
+  /// is still pending, the earlier ones stay. Files a provider cannot delete,
+  /// and files from before storage providers, are let go (they stay where
+  /// they are); files of a provider this build does not have are kept track
+  /// of, without being asked about.
   private func removeSupersededFiles(of receipt: inout Receipt) async {
     guard receipt.uploadState == .uploaded || receipt.uploadState == .unconfirmed else {
       return
     }
     var remaining: [RemoteFile] = []
     for file in receipt.supersededRemoteFiles {
+      guard file.providerId != nil else {
+        continue
+      }
       guard let provider = storage.provider(id: file.providerId) else {
         remaining.append(file)
         continue
@@ -200,6 +250,30 @@ final class ReceiptLibrary {
       }
     }
     receipt.supersededRemoteFiles = remaining
+  }
+
+  /// Deletes the queued remote files a provider here can delete now; the rest stay queued.
+  private func runPendingRemoteDeletes() async {
+    let queued = store.pendingRemoteDeletes
+    var done: [RemoteFile] = []
+    for file in queued {
+      guard let provider = storage.provider(id: file.providerId), provider.capabilities.contains(.deletes) else {
+        continue
+      }
+      if (try? await provider.delete(file)) != nil {
+        done.append(file)
+      }
+    }
+    guard !done.isEmpty else {
+      return
+    }
+    var remaining = store.pendingRemoteDeletes
+    for file in done {
+      if let index = remaining.firstIndex(of: file) {
+        remaining.remove(at: index)
+      }
+    }
+    try? await store.savePendingRemoteDeletes(remaining)
   }
 
   /// A corrected receipt stays with its provider; one from before providers,
@@ -223,9 +297,9 @@ final class ReceiptLibrary {
     excluding id: Receipt.ID?
   ) -> RemoteFile {
     let folder = fileNaming.folder(for: createdAt, template: storage.folderTemplate(for: providerId))
-    let takenNames = store.receipts
+    let takenNames = (store.receipts
       .filter { $0.id != id }
-      .flatMap { [$0.remoteFile] + $0.supersededRemoteFiles }
+      .flatMap { [$0.remoteFile] + $0.supersededRemoteFiles } + store.pendingRemoteDeletes)
       .filter { $0.folder == folder }
       .map(\.name)
     let name = fileNaming.fileName(
@@ -250,6 +324,16 @@ final class ReceiptLibrary {
 
   private static func confirmable(_ status: RemoteFileStatus, by provider: any StorageProvider) -> RemoteFileStatus {
     status == .stored && !provider.capabilities.contains(.confirmsStorage) ? .unconfirmed : status
+  }
+
+  /// Takes over an upload's answer; a confirmed or written file is this
+  /// version, so no earlier one is left to mistake for it.
+  private static func record(_ result: UploadResult, in receipt: inout Receipt) {
+    receipt.uploadState = uploadState(for: result.outcome)
+    receipt.remoteFile.reference = result.reference ?? receipt.remoteFile.reference
+    if result.outcome != .pending {
+      receipt.remoteMayHoldOlderVersion = nil
+    }
   }
 
   private static func uploadState(for outcome: UploadOutcome) -> UploadState {

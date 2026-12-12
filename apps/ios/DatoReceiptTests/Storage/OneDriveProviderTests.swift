@@ -264,6 +264,28 @@ final class OneDriveProviderTests: XCTestCase {
     XCTAssertNil(subject.provider.account)
   }
 
+  /// Acceptance 9: Odhlásit while a token refresh is in flight is final; the
+  /// refresh's answer does not put tokens back into the keychain.
+  func testSigningOutDuringATokenRefreshLeavesNoTokens() async throws {
+    let subject = try await signedIn()
+    subject.cloud.acceptedAccessTokens = []
+    subject.cloud.holdsTokenRequests = true
+    let upload = Task { try await subject.provider.upload(Data("pdf".utf8), to: file) }
+    for _ in 0..<1_000 where subject.cloud.heldTokenRequests.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(subject.cloud.heldTokenRequests.count, 1, "the refresh should be in flight")
+
+    await subject.provider.signOut()
+    subject.cloud.releaseTokenRequests()
+    _ = try? await upload.value
+
+    XCTAssertNil(subject.tokenStore.tokens)
+    XCTAssertFalse(subject.provider.isReady)
+    XCTAssertNil(subject.provider.account)
+    XCTAssertTrue(subject.cloud.files.isEmpty)
+  }
+
   private static func base64URL(_ data: Data) -> String {
     data.base64EncodedString()
       .replacingOccurrences(of: "+", with: "-")

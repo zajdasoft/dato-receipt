@@ -22,8 +22,8 @@ final class FlowUITests: UITestCase {
     XCTAssertFalse(app.staticTexts[AccessibilityIdentifier.Describe.saveHint].exists)
   }
 
-  /// R1, acceptance 16: without the remote copy the paper stays.
-  func testWithoutAConnectionTheUserKeepsThePaper() {
+  /// R1: without the remote copy it is not shown stored; no word about the paper (#16 acceptance 11).
+  func testWithoutAConnectionItWaitsForSignal() {
     continueAfterFailure = false
     let app = launchApp(extraArguments: [LaunchArgument.sampleOffline])
     scanUpToTheDescription(in: app)
@@ -32,9 +32,9 @@ final class FlowUITests: UITestCase {
 
     let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
     let message = app.staticTexts[AccessibilityIdentifier.Done.message]
-    XCTAssertTrue(message.label.contains("Papír si zatím nech"), message.label)
-    XCTAssertFalse(title.label.contains("vyhodit"), title.label)
-    XCTAssertFalse(message.label.contains("vyhodit"), message.label)
+    XCTAssertTrue(title.label.contains("Uloženo v telefonu"), title.label)
+    XCTAssertTrue(message.label.contains("až bude signál"), message.label)
+    XCTAssertFalse(title.label.contains("Papír") || message.label.contains("Papír"), message.label)
     captureScreenshot(of: app, named: "05-ulozeno-offline")
 
     app.buttons[AccessibilityIdentifier.Done.backToReceipts].tap()
@@ -51,6 +51,7 @@ final class FlowUITests: UITestCase {
     moreActions.tap()
     waitFor(app.buttons["Odstranit"]).tap()
     let alert = waitFor(app.alerts.firstMatch)
+    XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "(OneDrive)")).firstMatch.exists)
     captureScreenshot(of: app, named: "06-detail-odstranit")
     alert.buttons["Nechat"].tap()
     XCTAssertTrue(waitFor(moreActions).exists)
@@ -76,8 +77,8 @@ final class FlowUITests: UITestCase {
     _ = waitFor(app.buttons[AccessibilityIdentifier.Receipts.scan])
   }
 
-  /// Acceptance 4 and R1: "Na mém iPhonu" saves without an account, and the paper stays.
-  func testOnThisPhoneSavesWithoutAnAccountAndKeepsThePaper() {
+  /// Acceptance 4 and R1: "Na mém iPhonu" saves without an account and is not shown as a copy off the phone.
+  func testOnThisPhoneSavesWithoutAnAccountAndIsNotACopyOffThePhone() {
     continueAfterFailure = false
     let app = launchApp(extraArguments: [LaunchArgument.sampleNoStorage])
     scanUpToTheDescription(in: app)
@@ -88,8 +89,9 @@ final class FlowUITests: UITestCase {
 
     let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
     let message = app.staticTexts[AccessibilityIdentifier.Done.message]
-    XCTAssertFalse(title.label.contains("vyhodit"), title.label)
-    XCTAssertTrue(message.label.contains("Papír si zatím nech"), message.label)
+    XCTAssertTrue(title.label.contains("Uloženo do složky"), title.label)
+    XCTAssertTrue(message.label.contains("Kopie mimo telefon zatím není"), message.label)
+    XCTAssertFalse(title.label.contains("Papír") || message.label.contains("Papír"), message.label)
     captureScreenshot(of: app, named: "05-ulozeno-v-telefonu")
   }
 
