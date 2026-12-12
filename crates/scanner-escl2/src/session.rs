@@ -275,6 +275,12 @@ impl<T: Transport> Scanner<T> {
     finished.map(|_| transport)
   }
 
+  /// Gives the session up without `Finish`, for a connection already lost:
+  /// nothing more is sent over it.
+  pub fn abandon(mut self) {
+    self.transport = None;
+  }
+
   fn request_tokens(
     &mut self,
     command: Command,
@@ -533,6 +539,20 @@ mod tests {
       1,
       "the failed close's FIN is not sent again on drop"
     );
+  }
+
+  #[test]
+  fn an_abandoned_scanner_sends_no_finish() {
+    let finishes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let scanner = Scanner::open(FailingFinish {
+      scanner: FakeScanner::ds80w(),
+      finishes: std::rc::Rc::clone(&finishes),
+    })
+    .expect("opens");
+
+    scanner.abandon();
+
+    assert_eq!(finishes.get(), 0, "a lost connection gets no FIN");
   }
 
   #[test]

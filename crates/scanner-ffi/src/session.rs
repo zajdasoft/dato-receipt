@@ -217,7 +217,10 @@ impl ScanSession {
         Ok(FeederState::Other(detail)) => return Err(ScannerProblem::ScannerReport { detail }),
         Err(ScannerProblem::ConnectionLost { detail }) if reconnects < RECONNECT_ATTEMPTS => {
           reconnects += 1;
-          *open = None;
+          // The connection is lost: no FIN, which could block on a dead read.
+          if let Some(lost) = open.take() {
+            lost.scanner.abandon();
+          }
           self.note(&format!(
             "connection lost ({detail}); reconnecting, attempt {reconnects} of {RECONNECT_ATTEMPTS}"
           ));

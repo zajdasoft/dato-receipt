@@ -4,7 +4,8 @@
 mod support;
 
 use std::net::TcpListener;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -246,4 +247,106 @@ fn a_scanner_busy_pulling_in_the_paper_is_asked_again() {
 
   assert!(receipt.is_ok(), "{:?}", receipt.err());
   assert!(session.recording().contains(&hex(b"#nrdBUSY")));
+}
+
+/// How long a read on the timed-out connection blocks before it fails: the
+/// phone's reply timeout, shortened for the test.
+const DEAD_READ: Duration = Duration::from_secs(2);
+
+/// A connection lost by a timeout after `exchanges` exchanges: every later
+/// write goes through, every read blocks for `DEAD_READ` and then times out.
+/// Counts the FIN sent to it.
+struct TimedOutConnection {
+  scanner: FakeScanner,
+  exchanges: usize,
+  finishes: Arc<AtomicUsize>,
+}
+
+impl Transport for TimedOutConnection {
+  fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
+    if self.exchanges == 0 {
+      if request.starts_with(b"FIN ") {
+        self.finishes.fetch_add(1, Ordering::SeqCst);
+      }
+      thread::sleep(DEAD_READ);
+      return Err(TransportError::Io(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "Operation timed out (os error 60)",
+      )));
+    }
+    self.exchanges -= 1;
+    self.scanner.exchange(request, reply_length)
+  }
+}
+
+fn timing_out_after_three_polls(finishes: &Arc<AtomicUsize>) -> Box<dyn Transport + Send> {
+  Box::new(TimedOutConnection {
+    scanner: FakeScanner::ds80w(),
+    exchanges: EXCHANGES_BEFORE_THE_BREAK,
+    finishes: Arc::clone(finishes),
+  })
+}
+
+#[test]
+fn a_reconnect_after_a_timeout_does_not_wait_for_a_finish_to_the_dead_connection() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let session = ScanSession::over_connections(
+    vec![
+      timing_out_after_three_polls(&finishes),
+      Box::new(FakeScanner::ds80w().with_page(receipt_page(945, 600))),
+    ],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let started = Instant::now();
+  session
+    .wait_for_paper()
+    .expect("paper arrives after reconnecting");
+  let waited = started.elapsed();
+  session.finish();
+
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
+  // One timed-out STAT read, then the reconnect without a second dead read.
+  assert!(waited < DEAD_READ * 2, "waited {waited:?}");
+}
+
+#[test]
+fn cancelling_while_reconnecting_after_a_timeout_returns_at_once() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let session = ScanSession::over_connections(
+    vec![timing_out_after_three_polls(&finishes)],
+    Duration::from_millis(500),
+  )
+  .expect("the first connection opens");
+  let waiting = Arc::clone(&session);
+  let (sender, receiver) = mpsc::channel();
+
+  thread::spawn(move || {
+    let _ = sender.send(waiting.wait_for_paper());
+  });
+  let deadline = Instant::now() + Duration::from_secs(10);
+  while !session.recording().contains("attempt 1 of 4") && Instant::now() < deadline {
+    thread::sleep(Duration::from_millis(10));
+  }
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = receiver
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+  assert_eq!(finishes.load(Ordering::SeqCst), 0);
 }
