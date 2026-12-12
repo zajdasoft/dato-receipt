@@ -18,10 +18,12 @@ This repository is worked under `FLE-J3`.
 
 - `crates/receipt-core` — shared, platform-independent receipt domain.
 - `crates/scanner-escl2` — the Epson ESC/I-2 scanner protocol (messages, session, page image).
-- `apps/ios` — the iOS app (SwiftUI, Xcode; not in the Cargo workspace).
+- `apps/ios` — the iOS app (SwiftUI, XcodeGen `project.yml`; not in the Cargo workspace).
 - `apps/android` — the Android app (Kotlin, Jetpack Compose, Gradle; not in the Cargo workspace).
 - `apps/desktop` — planned: macOS and Windows tray apps for connecting and setting up the scanner.
 - `apps/scan-cli` — command-line tool that drives the scanner over its Wi-Fi.
+- `.github/workflows/` — CI: `rust.yml` (fmt, clippy, tests) and `ios.yml` (simulator build, tests, screenshots).
+- `docs/ui/mobile/` — the approved mobile UI design, one `.dc.html` per screen.
 - `docs/design.md` — product and architecture design; read it before writing code.
 - `docs/workflow.md` — workflow parameters: commands, test conventions, project notes.
 - `docs/review-rules.md` — this project's review rules, walked after the canon's core rules.
