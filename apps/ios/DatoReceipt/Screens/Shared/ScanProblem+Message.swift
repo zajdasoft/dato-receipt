@@ -10,6 +10,8 @@ extension ScanProblem {
       LocalizedStringResource("scan.problem.connectionLost")
     case .busy:
       LocalizedStringResource("scan.problem.busy")
+    case .stillBusy:
+      LocalizedStringResource("scan.problem.stillBusy")
     case .noPaper:
       LocalizedStringResource("scan.problem.noPaper")
     case .paperJam:

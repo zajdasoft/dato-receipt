@@ -344,9 +344,11 @@ fn or_unknown(text: String) -> String {
 pub fn describe_failure(error: &CommandError) -> String {
   match error {
     CommandError::Session(SessionError::Transport(TransportError::Refused))
-    | CommandError::Session(SessionError::LockRefused)
-    | CommandError::Session(SessionError::Busy) => {
+    | CommandError::Session(SessionError::LockRefused) => {
       "Skener teď používá jiné zařízení. Až skončí, spusťte příkaz znovu.".to_string()
+    }
+    CommandError::Session(SessionError::Busy) => {
+      "Skener je teď zaneprázdněný. Počkejte chvíli a spusťte příkaz znovu.".to_string()
     }
     CommandError::Session(SessionError::Transport(TransportError::Io(_))) => {
       "Skener neodpovídá. Zkontrolujte, že je zapnutý a že je počítač připojený k jeho Wi-Fi, a spusťte příkaz znovu."
@@ -500,6 +502,16 @@ mod tests {
 
     assert!(text.contains("Skener: neuvedeno"), "{text}");
     assert!(text.contains("Podavač: skener žádný nehlásí"), "{text}");
+  }
+
+  #[test]
+  fn a_scanner_that_stays_busy_is_not_blamed_on_another_device() {
+    let busy = describe_failure(&CommandError::Session(SessionError::Busy));
+    let in_use = describe_failure(&CommandError::Session(SessionError::LockRefused));
+
+    assert!(!busy.contains("jiné zařízení"), "{busy}");
+    assert!(busy.contains("zaneprázdněný"), "{busy}");
+    assert!(in_use.contains("jiné zařízení"), "{in_use}");
   }
 
   #[test]

@@ -1072,6 +1072,23 @@
         }
       }
     },
+    "scan.problem.stillBusy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener je teď zaneprázdněný. Chvíli počkej a klepni na Zkusit znovu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner is busy right now. Wait a moment and tap Try again."
+          }
+        }
+      }
+    },
     "scan.retry" : {
       "extractionState" : "manual",
       "localizations" : {

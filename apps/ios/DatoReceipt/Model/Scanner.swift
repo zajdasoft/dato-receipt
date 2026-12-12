@@ -35,6 +35,8 @@ enum ScanProblem: Error, Hashable, Sendable {
   case connectionLost
   /// Another device holds the scanner.
   case busy
+  /// The scanner itself stayed busy after every retry.
+  case stillBusy
   case noPaper
   case paperJam
   case coverOpen

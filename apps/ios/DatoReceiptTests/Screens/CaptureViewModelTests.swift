@@ -29,6 +29,22 @@ final class CaptureViewModelTests: XCTestCase {
     XCTAssertTrue(navigation.calls.isEmpty)
   }
 
+  func testAScannerThatStaysBusySaysSoAndDoesNotBlameAnotherDevice() async {
+    let scanner = FakeScanner()
+    scanner.results = [.failure(ScanProblem.stillBusy)]
+    let viewModel = ScanViewModel(target: .newReceipt, scanner: scanner, samplePaper: nil, navigation: RecordingNavigation())
+
+    await viewModel.waitForPaper()
+
+    XCTAssertEqual(viewModel.problem?.message.key, "scan.problem.stillBusy")
+    let czech = LocalizationCatalog.text(forKey: "scan.problem.stillBusy", language: "cs") ?? ""
+    let english = LocalizationCatalog.text(forKey: "scan.problem.stillBusy", language: "en") ?? ""
+    XCTAssertTrue(czech.contains("zaneprázdněný"), czech)
+    XCTAssertFalse(czech.contains("jiné zařízení"), czech)
+    XCTAssertTrue(english.contains("busy"), english)
+    XCTAssertFalse(english.contains("Another device"), english)
+  }
+
   func testTryingAgainClearsTheProblemAndScansAgain() async {
     let scanner = FakeScanner()
     let page = TestData.scan()
