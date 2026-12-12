@@ -217,6 +217,92 @@ Reviewed the head `d9b38a8` against the base `feat/14-ios-scanner`: 59 files, +3
 - Label `status:in-progress` → `status:reviewer-blocked`.
 - The PR stays a draft and its body is unchanged.
 
+## Review (2026-12-12, round 2)
+
+Reviewed the head `6391525` against the base `feat/14-ios-scanner` (`33e8639`, the merge base). The focus was the delta since round 1, `749aef1..6391525`, after the base merge `bb3465a`: 40 files, +983/−138. Then the whole PR again: 74 files, +4038/−852. Feature freeze applies, so this is a review only.
+
+**Verdict: clean pass.** There is no blocker and no open security finding. Two items are should-fix and three are nits.
+
+### Gate
+- Status is `completed`. Every Task is ticked with a commit that is on the branch: `bb3465a`, `7811d94`, `561cbff`, `a6c3752`, `9ff1590` and `20b0552`. The old "CI green; TestFlight build" Task is struck through and superseded with a reason; it is not left open. B2 is clean.
+- `0b71c93` and `6391525` change only the handoff (`git diff --stat 20b0552..6391525`). The merge `bb3465a` brings in the #14 Rust and Swift changes from the base; they are not part of this PR's diff against the base.
+- The Scope matches the issue body. The added scope and acceptance items 8–13 in issue #16 ("Change approved by the operator (2026-12-12, design session)") match the review-fix Tasks one for one. There is no scope creep.
+- Notes back to analysis: the implementer flagged the pre-existing snapshot write-back in `refresh`. It is followed up under Should fix 1.
+
+### Round-1 findings, verified
+- **R1 blocker: fixed.** `storeAndUpload` sets `remoteMayHoldOlderVersion` when the new file goes to the path of the previous file or of one of the receipt's superseded files (`ReceiptLibrary.swift:197-202`). While the flag is set, `refresh` uploads again instead of trusting `status` (`:157-161`). Only an upload's non-pending answer clears it (`record`, `:331-337`). A 409/423 (`.pending`) or a throw keeps it set. Tests cover the stale-file path:
+  - `testAReplacedScanWhoseUploadFailedIsNotStoredOnTheStrengthOfTheOldFile`
+  - `testACorrectionKeepingTheNameIsNotStoredOnTheStrengthOfTheOldFile`
+  - over `FakeMicrosoftCloud`: `testACorrectionKeepingTheNameIsNotStoredOnOneDriveWhileTheOldFileIsThere` (offline, then 423, then the new bytes land; it asserts the old bytes stay until then)
+  - the Optional field decodes from old indexes (asserted in the Codable test).
+- **Sign-out final: fixed.** `signOut` bumps `signOuts` and cancels the in-flight task (`MicrosoftSignIn.swift:121-127`). `refreshed` throws before `keep` when a sign-out happened in between (`:133-135`). Test: `testSigningOutDuringATokenRefreshLeavesNoTokens`, which holds the token request mid-flight.
+- **Odstranit offline: fixed.** The remote files go into `pendingRemoteDeletes` before the phone-side delete, and are rolled back if that delete fails (`ReceiptLibrary.swift:110-128`). `FileReceiptStore` persists them atomically in `remote-deletes.json` and moves an unreadable list aside, which keeps R2 clean. The queue runs on every `refreshUploads()`. Queued names stay taken. Tests:
+  - offline delete, then a later run
+  - a run after a restart
+  - persistence across a restart
+  - the name stays taken
+  - signed out over OneDrive, then deleted after sign-in
+  - a phone-side failure queues nothing
+- **Pre-provider corrections: fixed.** `removeSupersededFiles` lets go of files with `providerId == nil` (`:235-237`). `needsRefresh` ignores superseded files that no provider here has (`:149-152`). Test: `testACorrectedReceiptFromBeforeProvidersIsNotCheckedForever` asserts `statusRequests == 0` after two ticks.
+- **Storage states and texts: as specified.**
+  - No app text mentions the paper. A grep of the app sources and `Localizable.xcstrings` finds only scanner-hardware "paper"; `LocalizationTests.testNoStorageTextMentionsThePaper` and `DoneViewModelTests.testNoTextOfTheSavedScreenMentionsThePaper` cover it.
+  - Signed out is distinct from offline. `ReceiptLibrary.waitsForSignIn` drives this, with the `done.signedOut.message` text, Přihlásit on Uloženo and Detail, and the list badge "Čeká na přihlášení".
+  - The delete prompt names the receipt's own provider (`DetailViewModel.deleteMessage`), or says phone-only when that provider cannot delete or is not in this build.
+  - The first save shows "Ukládám…".
+  - The screenshot check in this handoff agrees with all of this.
+- **R1 rewrite consistent with the code.** `docs/review-rules.md` R1 now says "never stored before the provider confirmed this version; an earlier file at the same path, or a provider that cannot confirm, is not a confirmation". The code matches:
+  - an earlier file at the same path is handled by `remoteMayHoldOlderVersion`;
+  - a provider that cannot confirm goes through `confirmable`, which maps `.stored` without `confirmsStorage` to `.unconfirmed`;
+  - `docs/design.md` § The experience matches the new texts.
+
+  The one residual case is listed under Nits.
+
+### Core rules
+- **B1: clean.**
+  - `cargo fmt --all --check`: clean.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+  - `cargo test --workspace`: 155 passed, 0 failed, run locally on `6391525`.
+  - iOS CI run 49008462003 on `20b0552` (the last code commit): "Decide whether iOS changed" and "Simulator build and tests" both `success`.
+  - Acceptance items 8–13 each have tests, listed above. Swift was not run locally (no Xcode on Linux).
+- **B2:** clean (see the Gate).
+- **B3:** clean. There are no new identifiers or secrets, and the tokens in the tests are fakes.
+- **B4:** clean. There is one branch and one PR (#17) for #16, and no commits on `main`.
+
+### Project rules
+- **R1:** clean; see "Round-1 findings, verified". The race in Should fix 1 is pre-existing debt and needs its own ticket.
+- **R2:** clean.
+  - `remote-deletes.json` is written atomically before the receipt leaves the index.
+  - `storeAndUpload` saves the flag with the record before the upload.
+  - A power cut mid-upload leaves `.uploading` with the flag set, so the next refresh uploads again.
+- **R3:** not triggered (`receipt-core` is unchanged).
+- **R4:** clean. The new paths go through `StorageProvider`, `HTTPTransport` and `TokenStore`, and the tests use `FakeStorageProvider`, `FakeMicrosoftCloud` and `FakeReceiptStore`.
+- **R5:** clean (fmt and clippy green). This PR adds no Rust of its own; the Rust in the merged base is green.
+- **R6:** clean. The new `done.storedTo.title`, `done.signedOut.message`, `detail.delete.message`, `detail.delete.phoneOnly` and sign-in badge strings are complete in `cs` and `en`, kind, say what happens next, and never say "chyba".
+- **R7:** clean (the round-1 should-fix is resolved). The PR body links run 49008462003 and its `ios-screenshots` artifact and names the screenshots.
+- **R8:** not triggered.
+- **R9:** not triggered (no `scanner-escl2` change in this PR's diff).
+
+### Should fix
+1. **`refresh` writes back a whole snapshot, so a slow refresh can undo a concurrent write.** This is pre-existing (Notes back to analysis), but this PR makes it reachable in new ways. `refresh` saves `updated`, built from the receipt it started with (`ReceiptLibrary.swift:176-179`). `FileReceiptStore.save` is an upsert (`FileReceiptStore.swift:37-43`). Two cases:
+   - A refresh in flight while `replaceScan`/`updateDescription` runs can save the older record with its old description and path and with `remoteMayHoldOlderVersion` cleared. It can then report stored on the old file's GET 200.
+   - Now that Odstranit succeeds offline, a refresh that is in flight on weak signal and changes the state can bring a deleted receipt back into the index after the delete.
+
+   Both are timing races and no test shows them. No open ticket tracks this, so one should be filed (for example, re-read the receipt from the store before saving, and drop the save when it is gone or changed). Cite: R1, R2, Notes back to analysis.
+2. **Odstranit waits for every queued remote delete before leaving Detail.** `delete` awaits `runPendingRemoteDeletes()` inline (`ReceiptLibrary.swift:127`), and `DetailViewModel.confirmDelete` goes back only after that (`DetailViewModel.swift:104-105`). Truly offline, this fails fast. On weak signal, each queued file can take up to the 30 s request timeout, plus a token refresh. The user then watches a receipt that is already gone. Leaving the remote run to the poller (or a detached task) would match "removes the receipt from the phone at once". Cite: Acceptance 10.
+
+### Nits
+- `MicrosoftSignIn.refreshed` has two related edge cases.
+  - The `catch MicrosoftSignInError.refused` branch (`:142`) calls `signOut()` without checking `signOuts`. A stale refresh refused after the user signed out and signed in again would sign the new session out.
+  - `defer { refreshing = nil }` in `accessToken` (`:115`) can clear a newer refresh task after a sign-out and sign-in. Both are unlikely, since a sign-out does not revoke the old refresh token.
+
+  Cite: Acceptance 9.
+- A file at the same path that the phone does not know about still counts as stored on GET 200. This happens after a reinstall or with a second phone, with the same minute and the same description. The minute prefix makes it very unlikely; a content check (size or hash in `status`) would close it. Worth a line in the ticket from Should fix 1. Cite: R1 ("an earlier file at the same path … is not a confirmation").
+- "Smaže se z telefonu i ze zvoleného úložiště (%@)": "zvoleného" reads as the currently chosen storage, while the name is the receipt's own one. For example, "i z úložiště %@" would avoid that. Cite: Acceptance 13.
+
+### Labels and PR
+- Label `status:reviewer-blocked` → `status:ready-for-uat`.
+- Feature freeze: the PR stays a draft and its body is unchanged.
+
 ## UAT
 
 (after review)
