@@ -1,20 +1,21 @@
 import SwiftUI
 
 /// The composition root: builds the services and the navigation once. The UI
-/// tests pass `--sample-services` to run on the sample services; the app on a
-/// phone runs on the real ones.
+/// tests pass `--sample-services` to run on the sample services, and the unit
+/// tests' host app runs on them too, so no test reaches the network; the app
+/// on a phone runs on the real ones.
 @main
 struct DatoReceiptApp: App {
   @State private var coordinator: AppCoordinator
   private let services: AppServices
 
   init() {
-    let arguments = ProcessInfo.processInfo.arguments
+    let process = ProcessInfo.processInfo
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    let offline = arguments.contains(LaunchArgument.sampleOffline)
-    if arguments.contains(LaunchArgument.sampleServices) {
+    switch ServiceChoice(arguments: process.arguments, environment: process.environment) {
+    case .sample(let offline):
       services = AppServices.sample(offline: offline, appVersion: version)
-    } else {
+    case .live:
       services = AppServices.live(appVersion: version)
     }
     _coordinator = State(initialValue: AppCoordinator())
@@ -23,6 +24,23 @@ struct DatoReceiptApp: App {
   var body: some Scene {
     WindowGroup {
       RootView(coordinator: coordinator, screens: ScreenFactory(services: services, navigation: coordinator))
+    }
+  }
+}
+
+/// Which services the app runs on, from how it was launched.
+enum ServiceChoice: Equatable {
+  case live
+  case sample(offline: Bool)
+
+  /// Set by XCTest in the app that hosts the unit tests.
+  static let unitTestHostVariable = "XCTestConfigurationFilePath"
+
+  init(arguments: [String], environment: [String: String]) {
+    if arguments.contains(LaunchArgument.sampleServices) || environment[Self.unitTestHostVariable] != nil {
+      self = .sample(offline: arguments.contains(LaunchArgument.sampleOffline))
+    } else {
+      self = .live
     }
   }
 }
