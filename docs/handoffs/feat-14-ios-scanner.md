@@ -256,3 +256,121 @@ Reviewer, against the base `feat/9-ios-skeleton` at `494cca4`. Head is `34c1ab4`
 - B2: the Commit log lacks hashes for `e7b2f75`/`3f54da3` and omits `34c1ab4`. The Tasks list does not reference the UAT fix commits.
 
 **Verdict: clean pass.** There are no blockers and no open security finding. The label moves to `status:ready-for-uat`. The PR stays a draft on the operator's instruction (feature freeze), and the operator decides after UAT. The should-fix items are real and need fixes or tickets before or after merge, at the operator's call.
+
+## Review (2026-12-12, round 2)
+
+The reviewer checked head `7a3911d` against the base `feat/9-ios-skeleton`.
+- The delta `1b040dc..7a3911d` (the review fixes S1–S4 and the debt items) was read line by line. The whole PR was walked again.
+- Feature freeze applies: this review fixes nothing and does not un-draft the PR.
+- Items the design session accepted were checked for correctness only:
+  - the four deleted Swift tests,
+  - `SessionError::Busy` → `StillBusy`,
+  - waiting through BUSY until cancel,
+  - the FIN/connect observations,
+  - paper and LLM out of scope.
+
+**Gate**
+- Status is `completed`. Every "Review fixes" task is ticked with hashes that exist on the branch.
+- Each delta commit maps to a task:
+  - `693ea08` S1
+  - `bfcc7fe` S2
+  - `66dec1e` S3 and the single knob
+  - `29b7486` S4
+  - `44ed1b3` the shared address
+  - `6e53b47` the sample host
+  - `28234d9` notYetSupported
+  - `7ae2762`, `0197f31` and `7a3911d` are the handoff.
+- The added scope and acceptance criteria 11–15 in issue #14 match the handoff's tasks. The round-1 Commit log nit is fixed (`e7b2f75`, `3f54da3`, `34c1ab4` are listed).
+- No file in the delta is outside the added scope. The `apps/ios/README.md` change in `28234d9` documents the removal and the sample host.
+
+**Tests and lint**
+- B1 passed.
+  - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` are green.
+  - `cargo test --workspace`: 148 passed, 0 failed. The two `scanner-ffi` reachability tests bind a local listener, which the sandbox blocks, so they were rerun outside it and are green.
+- The full suite ran because the PR touches `Cargo.toml` and `Cargo.lock`, which are FOUNDATIONAL_PATHS.
+- CI on `7a3911d` is green: Rust run 48998649613 and iOS run 48998649636. CI on `0197f31` is also green: 48997062932 and 48997062921.
+- Acceptance 11–15, one by one:
+  - 11: `a_failed_close_sends_exactly_one_finish`.
+  - 12: `a_reconnect_after_a_timeout_does_not_wait_for_a_finish_to_the_dead_connection` and `cancelling_while_reconnecting_after_a_timeout_returns_at_once` use the `TimedOutConnection` fake with a 2 s dead read.
+  - 13: `a_busy_status_carrying_data_is_drained_and_the_wait_goes_on` and `a_busy_reply_carrying_data_is_drained_before_it_is_sent_again`. The fake now refuses a request while announced data is unread, so these tests would catch a missed drain.
+  - 14: `a_scanner_that_stays_busy_is_told_apart_from_one_in_use_elsewhere` (Rust), `a_scanner_that_stays_busy_is_not_blamed_on_another_device` (scan-cli) and `testAScannerThatStaysBusySaysSoAndDoesNotBlameAnotherDevice` (Swift, cs/en).
+  - 15: `ServiceChoice` plus `testTheUnitTestHostRunsOnTheSampleServicesSoNoTestTouchesTheNetwork`. A grep of `DatoReceiptTests` found no `BridgeScannerLink`, no `AppServices.live` and no real link. `NetworkScannerTests` run on `FakeScannerLink`.
+
+**Correctness of the fixes**
+- S1:
+  - `Scanner::close` (`crates/scanner-escl2/src/session.rs:272-276`) takes the transport whatever FIN returns, so `Drop` cannot send FIN a second time.
+  - The success path is unchanged.
+- S2:
+  - `Scanner::abandon` (`session.rs:280-282`) clears the transport, so `Drop` sends no FIN.
+  - The reconnect path (`crates/scanner-ffi/src/session.rs:221-223`) abandons the lost session before the pause.
+  - Cancel is checked in `pause_for` and again before `connect_scanner`.
+- S3:
+  - `with_busy_data` covers STAT, PARA and every other command.
+  - `with_busy_polls` is removed. Its two tests still test the same thing with `with_busy("STAT", n)`, because the busy answer comes only after the empty polls and both tests have none.
+- S4:
+  - `ScannerProblem::StillBusy` (`problem.rs:16-18`, mapped at `:47`) goes to `BridgeScannerLink.swift:77`, then `ScanProblem.stillBusy`, then `scan.problem.stillBusy`.
+  - `LockRefused` and `Refused` still give "another device".
+  - The scan-cli `lib.rs:337-339` arm is split the same way.
+- Shared address: `scanner_escl2::network::scanner_address` is the trimming version. The bridge and scan-cli re-export it, and a test covers trim, port, IPv6 and host name.
+- `notYetSupported` removal:
+  - No reference is left in `apps/`, `crates/` or `docs/ui`.
+  - The four removed strings are gone. `photo.failed` and `review.retakePhoto` stay, because the list and Review still use them.
+  - Vyfotit stays on the list.
+
+**Rule walk**
+- B2: passed (see Gate). Nits are below.
+- B3: passed. There are no secrets in the delta.
+- B4: passed. There is one branch and one PR (#15) for #14, and nothing was committed to `main`.
+- R1: passed.
+  - Done still offers the bin only once the receipt is stored remotely, and that code is untouched.
+  - The photo fallback that was removed could not be reached.
+  - No new text says the paper can go or that the software vouches for the data.
+- R2: not triggered. No receipt or lifecycle write changed.
+- R3: not triggered. `receipt-core` is untouched.
+- R4: passed.
+  - The new behaviour runs against fakes: `FailingFinish`, `TimedOutConnection`, `FakeScanner::with_busy_data`.
+  - The unit-test host no longer probes `192.168.223.1`, which resolves round-1 S6(a).
+- R5: passed.
+  - There is no `unwrap`/`expect` outside tests in the delta, and there are no abbreviations.
+  - fmt and clippy are green.
+- R6: passed.
+  - `scan.problem.stillBusy` is Czech (informal, like the app) and English. It is kind and says what to do ("Chvíli počkej a klepni na Zkusit znovu"), the button is really labelled Zkusit znovu / Try again, and it does not say "chyba".
+  - scan-cli uses the formal tone, like its other messages.
+- R7: passed. The PR body's Results section shows the DS-80W end-to-end session, the CI screenshots run and the review fixes. One stale sentence is a nit.
+- R8: not triggered.
+- R9: passed. These are fake and test changes plus `close`/`abandon`. No SANE code is involved and no scanner limit is hard-coded.
+- Debt: round-1 S6 is resolved:
+  - (a) is fixed by `6e53b47`.
+  - (b) is fixed by `44ed1b3`.
+  - (c) is fixed by `28234d9`.
+  - (d) is fixed by `66dec1e`.
+- Round 1's operator item (the bridge waits through BUSY with no bound) was settled by the design session: it keeps waiting until cancel, and no ticket is needed.
+
+**Blockers**
+- None.
+
+**Should fix**
+- S7, ticket needed (debt rule). None of the open issues covers the observations the design session accepted:
+  - (a) Cancel cannot interrupt a `connect_scanner` already in progress (`crates/scanner-ffi/src/session.rs:231`; TCP connect takes up to 5 s, then lock/INFO/CAPA up to 30 s each).
+  - (b) FIN on `Drop` still goes through `BusyRetry` (`crates/scanner-escl2/src/session.rs:349-355`), so it takes up to about 5 s on a busy scanner.
+  - (c) One related path the accepted list does not name: a connection lost during `scan()`, or lost after the last reconnect (`crates/scanner-ffi/src/session.rs:218` guard fails, `:236` returns with the session still in `open`), leaves the dead scanner in `open`.
+    - `finish()` (`session.rs:260-263`) then sends FIN to it through `close()`.
+    - On a timed-out connection that is up to the 30 s reply timeout, and `NetworkScanner` awaits `finish()` before it shows the problem.
+    - S1 makes it one FIN instead of two.
+    - This predates S2 and is outside S2's approved wording ("reconnect"), so it is not a blocker.
+  - Cite: debt rule; B1 (no fake covers (c)).
+- #28 is now pinned by tests on the transport-independent fake. Linking or closing it when this merges is the operator's call.
+
+**Nits**
+- B2: the Commit log lists `7a3911d` as "(this commit)" with no hash, the same pattern as round 1.
+- B2: a stale duplicate in the handoff. At § "2026-12-12 — main merged in", the **Fake** bullet (line 108) strikes through only its heading. The old paragraph follows unstruck and still says the two knobs stay, `with_busy_polls` included. The three resolved items in § Notes back to analysis (lines 140–142) have the same problem, so they read as current.
+- R7: the PR body's `## What changed` has two stale sentences:
+  - "FIN is sent on drop" does not mention `abandon`.
+  - "The bridge's own wait has no BUSY bound yet; that is the operator's call" has since been decided.
+- R6 / #25: the new Czech scan-cli message (`apps/scan-cli/src/lib.rs:338`) follows R6 as written and the approved S4. It adds one line to #25's sweep, so note it there. It is not a defect.
+
+**Verdict: clean pass.** There are no blockers and no open security finding.
+- The label stays `status:ready-for-uat`; the transition is a no-op.
+- The PR body is left as it is, because its `## What changed` came from round 1.
+- The PR stays a draft on the operator's instruction (feature freeze).
+- The should-fix items need tickets, at the operator's call.
