@@ -26,7 +26,8 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
   /// What the next calls of `scan()` return, in order; when empty, `scan()` fails with `CancellationError`.
   var results: [Result<ScannedPage, any Error>] = []
   private(set) var fedSamplePapers = 0
-  private(set) var connectionChecks = 0
+  /// The search of every connection check, in order.
+  private(set) var searches: [ScannerSearch] = []
 
   func scan() async throws -> ScannedPage {
     guard !results.isEmpty else {
@@ -35,8 +36,12 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
     return try results.removeFirst().get()
   }
 
-  func checkConnection() async {
-    connectionChecks += 1
+  var connectionChecks: Int {
+    searches.count
+  }
+
+  func checkConnection(_ search: ScannerSearch) async {
+    searches.append(search)
   }
 
   func changeAddress(_ address: String) {

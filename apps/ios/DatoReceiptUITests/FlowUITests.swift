@@ -124,6 +124,23 @@ final class FlowUITests: UITestCase {
     captureScreenshot(of: app, named: "05-ulozeno-sablona")
   }
 
+  /// #21 review fixes, acceptance 3 on the sample: a character OneDrive refuses is refused, and the line says which.
+  func testAFolderTemplateWithACharacterOneDriveRefusesSaysWhy() {
+    continueAfterFailure = false
+    let app = launchApp()
+    waitFor(app.buttons[AccessibilityIdentifier.Receipts.settings]).tap()
+
+    let field = waitFor(app.textFields[AccessibilityIdentifier.Settings.folderTemplate])
+    field.tap()
+    field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40))
+    field.typeText("Accounting/{YYYY}/12:30\n")
+
+    let problem = waitFor(app.staticTexts[AccessibilityIdentifier.Settings.folderTemplateProblem])
+    XCTAssertTrue(problem.label.contains("„:“"), problem.label)
+    captureScreenshot(of: app, named: "07-nastaveni-sablona-znak")
+  }
+
   /// Acceptance 5 on the sample: Odhlásit turns into Přihlásit, and the next save asks again.
   func testSigningOutAsksAgainOnTheNextSave() {
     continueAfterFailure = false

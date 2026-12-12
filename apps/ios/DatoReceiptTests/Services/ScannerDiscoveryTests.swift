@@ -37,6 +37,16 @@ final class ScannerDiscoveryTests: XCTestCase {
     XCTAssertEqual(link.probedAddresses, ["192.168.223.1"])
   }
 
+  /// #21 review fixes: a check between sweeps asks the known addresses only.
+  func testWithoutSweepingOnlyTheKnownAddressesAreAsked() async {
+    link.answering = ["172.20.10.3"]
+
+    let found = await makeDiscovery([FakeNetworkInterfaces.hotspot]).find(remembered: "172.20.10.2", sweepingNetworks: false)
+
+    XCTAssertNil(found)
+    XCTAssertEqual(link.probedAddresses, ["172.20.10.2", "192.168.223.1"])
+  }
+
   func testOnTheHotspotTheScannerIsFoundBySweepingTheSubnet() async {
     link.answering = ["172.20.10.3"]
 

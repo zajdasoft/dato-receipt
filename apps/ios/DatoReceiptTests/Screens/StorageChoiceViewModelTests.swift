@@ -80,6 +80,28 @@ final class StorageChoiceViewModelTests: XCTestCase {
     XCTAssertEqual(subject.storage.folderTemplate(for: subject.cloud.id), .standard)
   }
 
+  /// #21 review fixes, acceptance 3: the message names the character OneDrive refuses.
+  func testACharacterOneDriveRefusesIsNotSavedAndNamed() {
+    let subject = makeSubject(active: StorageProviderID(rawValue: "cloud"), cloudSignedIn: true)
+    subject.viewModel.templateDraft = "Accounting/{YYYY}/12:30"
+
+    subject.viewModel.saveTemplate()
+
+    XCTAssertEqual(subject.viewModel.templateProblem, .refusedCharacter(":"))
+    XCTAssertEqual(subject.viewModel.templateProblem?.message.key, "settings.storage.template.problem.character %@")
+    XCTAssertEqual(subject.storage.folderTemplate(for: subject.cloud.id), .standard)
+  }
+
+  func testAFolderEndingInAPeriodIsNotSavedAndSaysWhy() {
+    let subject = makeSubject(active: StorageProviderID(rawValue: "cloud"), cloudSignedIn: true)
+    subject.viewModel.templateDraft = "Accounting/{YYYY}/Firma s.r.o."
+
+    subject.viewModel.saveTemplate()
+
+    XCTAssertEqual(subject.viewModel.templateProblem, .folderEnding)
+    XCTAssertEqual(subject.viewModel.templateProblem?.message.key, "settings.storage.template.problem.folderEnding")
+  }
+
   func testTheTemplateFieldFollowsTheChosenStorage() async throws {
     let subject = makeSubject(active: StorageProviderID(rawValue: "cloud"), cloudSignedIn: true)
     subject.storage.setFolderTemplate(try FolderTemplate.parse("Telefon/{YYYY}").get(), for: subject.phone.id)

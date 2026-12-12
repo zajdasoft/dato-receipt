@@ -8,6 +8,7 @@ final class NetworkScannerTests: XCTestCase {
   private let settings = UserDefaults(suiteName: "NetworkScannerTests-\(UUID().uuidString)") ?? .standard
   private let link = FakeScannerLink()
   private var interfaces: [NetworkInterface] = []
+  private let clock = TestClock(TestData.saturdayEvening)
 
   private func makeScanner() -> NetworkScanner {
     NetworkScanner(
@@ -17,7 +18,7 @@ final class NetworkScannerTests: XCTestCase {
       diagnosticsFolder: folder.appendingPathComponent("Diagnostics", isDirectory: true),
       capturesFolder: folder.appendingPathComponent("Captures", isDirectory: true),
       appVersion: "0.3.0",
-      now: { TestData.saturdayEvening }
+      now: { [clock] in clock.now }
     )
   }
 
@@ -198,7 +199,7 @@ final class NetworkScannerTests: XCTestCase {
     link.answering = ["172.20.10.2"]
     let scanner = makeScanner()
 
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
 
     XCTAssertEqual(scanner.connection, .connected)
     XCTAssertEqual(scanner.address, "172.20.10.2")
@@ -236,7 +237,7 @@ final class NetworkScannerTests: XCTestCase {
     let scanner = makeScanner()
     scanner.changeAddress("10.0.0.9")
 
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
     _ = try await scanner.scan()
 
     XCTAssertEqual(link.probedAddresses, ["10.0.0.9"])
@@ -245,7 +246,7 @@ final class NetworkScannerTests: XCTestCase {
 
   func testAScanAfterASuccessfulCheckDoesNotSearchAgain() async throws {
     let scanner = makeScanner()
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
     let probes = link.probedAddresses.count
 
     _ = try await scanner.scan()
@@ -283,11 +284,11 @@ final class NetworkScannerTests: XCTestCase {
     let scanner = makeScanner()
 
     link.reachable = false
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
     XCTAssertEqual(scanner.connection, .notConnected)
 
     link.reachable = true
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
     XCTAssertEqual(scanner.connection, .connected)
     XCTAssertEqual(link.probedAddresses, ["192.168.223.1", "192.168.223.1"])
   }
@@ -297,7 +298,7 @@ final class NetworkScannerTests: XCTestCase {
     link.probeGate = gate
     let scanner = makeScanner()
 
-    let check = Task { await scanner.checkConnection() }
+    let check = Task { await scanner.checkConnection(.full) }
     while !link.events.entries.contains("probe started") {
       try await Task.sleep(for: .milliseconds(5))
     }
@@ -322,7 +323,7 @@ final class NetworkScannerTests: XCTestCase {
     }
     let probesBeforeTheCheck = link.probedAddresses.count
 
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
     scan.cancel()
     _ = try? await scan.value
 
@@ -331,11 +332,89 @@ final class NetworkScannerTests: XCTestCase {
 
   func testAScanRightAfterAConnectionCheckLetsTheScannerSettle() async throws {
     let scanner = makeScanner()
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
 
     let started = ContinuousClock.now
     _ = try await scanner.scan()
 
     XCTAssertGreaterThanOrEqual(ContinuousClock.now - started, .milliseconds(900))
+  }
+  /// #21 review fixes, acceptance 5: with no scanner, the 5-second checks ask
+  /// the known addresses and sweep the phone's networks at most once a minute.
+  func testWithNoScannerThePeriodicCheckSweepsAtMostOnceAMinute() async {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = []
+    let scanner = makeScanner()
+    let start = clock.now
+
+    await scanner.checkConnection(.full)
+    XCTAssertEqual(sweeps(), 1)
+
+    for seconds in [5.0, 10, 30, 55, 59] {
+      clock.now = start.addingTimeInterval(seconds)
+      await scanner.checkConnection(.periodic)
+    }
+    XCTAssertEqual(sweeps(), 1)
+    XCTAssertEqual(link.probedAddresses.filter { $0 == "192.168.223.1" }.count, 6)
+    XCTAssertEqual(scanner.connection, .notConnected)
+
+    clock.now = start.addingTimeInterval(60)
+    await scanner.checkConnection(.periodic)
+    XCTAssertEqual(sweeps(), 2)
+
+    clock.now = start.addingTimeInterval(65)
+    await scanner.checkConnection(.periodic)
+    XCTAssertEqual(sweeps(), 2)
+  }
+
+  /// Screen appear and Skenovat search everywhere at once, whenever the last sweep was.
+  func testAppearingAndSkenovatSweepAtOnce() async throws {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = []
+    let session = FakeScannerLinkSession()
+    session.openFailure = .problem(.notReachable, detail: "timed out")
+    link.upcoming = [session]
+    let scanner = makeScanner()
+
+    await scanner.checkConnection(.full)
+    clock.now = clock.now.addingTimeInterval(5)
+    await scanner.checkConnection(.full)
+    XCTAssertEqual(sweeps(), 2)
+
+    clock.now = clock.now.addingTimeInterval(5)
+    _ = try? await scanner.scan()
+    XCTAssertEqual(sweeps(), 3)
+
+    clock.now = clock.now.addingTimeInterval(5)
+    await scanner.checkConnection(.periodic)
+    XCTAssertEqual(sweeps(), 3)
+  }
+
+  func testAPeriodicCheckWithAScannerFoundAsksOnlyItsAddress() async {
+    interfaces = [FakeNetworkInterfaces.hotspot]
+    link.answering = ["172.20.10.2"]
+    let scanner = makeScanner()
+    await scanner.checkConnection(.full)
+    let probes = link.probedAddresses.count
+
+    clock.now = clock.now.addingTimeInterval(5)
+    await scanner.checkConnection(.periodic)
+
+    XCTAssertEqual(scanner.connection, .connected)
+    XCTAssertEqual(Array(link.probedAddresses.dropFirst(probes)), ["172.20.10.2"])
+  }
+
+  /// How many times the hotspot subnet was swept: its first host is asked once per sweep.
+  private func sweeps() -> Int {
+    link.probedAddresses.filter { $0 == "172.20.10.2" }.count
+  }
+}
+
+/// A clock a test moves by hand.
+private final class TestClock {
+  var now: Date
+
+  init(_ now: Date) {
+    self.now = now
   }
 }

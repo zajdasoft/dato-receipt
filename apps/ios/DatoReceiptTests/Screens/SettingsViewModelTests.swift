@@ -43,7 +43,7 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(scanner.manualAddress, "10.0.0.9")
     XCTAssertEqual(viewModel.addressDraft, "10.0.0.9")
     XCTAssertEqual(viewModel.addressHint.key, "settings.scanner.addressHint.manual")
-    XCTAssertEqual(scanner.connectionChecks, 1)
+    XCTAssertEqual(scanner.searches, [.full])
   }
 
   func testClearingTheAddressGoesBackToAutomatic() async {
@@ -57,6 +57,22 @@ final class SettingsViewModelTests: XCTestCase {
 
     XCTAssertNil(scanner.manualAddress)
     XCTAssertEqual(viewModel.addressDraft, "")
+    XCTAssertEqual(scanner.searches, [.full])
+  }
+
+  /// #21 review fixes: Nastavení appearing searches everywhere; the checks after it are periodic.
+  func testNastaveniAppearingSearchesEverywhereFirst() async throws {
+    let scanner = FakeScanner()
+    let viewModel = makeViewModel(scanner: scanner)
+
+    let refresh = Task { await viewModel.keepScannerStatusFresh() }
+    while scanner.searches.isEmpty {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    refresh.cancel()
+
+    XCTAssertEqual(scanner.searches.first, .full)
+    XCTAssertTrue(scanner.searches.dropFirst().allSatisfy { $0 == .periodic })
   }
 
   func testWhileSearchingTheHintSaysTheScannerIsLookedFor() {

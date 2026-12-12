@@ -51,6 +51,36 @@ final class FolderTemplateTests: XCTestCase {
     XCTAssertEqual(FolderTemplate.parse("Účtenky/ /{YYYY}"), .failure(.emptySegment))
   }
 
+  /// #21 review fixes, acceptance 3: a character OneDrive refuses in a folder name is refused and named.
+  func testACharacterOneDriveRefusesIsRefused() {
+    for character in [":", "*", "?", "\"", "<", ">", "|", "\\"] {
+      XCTAssertEqual(FolderTemplate.parse("Účtenky/A\(character)B/{YYYY}"), .failure(.refusedCharacter(character)), character)
+    }
+    XCTAssertEqual(FolderTemplate.parse("Účtenky/12:30?/{YYYY}"), .failure(.refusedCharacter(":")))
+  }
+
+  /// #21 review fixes, acceptance 3: OneDrive refuses a folder name ending in a space or a period.
+  func testAFolderEndingInASpaceOrAPeriodIsRefused() {
+    XCTAssertEqual(FolderTemplate.parse("Účtenky /{YYYY}"), .failure(.folderEnding))
+    XCTAssertEqual(FolderTemplate.parse("Účtenky./{YYYY}"), .failure(.folderEnding))
+    XCTAssertEqual(FolderTemplate.parse("Účtenky/{YYYY}."), .failure(.folderEnding))
+    XCTAssertEqual(FolderTemplate.parse("Účtenky/./{YYYY}"), .failure(.folderEnding))
+  }
+
+  func testPeriodsAndSpacesInsideAFolderNameAreKept() throws {
+    XCTAssertEqual(try template("Firma s.r.o/Účtenky {YYYY}").folders(year: 2026, month: 12), ["Firma s.r.o", "Účtenky 2026"])
+  }
+
+  /// #21 review fixes, acceptance 4: `{yyyy}` and `{YYYY}` give the same folder.
+  func testTokensAreRecognisedInAnyLetterCase() throws {
+    let accounting = ["Accounting", "2026", "invoices", "12", "accepted"]
+
+    XCTAssertEqual(try template("Accounting/{yyyy}/invoices/{mm}/accepted").folders(year: 2026, month: 12), accounting)
+    XCTAssertEqual(try template("Accounting/{Yyyy}/invoices/{mM}/accepted").folders(year: 2026, month: 12), accounting)
+    XCTAssertEqual(try template("Doklady/{yyyy}-{m}").folders(year: 2027, month: 3), ["Doklady", "2027-3"])
+    XCTAssertEqual(try template("Doklady/{yyyy}-{mm}").folders(year: 2027, month: 3), ["Doklady", "2027-03"])
+  }
+
   func testTheFileNameBuilderExpandsATemplateInThePhonesTimeZone() throws {
     let lateOnNewYearsEve = TestData.date(2026, 12, 31, 23, 30)
 
