@@ -25,7 +25,7 @@ struct NetworkScannerDiscovery: ScannerDiscovery {
     self.parallelism = max(1, parallelism)
   }
 
-  func find(remembered: String?) async -> String? {
+  func find(remembered: String?, sweepingNetworks: Bool) async -> String? {
     var known: [String] = []
     for candidate in [remembered, Self.wifiDirectAddress].compactMap({ $0 }) where !known.contains(candidate) {
       known.append(candidate)
@@ -38,7 +38,7 @@ struct NetworkScannerDiscovery: ScannerDiscovery {
         return address
       }
     }
-    guard !Task.isCancelled else {
+    guard sweepingNetworks, !Task.isCancelled else {
       return nil
     }
     let sweep = Self.sweepAddresses(of: interfaces.interfaces()).filter { !known.contains($0) }

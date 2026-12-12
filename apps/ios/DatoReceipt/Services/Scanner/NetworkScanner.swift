@@ -22,6 +22,8 @@ final class NetworkScanner: ScannerService {
   /// a scanner just probed over the network needs a moment (SANE's epsonds
   /// backend waits a second too).
   static let probeSettleTime: Duration = .seconds(1)
+  /// With no scanner answering, periodic checks sweep the phone's networks at most this often (seconds).
+  static let periodicSweepInterval: TimeInterval = 60
 
   private(set) var device: ScannerDevice? = ScannerDevice(maker: "Epson", model: "DS-80W")
   private(set) var connection: ScannerConnection = .searching
@@ -41,6 +43,8 @@ final class NetworkScanner: ScannerService {
   /// connection never overlaps a session.
   @ObservationIgnored private var probe: Task<String?, Never>?
   @ObservationIgnored private var lastProbeEnded: ContinuousClock.Instant?
+  /// When the phone's networks were last swept.
+  @ObservationIgnored private var lastSweep: Date?
 
   init(
     link: any ScannerLink,
@@ -80,7 +84,8 @@ final class NetworkScanner: ScannerService {
       }
     }
     if manualAddress == nil, !answered {
-      if let found = await discovery.find(remembered: address) {
+      lastSweep = now()
+      if let found = await discovery.find(remembered: address, sweepingNetworks: true) {
         address = found
       }
       lastProbeEnded = .now
@@ -127,8 +132,9 @@ final class NetworkScanner: ScannerService {
   }
 
   /// Checks only between sessions, one check at a time. Without a typed
-  /// address it searches, and a scanner found becomes the address to use.
-  func checkConnection() async {
+  /// address it searches, and a scanner found becomes the address to use;
+  /// a periodic check sweeps the phone's networks at most once a minute.
+  func checkConnection(_ search: ScannerSearch) async {
     guard activity == .idle, probe == nil else {
       return
     }
@@ -136,11 +142,15 @@ final class NetworkScanner: ScannerService {
     let discovery = discovery
     let probed = address
     let manual = manualAddress
+    let sweeping = manual == nil && self.sweepsNetworks(for: search)
+    if sweeping {
+      lastSweep = now()
+    }
     let check = Task.detached { () -> String? in
       guard manual == nil else {
         return link.isReachable(address: probed) ? probed : nil
       }
-      return await discovery.find(remembered: probed)
+      return await discovery.find(remembered: probed, sweepingNetworks: sweeping)
     }
     probe = check
     let found = await check.value
@@ -153,6 +163,13 @@ final class NetworkScanner: ScannerService {
       address = found
     }
     connection = found == nil ? .notConnected : .connected
+  }
+
+  private func sweepsNetworks(for search: ScannerSearch) -> Bool {
+    guard search == .periodic, let lastSweep else {
+      return true
+    }
+    return now().timeIntervalSince(lastSweep) >= Self.periodicSweepInterval
   }
 
   /// A typed address is used from now on; an empty one goes back to finding the scanner.

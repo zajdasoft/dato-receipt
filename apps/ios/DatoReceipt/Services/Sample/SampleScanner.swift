@@ -39,7 +39,7 @@ final class SampleScanner: ScannerService, SamplePaperFeeding {
     }
   }
 
-  func checkConnection() async {}
+  func checkConnection(_ search: ScannerSearch) async {}
 
   func changeAddress(_ address: String) {
     let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)

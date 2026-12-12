@@ -20,12 +20,23 @@ protocol ScannerService: AnyObject {
   /// when the calling task is cancelled.
   func scan() async throws -> ScannedPage
 
-  /// Asks whether the scanner answers at its address and updates `connection`.
-  func checkConnection() async
+  /// Asks whether the scanner answers and updates `connection`; without a
+  /// typed address, `search` says how far it looks.
+  func checkConnection(_ search: ScannerSearch) async
 
   /// Uses `address` from now on, also after the app restarts; an empty one
   /// goes back to finding the scanner automatically.
   func changeAddress(_ address: String)
+}
+
+/// How far a connection check looks for a scanner found automatically.
+enum ScannerSearch: Equatable, Sendable {
+  /// The known addresses and the phone's networks: when a screen appears,
+  /// on Skenovat and when the typed address changes.
+  case full
+  /// The known addresses every few seconds; the phone's networks only when
+  /// they were last swept a minute ago or more.
+  case periodic
 }
 
 /// A sample scanner that the user can feed with pretend paper. Only sample

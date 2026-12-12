@@ -64,13 +64,16 @@ final class SettingsViewModel {
   func saveAddress() async {
     scanner.changeAddress(addressDraft)
     addressDraft = scanner.manualAddress ?? ""
-    await scanner.checkConnection()
+    await scanner.checkConnection(.full)
   }
 
-  /// Asks every few seconds whether the scanner answers, while the screen shows.
+  /// Asks every few seconds whether the scanner answers, while the screen shows:
+  /// everywhere as it appears, then periodically.
   func keepScannerStatusFresh() async {
+    var search = ScannerSearch.full
     while !Task.isCancelled {
-      await scanner.checkConnection()
+      await scanner.checkConnection(search)
+      search = .periodic
       try? await Task.sleep(for: .seconds(5))
     }
   }

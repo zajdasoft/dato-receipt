@@ -77,7 +77,9 @@ Receipts go to the storage provider the user chooses in Nastavení → Úložiš
 protocol: identity, capabilities, sign-in, and upload/status/delete on
 `<folder>/<file>.pdf`, where the folder is the provider's template expanded
 for the receipt's month (`Účtenky/{YYYY}/{MM}` by default; set per provider
-in Nastavení → Úložiště, kept by `StorageProviderRegistry`). Screens and `ReceiptLibrary` decide by
+in Nastavení → Úložiště, kept by `StorageProviderRegistry`; tokens in any
+letter case; `FolderTemplate` refuses what OneDrive refuses in a folder name:
+`: * ? " < > | \`, and a name ending in a space or a period). Screens and `ReceiptLibrary` decide by
 capabilities only:
 
 - `needsSignIn`: Přihlásit/Odhlásit in Nastavení; a save while signed out asks first.
@@ -151,7 +153,9 @@ DS-80W on TCP 1865: the last address where a session opened, then
 subnets — the Personal Hotspot (`bridge…`) first, then Wi-Fi (`en0`), then the
 other interfaces, each capped at a /24 (cellular, VPN, loopback and link-local
 left out). The ESC/I-2 session that follows confirms it; only then is the
-address remembered. Plain TCP connections: no entitlement is needed, only the
+address remembered. The receipts list and Nastavení check every 5 s while
+they show: the known addresses each time, the subnets when the screen appears,
+on Skenovat, and otherwise at most once a minute (`ScannerSearch`). Plain TCP connections: no entitlement is needed, only the
 local network permission (`NSLocalNetworkUsageDescription`).
 
 ## Scanner diagnostics
