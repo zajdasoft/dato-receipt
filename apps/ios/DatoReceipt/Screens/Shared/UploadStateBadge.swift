@@ -3,17 +3,20 @@ import SwiftUI
 
 /// A receipt's upload state as the design shows it: work still running on a
 /// tinted pill, the rest as coloured text.
+/// Waiting for a sign-in reads differently from waiting for a connection.
 struct UploadStateBadge: View {
   let state: UploadState
+  var waitsForSignIn = false
 
   var body: some View {
+    let label = Text(state.label(waitsForSignIn: waitsForSignIn))
     switch state {
-    case .uploading:
-      StatusBadge(Text(state.label), tone: .inProgress, highlighted: true)
+    case .uploading where !waitsForSignIn:
+      StatusBadge(label, tone: .inProgress, highlighted: true)
     case .uploaded:
-      StatusBadge(Text(state.label), tone: .success)
-    case .waitingForUpload, .unconfirmed:
-      StatusBadge(Text(state.label), tone: .attention)
+      StatusBadge(label, tone: .success)
+    case .uploading, .waitingForUpload, .unconfirmed:
+      StatusBadge(label, tone: .attention)
     }
   }
 }

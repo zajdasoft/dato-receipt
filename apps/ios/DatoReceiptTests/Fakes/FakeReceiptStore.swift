@@ -6,6 +6,7 @@ final class FakeReceiptStore: ReceiptStore {
   private(set) var receipts: [Receipt]
   private(set) var savedReceipts: [Receipt] = []
   private(set) var deletedIds: [Receipt.ID] = []
+  private(set) var pendingRemoteDeletes: [RemoteFile] = []
   private var pdfFiles: [Receipt.ID: URL] = [:]
   var failsToDelete = false
 
@@ -32,6 +33,10 @@ final class FakeReceiptStore: ReceiptStore {
 
   func pdfFile(of id: Receipt.ID) -> URL? {
     pdfFiles[id]
+  }
+
+  func savePendingRemoteDeletes(_ files: [RemoteFile]) async throws {
+    pendingRemoteDeletes = files
   }
 
   func delete(id: Receipt.ID) async throws {

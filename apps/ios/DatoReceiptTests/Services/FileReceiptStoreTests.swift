@@ -25,6 +25,25 @@ final class FileReceiptStoreTests: XCTestCase {
     XCTAssertNil(reopened.pdfFile(of: older.id))
   }
 
+  /// Acceptance 10: remote deletes still to run survive a restart.
+  func testRemoteDeletesStillToRunSurviveARestart() async throws {
+    let folder = temporaryFolder()
+    let files = [
+      RemoteFile(folder: ["Účtenky", "2026", "12"], name: "a.pdf", providerId: TestData.providerId, reference: "item-1"),
+      RemoteFile(folder: ["Účtenky", "2026", "12"], name: "b.pdf", providerId: TestData.providerId),
+    ]
+    let store = try FileReceiptStore(folder: folder)
+    XCTAssertTrue(store.pendingRemoteDeletes.isEmpty)
+
+    try await store.savePendingRemoteDeletes(files)
+
+    XCTAssertEqual(store.pendingRemoteDeletes, files)
+    XCTAssertEqual(try FileReceiptStore(folder: folder).pendingRemoteDeletes, files)
+
+    try await store.savePendingRemoteDeletes([])
+    XCTAssertTrue(try FileReceiptStore(folder: folder).pendingRemoteDeletes.isEmpty)
+  }
+
   func testSavingAgainReplacesTheReceipt() async throws {
     let store = try FileReceiptStore(folder: temporaryFolder())
     var receipt = TestData.receipt(uploadState: .uploading)

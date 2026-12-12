@@ -1,14 +1,16 @@
 import Foundation
 import Observation
 
-/// The history on the phone: `index.json` with every receipt and one
-/// `<id>.pdf` per receipt, in a folder of its own (Application Support in the
+/// The history on the phone: `index.json` with every receipt, one
+/// `<id>.pdf` per receipt and `remote-deletes.json` with the remote deletes
+/// still to run, in a folder of its own (Application Support in the
 /// app). Every write goes to a temporary file that then replaces the old one,
 /// so a power cut leaves the old or the new version, never half of one (R2).
 @MainActor
 @Observable
 final class FileReceiptStore: ReceiptStore {
   private(set) var receipts: [Receipt] = []
+  private(set) var pendingRemoteDeletes: [RemoteFile] = []
   @ObservationIgnored private let folder: URL
   @ObservationIgnored private let fileManager = FileManager.default
 
@@ -18,6 +20,7 @@ final class FileReceiptStore: ReceiptStore {
     self.folder = folder
     try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
     receipts = try loadIndex()
+    pendingRemoteDeletes = try loadRemoteDeletes()
   }
 
   /// `Application Support/Receipts`.
@@ -54,6 +57,29 @@ final class FileReceiptStore: ReceiptStore {
     receipts = updated
     if let file = pdfFile(of: id) {
       try fileManager.removeItem(at: file)
+    }
+  }
+
+  func savePendingRemoteDeletes(_ files: [RemoteFile]) async throws {
+    try Self.encoder.encode(files).write(to: remoteDeletesURL, options: .atomic)
+    pendingRemoteDeletes = files
+  }
+
+  private var remoteDeletesURL: URL {
+    folder.appendingPathComponent("remote-deletes.json")
+  }
+
+  /// A list that cannot be read is moved aside, like the index.
+  private func loadRemoteDeletes() throws -> [RemoteFile] {
+    guard let data = fileManager.contents(atPath: remoteDeletesURL.path) else {
+      return []
+    }
+    do {
+      return try Self.decoder.decode([RemoteFile].self, from: data)
+    } catch {
+      let aside = folder.appendingPathComponent("remote-deletes-unreadable-\(UUID().uuidString).json")
+      try fileManager.moveItem(at: remoteDeletesURL, to: aside)
+      return []
     }
   }
 

@@ -35,8 +35,10 @@ breakdown by rate, total, payment method). Tapping a field highlights where on
 the scan it came from. Fields the checks are unsure about are marked; she fixes
 one with a tap, glances at the total, and presses **Potvrdit**.
 
-*"Uloženo. Papír můžeš vyhodit."* The ISDOC and the scan are stored. If the phone
-is offline: *"Uloženo v telefonu, nahraju, až bude signál. Papír si zatím nech."*
+*"Uloženo na OneDrive."* The ISDOC and the scan are stored, and the storage
+confirmed it. If the phone is offline: *"Uloženo v telefonu. Nahraju, až bude
+signál."* The app shows the storage state only and says nothing about the
+paper: keeping or binning it is the user's concern (operator, 2026-12-12).
 
 Rules that keep it pleasant:
 

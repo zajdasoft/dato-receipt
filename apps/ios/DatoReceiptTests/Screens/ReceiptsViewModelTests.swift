@@ -35,6 +35,25 @@ final class ReceiptsViewModelTests: XCTestCase {
     )
   }
 
+  /// Build-13 UAT: a row waiting because its storage is signed out is told apart from one waiting for signal.
+  func testARowWaitingForSignInIsToldApart() {
+    let receipt = TestData.receipt("Káva", uploadState: .waitingForUpload)
+    let fixture = LibraryFixture(receipts: [receipt])
+    let viewModel = ReceiptsViewModel(
+      library: fixture.library,
+      scanner: FakeScanner(),
+      camera: FakeCamera(),
+      navigation: RecordingNavigation(),
+      dateFormatter: ReceiptDateFormatter(timeZone: TestData.timeZone, now: { TestData.saturdayEvening })
+    )
+    XCTAssertEqual(viewModel.rows.map(\.waitsForSignIn), [false])
+
+    fixture.provider.capabilities = [.needsSignIn, .confirmsStorage, .deletes]
+    fixture.provider.isReady = false
+
+    XCTAssertEqual(viewModel.rows.map(\.waitsForSignIn), [true])
+  }
+
   func testTheScanButtonCarriesTheScannerState() {
     let subject = makeSubject()
 

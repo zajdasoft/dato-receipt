@@ -43,6 +43,29 @@ final class LocalizationTests: XCTestCase {
     }
   }
 
+  /// Build-13 UAT: signed out reads differently from waiting for a connection.
+  func testWaitingForSignInReadsDifferentlyFromWaitingForUpload() {
+    let signIn = UploadState.waitingForUpload.label(waitsForSignIn: true)
+    let upload = UploadState.waitingForUpload.label(waitsForSignIn: false)
+
+    XCTAssertEqual(upload.key, UploadState.waitingForUpload.label.key)
+    XCTAssertEqual(LocalizationCatalog.text(forKey: signIn.key, language: "cs"), "Čeká na přihlášení")
+    XCTAssertEqual(LocalizationCatalog.text(forKey: signIn.key, language: "en"), "Waiting for sign-in")
+    XCTAssertEqual(UploadState.uploaded.label(waitsForSignIn: true).key, UploadState.uploaded.label.key)
+  }
+
+  /// Acceptance 11: the app says nothing about the paper; only the scanner's texts may.
+  func testNoStorageTextMentionsThePaper() {
+    let storagePrefixes = ["done.", "upload.state.", "detail.", "receipts.", "storage.", "settings.storage", "describe."]
+    for language in ["cs", "en"] {
+      for (key, value) in LocalizationCatalog.entries(language: language) where storagePrefixes.contains(where: key.hasPrefix) {
+        let text = String(describing: value).lowercased()
+        XCTAssertFalse(text.contains("papír"), "\(language) \(key): \(text)")
+        XCTAssertFalse(text.contains("paper"), "\(language) \(key): \(text)")
+      }
+    }
+  }
+
   func testNoTextSaysError() {
     for language in ["cs", "en"] {
       for (key, value) in LocalizationCatalog.entries(language: language) {

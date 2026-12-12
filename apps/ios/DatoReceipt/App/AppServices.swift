@@ -8,7 +8,8 @@ struct AppServices {
   /// Set only while the scanner is a sample that the user feeds by hand.
   let samplePaper: (any SamplePaperFeeding)?
   let camera: any CameraCapture
-  let remoteStore: any RemoteStore
+  /// The storage providers on offer and the one chosen.
+  let storage: StorageProviderRegistry
   let fileNaming: any FileNaming
   let library: ReceiptLibrary
   let dateFormatter: ReceiptDateFormatter

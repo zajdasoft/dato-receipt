@@ -1,6 +1,5 @@
 import DesignSystem
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Screen 4 · Popiš svůj nákup (`docs/ui/mobile/Describe.dc.html`).
 struct DescribeView: View {
@@ -34,25 +33,43 @@ struct DescribeView: View {
       .screenPadding()
     }
     .screenStyle()
-    .fileImporter(isPresented: $viewModel.isChoosingFolder, allowedContentTypes: [.folder]) { result in
-      let folder = try? result.get()
-      Task { await viewModel.folderChosen(folder) }
+    .sheet(isPresented: $viewModel.isChoosingStorage) {
+      storageChoice
     }
+  }
+
+  /// "Kam ukládat účtenky?": the providers; picking one (and signing in) saves.
+  private var storageChoice: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: Spacing.large) {
+        Text("storage.choice.title")
+          .font(Typography.pageTitle)
+          .accessibilityAddTraits(.isHeader)
+        Text("storage.choice.hint")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.secondaryText)
+        StorageChoiceList(
+          viewModel: viewModel.storageChoice,
+          onChoose: viewModel.chooseStorage,
+          onSignIn: viewModel.chooseStorage,
+          onSignOut: viewModel.storageChoice.signOut
+        )
+      }
+      .screenPadding()
+      .padding(.top, Spacing.large)
+    }
+    .screenStyle()
+    .presentationBackground(Theme.background)
   }
 
   private var saveArea: some View {
     VStack(spacing: Spacing.small) {
-      if viewModel.folderFailed {
-        Text("folder.failed")
-          .font(Typography.supporting)
-          .foregroundStyle(Theme.attention)
-          .multilineTextAlignment(.center)
-      } else if viewModel.needsFolder {
-        Text("describe.needsFolder")
+      if viewModel.needsStorage {
+        Text("describe.needsStorage")
           .font(Typography.supporting)
           .foregroundStyle(Theme.secondaryText)
           .multilineTextAlignment(.center)
-          .accessibilityIdentifier(AccessibilityIdentifier.Describe.needsFolder)
+          .accessibilityIdentifier(AccessibilityIdentifier.Describe.needsStorage)
       }
       if viewModel.saveFailed {
         Text("describe.saveFailed")
@@ -64,7 +81,16 @@ struct DescribeView: View {
       Button {
         Task { await viewModel.save() }
       } label: {
-        Text("describe.save")
+        if viewModel.isBusy {
+          HStack(spacing: Spacing.small) {
+            ProgressView()
+            Text("describe.saving")
+          }
+          .accessibilityElement(children: .combine)
+          .accessibilityIdentifier(AccessibilityIdentifier.Describe.saving)
+        } else {
+          Text("describe.save")
+        }
       }
       .buttonStyle(PrimaryButtonStyle())
       .disabled(!viewModel.canSave)

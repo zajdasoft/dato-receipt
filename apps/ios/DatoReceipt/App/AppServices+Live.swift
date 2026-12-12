@@ -2,26 +2,46 @@ import Foundation
 
 extension AppServices {
   /// The services of the real app: the DS-80W over its Wi-Fi, the VisionKit
-  /// camera, PDFs and history in Application Support, OneDrive through a
-  /// folder chosen in Files.
+  /// camera, PDFs and history in Application Support, and the storage
+  /// providers the user chooses from: OneDrive (Microsoft Graph) and a folder
+  /// on the phone.
   static func live(appVersion: String) -> AppServices {
     let fileNaming = ReceiptFileNameBuilder()
-    let remoteStore = FolderRemoteStore()
+    let storage = storageProviders()
     let library = ReceiptLibrary(
       store: historyStore(),
       pdfComposer: ImagePDFComposer(),
-      remoteStore: remoteStore,
+      storage: storage,
       fileNaming: fileNaming
     )
     return AppServices(
       scanner: scanner(appVersion: appVersion),
       samplePaper: nil,
       camera: DocumentCamera(),
-      remoteStore: remoteStore,
+      storage: storage,
       fileNaming: fileNaming,
       library: library,
       dateFormatter: ReceiptDateFormatter(),
       appVersion: appVersion
+    )
+  }
+
+  /// OneDrive first, then the folder on the phone; the choice is remembered in user defaults.
+  /// A new provider is built and added here, and nowhere else.
+  private static func storageProviders() -> StorageProviderRegistry {
+    let transport = URLSessionTransport()
+    let microsoft = MicrosoftSignIn(
+      configuration: .live,
+      transport: transport,
+      tokenStore: KeychainTokenStore(service: "com.zajdasoft.dato.receipt.onedrive"),
+      webSignIn: WebAuthenticationSignIn()
+    )
+    return StorageProviderRegistry(
+      providers: [
+        OneDriveProvider(signIn: microsoft, transport: transport),
+        LocalFolderProvider(root: LocalFolderProvider.documentsFolder()),
+      ],
+      defaults: .standard
     )
   }
 

@@ -9,38 +9,45 @@ final class DoneViewModelTests: XCTestCase {
     let navigation: RecordingNavigation
   }
 
-  private func makeSubject(_ outcome: UploadOutcome) -> Subject {
-    let receipt = TestData.receipt()
+  private func makeSubject(_ outcome: UploadOutcome, signedOut: Bool = false) -> Subject {
+    let receipt = TestData.receipt(uploadState: outcome == .pending ? .waitingForUpload : .uploaded)
     let fixture = LibraryFixture(receipts: [receipt])
+    if signedOut {
+      fixture.provider.capabilities = [.needsSignIn, .confirmsStorage, .deletes]
+      fixture.provider.isReady = false
+      fixture.provider.account = nil
+    }
     let navigation = RecordingNavigation()
     let viewModel = DoneViewModel(
       saved: SavedReceipt(receipt: receipt, outcome: outcome),
       library: fixture.library,
+      storageChoice: StorageChoiceViewModel(storage: fixture.storage, fileNaming: TestData.fileNaming),
       navigation: navigation
     )
     return Subject(viewModel: viewModel, fixture: fixture, navigation: navigation)
   }
 
-  func testStoredRemotelyTheUserMayThrowThePaperAway() {
+  func testStoredRemotelyItSaysWhereItIsStored() {
     let viewModel = makeSubject(.stored).viewModel
 
-    XCTAssertTrue(viewModel.paperCanBeThrownAway)
-    XCTAssertEqual(viewModel.title.key, "done.stored.title")
+    XCTAssertTrue(viewModel.isStored)
+    XCTAssertEqual(viewModel.title.key, "done.storedTo.title %@")
     XCTAssertEqual(viewModel.message.key, "done.stored.message")
   }
 
-  func testWaitingForUploadTheUserKeepsThePaper() {
+  func testWaitingForUploadItSaysItIsOnThePhone() {
     let viewModel = makeSubject(.pending).viewModel
 
-    XCTAssertFalse(viewModel.paperCanBeThrownAway)
+    XCTAssertFalse(viewModel.isStored)
+    XCTAssertFalse(viewModel.waitsForSignIn)
     XCTAssertEqual(viewModel.title.key, "done.waiting.title")
     XCTAssertEqual(viewModel.message.key, "done.waiting.message")
   }
 
-  func testWhenTheProviderCannotTellTheUserKeepsThePaper() {
+  func testWhenTheProviderCannotTellItIsNotStored() {
     let viewModel = makeSubject(.unconfirmed).viewModel
 
-    XCTAssertFalse(viewModel.paperCanBeThrownAway)
+    XCTAssertFalse(viewModel.isStored)
     XCTAssertEqual(viewModel.title.key, "done.unconfirmed.title")
     XCTAssertEqual(viewModel.message.key, "done.unconfirmed.message")
   }
@@ -48,27 +55,47 @@ final class DoneViewModelTests: XCTestCase {
   func testTheMessageTurnsOnceTheUploadIsConfirmed() async {
     let subject = makeSubject(.pending)
     let file = TestData.receipt().remoteFile
-    subject.fixture.remoteStore.statuses[file] = .pending
+    subject.fixture.provider.statuses[file] = .pending
 
     await subject.viewModel.refreshOutcome()
-    XCTAssertFalse(subject.viewModel.paperCanBeThrownAway)
+    XCTAssertFalse(subject.viewModel.isStored)
 
-    subject.fixture.remoteStore.statuses[file] = .stored
+    subject.fixture.provider.statuses[file] = .stored
     await subject.viewModel.refreshOutcome()
-    XCTAssertTrue(subject.viewModel.paperCanBeThrownAway)
+    XCTAssertTrue(subject.viewModel.isStored)
   }
 
-  func testOnlyTheStoredTextsSayThePaperCanGo() {
+  /// Acceptance 12: signed out is not "no signal": its own text, and Přihlásit.
+  func testSignedOutItSaysSoAndOffersSignIn() async {
+    let subject = makeSubject(.pending, signedOut: true)
+
+    XCTAssertTrue(subject.viewModel.waitsForSignIn)
+    XCTAssertEqual(subject.viewModel.title.key, "done.waiting.title")
+    XCTAssertEqual(subject.viewModel.message.key, "done.signedOut.message %@")
+
+    subject.fixture.provider.statuses[TestData.receipt().remoteFile] = .stored
+    await subject.viewModel.signIn()
+
+    XCTAssertEqual(subject.fixture.provider.signIns, 1)
+    XCTAssertFalse(subject.viewModel.waitsForSignIn)
+    XCTAssertTrue(subject.viewModel.isStored)
+  }
+
+  /// Acceptance 11: no text of Uloženo mentions the paper, in any state, cs and en.
+  func testNoTextOfTheSavedScreenMentionsThePaper() {
+    let subjects = [
+      makeSubject(.stored), makeSubject(.pending), makeSubject(.unconfirmed), makeSubject(.pending, signedOut: true),
+    ]
     for language in ["cs", "en"] {
-      let throwAway = language == "cs" ? "Papír můžeš vyhodit" : "throw the paper away"
-      let keep = language == "cs" ? "Papír si zatím nech" : "Keep the paper for now"
-      for outcome in [UploadOutcome.stored, .pending, .unconfirmed] {
-        let viewModel = makeSubject(outcome).viewModel
-        let text = [viewModel.title.key, viewModel.message.key]
+      for subject in subjects {
+        let viewModel = subject.viewModel
+        let texts = [viewModel.title.key, viewModel.message.key]
           .compactMap { LocalizationCatalog.text(forKey: $0, language: language) }
-          .joined(separator: " ")
-        XCTAssertEqual(text.contains(throwAway), outcome == .stored, "\(language) \(outcome): \(text)")
-        XCTAssertEqual(text.contains(keep), outcome != .stored, "\(language) \(outcome): \(text)")
+        XCTAssertEqual(texts.count, 2, "\(language): \(viewModel.title.key) \(viewModel.message.key)")
+        for text in texts {
+          XCTAssertFalse(text.lowercased().contains("papír"), "\(language): \(text)")
+          XCTAssertFalse(text.lowercased().contains("paper"), "\(language): \(text)")
+        }
       }
     }
   }
