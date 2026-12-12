@@ -55,6 +55,14 @@ Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone'
 - Single choice: tapping a row chooses; sign-in/out is a second card with one row per provider that needs sign-in (also in the first-save question). Accessibility ids kept (`storage.choose.*`, `storage.inUse.*`, `storage.signIn.*`, `storage.signOut.*`).
 - Texts changed beyond the template/address rows because they became wrong: `scan.wifiNote`, `scan.problem.notReachable`, `scan.problem.connectionLost` (no longer DIRECT-only), `storage.onThisPhone.summary` (no hard-coded Účtenky), `settings.storage.location` (now the real path), `settings.scanner.connection` ("Wi-Fi nebo hotspot").
 
+## UAT
+
+- **Findings, build 13 (TestFlight), operator's iPhone** — relayed by the session that built the stack; confirmed by the operator in the design session 2026-12-12 ("ano zapiš"):
+  1. The first save needs a loading indicator.
+  2. The list shows "Čeká na nahrání" both for no signal and for signed out of OneDrive; the two states are to be told apart.
+  3. The delete prompt says "z OneDrive" even for the on-phone folder.
+  Under the feature freeze (session record `docs/sessions/2026-12-12-ios-stack.md`) these are recorded, not fixed here; the operator decides where they go.
+
 ## Resolution (2026-12-12)
 
 Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Operator: "ano, dej to tam.."
