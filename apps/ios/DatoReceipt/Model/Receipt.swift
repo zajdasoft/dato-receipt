@@ -14,6 +14,11 @@ struct Receipt: Identifiable, Hashable, Sendable, Codable {
   /// is deleted only once the current file is stored, so the remote never
   /// loses its copy in between.
   var supersededRemoteFiles: [RemoteFile] = []
+  /// `true` while the current PDF waits to replace an earlier one at the same
+  /// path (a new scan, or a correction keeping the name). The provider still
+  /// answers for the earlier file there, so only an upload of this version
+  /// confirms it (R1). `nil` once confirmed, and in indexes written before.
+  var remoteMayHoldOlderVersion: Bool?
 }
 
 /// How far the receipt's PDF got on its way to the storage.
