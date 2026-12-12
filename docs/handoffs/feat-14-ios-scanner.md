@@ -114,3 +114,97 @@ Make Skenovat in the iOS app scan with the real Epson DS-80W for the operator's 
   - Also (`d8c3599`): a scan waits 1 s after a reachability check before connecting (SANE waits 1 s after probing a network scanner).
   - Regression tests: `crates/scanner-escl2/tests/ds80w_wifi.rs` (the recorded BUSY STAT block after the real empty one: waiting asks again; feeder state Busy), `tests/scan.rs` (PARA/TRDT busy retried; INFO busy beyond the retries is Busy), `crates/scanner-ffi/tests/session.rs` (a connection breaking with the phone's error after three empty polls is reopened and the scan completes; give-up after 4 attempts; BUSY while loading), Swift settle-time test.
 
+
+## Review (2026-12-12)
+
+Reviewer, against the base `feat/9-ios-skeleton` at `494cca4`. Head is `34c1ab4`. The merge resolution in `3f54da3` got special attention. Feature freeze applies: this review fixes nothing and does not un-draft the PR.
+
+**Gate**
+- Status is `completed`. The Scope matches the issue body. The Tasks are ticked with hashes that exist on the branch.
+- The four UAT fix commits (`2b8585d`, `9ed3ef5`, `efa0c85`, `d8c3599`) are recorded in the UAT findings and the Commit log, not under Tasks. They sit within acceptance 2.
+- The Commit log has no hash for `e7b2f75` ("this commit") or for the merge `3f54da3`, and it leaves out the merge `34c1ab4`.
+
+**Tests and lint**
+- B1 passed. `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` are green.
+- `cargo test --workspace`: 139 passed, 0 failed. The two `scanner-ffi` reachability tests need a local listener. The reviewer's sandbox blocks that, so they were rerun outside it and are green.
+- CI on `34c1ab4` is green: Rust run 48972633128 and iOS run 48972633130 (bridge, simulator build, tests).
+- The full suite ran because the diff touches `Cargo.toml` and `Cargo.lock`, which are FOUNDATIONAL_PATHS.
+
+**Rule walk**
+- B2: passed, apart from the Commit log nit above.
+- B3: passed. There are no secrets. `testflight.yml` reads only `secrets.*`.
+- B4: passed. There is one branch and one PR (#15) for #14, and nothing was committed to `main`.
+- R1: passed. Scan output goes to Je čitelná? and the existing flow, and no new text says the paper can go.
+  - The operator has deferred the existing "Papír můžeš vyhodit" message to a later ticket, so it is not flagged here.
+  - Nothing claims that the software guarantees the data.
+- R2: passed. `NetworkScanner.savePage` writes `.atomic` (`NetworkScanner.swift:152`), the same as `DocumentCamera.swift:55`. The page is pre-confirmation capture, not lifecycle state.
+- R3: not triggered. `receipt-core` is untouched.
+- R4: passed for code. The scanner sits behind `ScannerLink`/`ScannerService`, and the Rust tests use `FakeScanner` and scripted transports.
+  - The reachability tests bind a localhost listener only.
+  - Finding S6 covers the unit-test host that probes `192.168.223.1`.
+- R5: passed. There is no `unwrap`/`expect` outside tests and no made-up abbreviations. fmt and clippy are green.
+- R6: passed. All new cs/en strings are kind and specific, say what to do, and never say "error"/"chyba". Finding S4 covers one message that gives wrong advice.
+- R7: finding S5.
+- R8: not triggered.
+- R9: passed. The `scanner-escl2` changes are written from the recorded DS-80W bytes, with SANE cited for behaviour only.
+  - BusyRetry (10 × 500 ms) and BUSY_TIMEOUT are timings, not scanner limits.
+  - Scan limits still come from capabilities (`scan_parameters`).
+- Supply chain (`Cargo.lock`): about 630 lines from UniFFI 0.33 and its tree (bridge only), and `jpeg-encoder`.
+  - `serde`/`serde_core`/`serde_derive` move 1.0.229 → 1.0.230 because 1.0.229 is yanked.
+  - main's versions are otherwise kept.
+
+**Merge resolution `3f54da3` (BUSY unified)**
+- Correct against both sides' tests:
+  - #14's `BusyRetry` and `FeederState::Busy`.
+  - #23's 15 s `BUSY_TIMEOUT` in `Scanner::wait_for_paper`, with Empty resetting the count.
+  - #23's `Option<T>` + `Drop` FIN.
+  - `with_status_in_data` and data-block tokens, now in `command_once`, so `request_tokens`/`feeder_state` do not extend twice.
+  - Every listed test from both sides is present and green.
+- STAT BUSY maps to `FeederState::Busy` without retry. Other commands are retried. A BUSY reply's data block is now drained before the BUSY check.
+
+**Blockers**
+- None.
+
+**Should fix**
+- S1: a failed `close` sends FIN twice, each time through BusyRetry.
+  - `crates/scanner-escl2/src/session.rs:270-273`: when `close()` fails, `?` returns with `transport` still `Some`. `Drop` (`:340-346`) then sends FIN again with a second full BusyRetry.
+  - On a scanner that stays busy that is about 5 s + 5 s. On a silent connection it is 30 s reply timeout + 30 s.
+  - `NetworkScanner.swift:81/86/93/97/101` awaits `finish()` before showing the outcome, so the user waits that long after a timeout. Before the merge it was one 30 s FIN.
+  - The shape came from main (#23 F1), and the merge multiplied the cost. `a_closed_scanner_sends_exactly_one_finish` covers only the success path.
+  - Suggestion: `close` should take the transport before sending FIN, and FIN on `Drop` should be a single attempt (`command_once`).
+  - Cite: B1 (no test for the failure path), PROJECT_NOTES "kind, specific" (`docs/workflow.md`).
+- S2: the reconnect path now sends FIN on drop.
+  - `crates/scanner-ffi/src/session.rs:220`: `*open = None` drops the old `Scanner`. Since the merge that sends FIN through BusyRetry.
+  - On a broken pipe it fails at once, as the handoff says. On a `TimedOut` connection loss the FIN write can succeed and the read then blocks up to `REPLY_TIMEOUT` (30 s) before the reconnect.
+  - `cancel` cannot interrupt that, because the flag is only checked in the loop.
+  - Cite: R4/B1 (no fake covers a timed-out loss). The handoff states only the broken-pipe case.
+- S3: the claim that #28 is closed has no test, and the USB behaviour change is unpinned.
+  - `command_once` (`session.rs:308-337`) drains the data block before checking BUSY. That is open issue #28, but every BUSY reply in the fakes and fixtures announces 0 data bytes, so no test proves it.
+  - BusyRetry also covers IMG and CAN, not only the INFO/CAPA/PARA/TRDT/FIN the handoff lists.
+  - The `scan-cli`/USB path now retries for about 5 s, while `feat-23-usb-transport.md` still says "BUSY on any other command stays fatal", and no test pins the new behaviour.
+  - Needed: a fake BUSY reply that carries data, plus a test or ticket for the USB retry. Link or close #28 when this merges (operator).
+  - Cite: B1 (missing coverage, not tied to #14's acceptance criteria, so not a blocker).
+- S4: BUSY after exhausted retries gives wrong advice.
+  - `SessionError::Busy` → `ScannerProblem::Busy` (`crates/scanner-ffi/src/problem.rs:43`) → `scan.problem.busy`, "Skener teď používá jiné zařízení…" (`ScanProblem+Message.swift:11`). `scan-cli` `lib.rs:348` says the same.
+  - Since `efa0c85`/the merge, that outcome also means "the scanner itself stayed busy" (for example PARA/TRDT right after loading), so the advice is wrong.
+  - Cite: R6, PROJECT_NOTES "kind, specific".
+- S5: the PR body has What/Why only and shows no result.
+  - The handoff has the evidence: UAT finding #2 (session 10:39:00Z, scanned end to end) and the CI `ios-screenshots` artifact. Add an excerpt and a screenshot to the PR body.
+  - Precedent: `feat-2` review. Cite: R7.
+- S6: recognized debt without tickets. None of these is in the open issues:
+  - The unit-test host probes `192.168.223.1` every 5 s (R4; launch argument).
+  - `scanner_address` is duplicated in `scanner-ffi/src/address.rs` and `scan-cli`.
+  - `ScannerConnection.notYetSupported` is dead.
+  - The fake's two STAT-busy knobs need merging.
+  - Each needs a ticket (debt rule).
+
+**For the operator (flagged, not decided)**
+- The bridge's own wait is unbounded on BUSY.
+  - `crates/scanner-ffi/src/session.rs:212-215`: `FeederState::Busy` pauses and loops with no 15 s bound, and it also resets `reconnects`.
+  - A scanner wedged busy (cf. #26) keeps the Scan screen on "waiting" until the user cancels.
+  - Whether the app takes the 15 s bound is a product decision. A ticket is needed either way.
+
+**Nits**
+- B2: the Commit log lacks hashes for `e7b2f75`/`3f54da3` and omits `34c1ab4`. The Tasks list does not reference the UAT fix commits.
+
+**Verdict: clean pass.** There are no blockers and no open security finding. The label moves to `status:ready-for-uat`. The PR stays a draft on the operator's instruction (feature freeze), and the operator decides after UAT. The should-fix items are real and need fixes or tickets before or after merge, at the operator's call.
