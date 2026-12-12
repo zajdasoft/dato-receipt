@@ -75,10 +75,10 @@ Scope added to issue #16 ("Change approved by the operator (2026-12-12, design s
 
 Scope: § Resolution (2026-12-12, round-2 should-fixes); issue #16 "Added scope (2026-12-12, review round 2)". Tests first.
 
-- [ ] Tests first (failing) — refresh races (correction, replaced scan, Odstranit), Detail not waiting for the storage, the two `MicrosoftSignIn` nits
-- [ ] S-R2-1: `refresh` re-reads the receipt before saving; gone → no save; changed meanwhile → no save (`ReceiptLibrary.swift`)
-- [ ] S-R2-2: Odstranit does not run the remote deletes inline; the list poller runs them (`ReceiptLibrary.swift`)
-- [ ] Nits: `refreshed`'s refused branch checks `signOuts`; `accessToken`'s `defer` clears only its own task (`MicrosoftSignIn.swift`)
+- [x] Tests first (failing) — refresh races (correction, replaced scan, Odstranit), Detail not waiting for the storage, the two `MicrosoftSignIn` nits — `fb09fd1`
+- [x] S-R2-1: `refresh` re-reads the receipt before saving; gone → no save; changed meanwhile → no save (`ReceiptLibrary.swift`) — `5bf7a15`. Dropped, not merged: the newer record is the one the next tick asks about, so nothing is lost but one tick. `refreshUpload` answers `nil` for a receipt deleted meanwhile (its callers already handle `nil`). Tests: `testARefreshInFlightDoesNotUndoACorrection`, `…DoesNotUndoAReplacedScan` (flag kept, not stored), `…DoesNotBringADeletedReceiptBack`.
+- [x] S-R2-2: Odstranit does not run the remote deletes inline; the list poller runs them (`ReceiptLibrary.swift`) — `5bf7a15`. Test: `DetailViewModelTests.testOdstranitGoesBackWhileARemoteDeleteIsInFlight`.
+- [x] Nits: `refreshed`'s refused branch checks `signOuts`; `accessToken`'s `defer` clears only its own task (`MicrosoftSignIn.swift`) — `155f456`. Tests: `OneDriveProviderTests.testARefusalOfAnOldRefreshLeavesANewSignInAlone`, `…testAnOldRefreshEndingDoesNotForgetTheNewOne`.
 - [ ] CI green
 
 ## Questions
@@ -169,6 +169,9 @@ Verdict: **no defect**; the storage states match the texts in Questions (2026-12
 - `20b0552` feat(ios): storage state only, no paper message; signed out told apart with Přihlásit; delete prompt names the storage; saving shows progress — iOS CI run 49008462003 green
 - `0b71c93` chore(handoff): #16 review fixes done, CI in flight, handover
 - `chore(handoff): mark completed` (2026-12-12, cloud session) — CI ticked, screenshot check, Status `completed`; the commit after `0b71c93`
+- `fb09fd1` test(ios): round-2 should-fixes for #16 — refresh races, Odstranit not waiting, sign-in nits (failing)
+- `5bf7a15` fix(ios): a refresh never saves over a newer or deleted receipt; Odstranit leaves remote deletes to the poller
+- `155f456` fix(ios): a stale refresh neither signs a new session out nor forgets its refresh
 
 ## Notes back to analysis
 
@@ -181,6 +184,8 @@ Verdict: **no defect**; the storage states match the texts in Questions (2026-12
 - **Receipts from the #9 folder picker** on the operator's phone have no provider id: they stay listed and are not re-uploaded (see Questions). A migration ticket could re-upload them to the chosen provider.
 - **No broker SSO.** Without MSAL there is no Microsoft Authenticator sign-in; if the tenant enforces Conditional Access with device compliance, sign-in will be refused and MSAL (with its keychain group entitlement checked in the TestFlight signing path) becomes the follow-up.
 - **Screenshots of the signed-out Přihlásit on Uloženo / Detail (2026-12-12).** Run 49008462003 shows the signed-out state only as the list badge and in Nastavení. A `05-ulozeno-odhlaseno` capture in `FlowUITests` would make the Build-13 UAT item visible in CI; worth adding with the next UI-test change, not a blocker here.
+- **Round 2, local check (2026-12-12, cloud session).** Swift 6.2.3 on Linux in the scratch SwiftPM package (as on 2026-12-06), now also with `DetailViewModel` and its tests: 95 tests, 94 pass; the one failure (`testTheDeletePromptNamesTheReceiptsOwnStorage`) reads the compiled String Catalog, which only the app bundle has. The new tests all failed on `fb09fd1` before the fixes. Rust: fmt, clippy `-D warnings`, `cargo test --workspace` (155) green.
+- **Round 2, a race left open (not in this round's scope).** `removeSupersededFiles` inside a refresh deletes an earlier file without re-reading the store first. If a correction in flight at that moment renames the receipt *back* to that earlier name (its own superseded names are not taken), the refresh can delete the file the correction just uploaded, while the record says stored. Narrow (a rename back to an earlier name within one refresh), but an R1 case; a re-check of the stored record just before each superseded delete, or keeping a receipt's own superseded names taken, would close it. Same family: `storeAndUpload`'s final save can bring back a receipt deleted while its upload was in flight (saving from Uloženo/Describe, then Odstranit on Detail before the upload answers). Worth one ticket with the reviewer's GET-200 nit.
 - ~~**`ASWebAuthenticationSession(url:callbackURLScheme:)`** is deprecated in iOS 17.4 (warning only); the replacement initialiser needs an `if #available` branch, a small cleanup.~~ — superseded 2026-12-12: done in `9ff1590`.
 
 ## Review
