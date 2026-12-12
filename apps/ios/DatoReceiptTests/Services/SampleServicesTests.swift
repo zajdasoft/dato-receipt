@@ -48,16 +48,6 @@ final class SampleServicesTests: XCTestCase {
     }
   }
 
-  func testTheOfflineSampleRemoteStoreLetsUploadsWait() async throws {
-    let file = RemoteFile(folder: ["Účtenky"], name: "a.pdf")
-
-    let online = try await SampleRemoteStore(connectivity: .online).upload(Data(), to: file)
-    let offline = try await SampleRemoteStore(connectivity: .offline).upload(Data(), to: file)
-
-    XCTAssertEqual(online, .stored)
-    XCTAssertEqual(offline, .pending)
-  }
-
   func testTheSampleScannerKeepsAnEditedAddress() {
     let scanner = SampleScanner()
 

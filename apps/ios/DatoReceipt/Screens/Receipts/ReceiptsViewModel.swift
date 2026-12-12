@@ -10,6 +10,8 @@ final class ReceiptsViewModel {
     let title: String
     let date: String
     let uploadState: UploadState
+    /// Waiting only because its provider is signed out, not for a connection.
+    var waitsForSignIn = false
   }
 
   private(set) var photoFailed = false
@@ -40,7 +42,8 @@ final class ReceiptsViewModel {
         id: receipt.id,
         title: receipt.purchaseDescription,
         date: dateFormatter.text(for: receipt.createdAt),
-        uploadState: receipt.uploadState
+        uploadState: receipt.uploadState,
+        waitsForSignIn: library.waitsForSignIn(receipt)
       )
     }
   }

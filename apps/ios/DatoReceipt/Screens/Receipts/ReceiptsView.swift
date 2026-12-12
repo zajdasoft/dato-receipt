@@ -102,7 +102,7 @@ struct ReceiptsView: View {
       ListRow(title: Text(row.title), subtitle: Text(row.date)) {
         ReceiptThumbnail()
       } trailing: {
-        UploadStateBadge(state: row.uploadState)
+        UploadStateBadge(state: row.uploadState, waitsForSignIn: row.waitsForSignIn)
       }
     }
     .buttonStyle(.plain)

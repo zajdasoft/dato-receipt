@@ -1,6 +1,6 @@
 import Foundation
 
-/// The three receipts of the design's history, dated relative to `now`.
+/// The three receipts of the design's history, dated relative to `now`, in the sample OneDrive.
 enum SampleReceipts {
   static func make(now: Date, calendar: Calendar = .current, fileNaming: any FileNaming) -> [Receipt] {
     let startOfToday = calendar.startOfDay(for: now)
@@ -24,7 +24,8 @@ enum SampleReceipts {
     let page = ScannedPage(id: UUID(), source: .scanner, capturedAt: createdAt, lengthInCentimetres: 33)
     let file = RemoteFile(
       folder: fileNaming.folder(for: createdAt),
-      name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: [])
+      name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: []),
+      providerId: .oneDrive
     )
     return Receipt(
       id: UUID(),

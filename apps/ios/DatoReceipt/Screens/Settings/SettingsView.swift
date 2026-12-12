@@ -1,10 +1,10 @@
 import DesignSystem
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Screen 7 · Nastavení (`docs/ui/mobile/Settings.dc.html`). Rows without
-/// behaviour in this build (another scanner, signing out) are left out; the
-/// scanner address and Diagnostika skeneru are added for the DS-80W (#14).
+/// behaviour in this build (another scanner) are left out; the scanner
+/// address and Diagnostika skeneru are added for the DS-80W (#14), Úložiště
+/// replaces the OneDrive folder (#16).
 struct SettingsView: View {
   @State private var viewModel: SettingsViewModel
 
@@ -25,8 +25,8 @@ struct SettingsView: View {
           .accessibilityAddTraits(.isHeader)
 
         scannerGroup
+        storageGroup
         diagnosticsGroup
-        oneDriveGroup
 
         Spacer(minLength: 0)
         Text(viewModel.version)
@@ -40,9 +40,6 @@ struct SettingsView: View {
     .screenStyle()
     .task {
       await viewModel.keepScannerStatusFresh()
-    }
-    .fileImporter(isPresented: $viewModel.isChoosingFolder, allowedContentTypes: [.folder]) { result in
-      viewModel.folderChosen(try? result.get())
     }
   }
 
@@ -94,23 +91,20 @@ struct SettingsView: View {
     }
   }
 
-  private var oneDriveGroup: some View {
+  private var storageGroup: some View {
     VStack(alignment: .leading, spacing: Spacing.tight) {
-      SectionHeading(Text("settings.oneDrive.heading"))
-      ListRow(title: Text("settings.oneDrive.folder"), subtitle: folderSubtitle) {
-        Button {
-          viewModel.chooseFolder()
-        } label: {
-          Text(viewModel.folderButtonTitle)
-        }
-        .buttonStyle(InlineButtonStyle())
-        .accessibilityIdentifier(AccessibilityIdentifier.Settings.chooseFolder)
-      }
-      .card()
-      if viewModel.folderFailed {
-        Text("folder.failed")
-          .font(Typography.supporting)
-          .foregroundStyle(Theme.attention)
+      SectionHeading(Text("settings.storage.heading"))
+      StorageChoiceList(
+        viewModel: viewModel.storageChoice,
+        onChoose: viewModel.storageChoice.choose,
+        onSignIn: viewModel.storageChoice.signIn,
+        onSignOut: viewModel.storageChoice.signOut
+      )
+      if let location = viewModel.storageChoice.activeLocation {
+        Text(location)
+          .font(Typography.caption)
+          .foregroundStyle(Theme.tertiaryText)
+          .accessibilityIdentifier(AccessibilityIdentifier.Storage.location)
       }
     }
   }
@@ -120,12 +114,5 @@ struct SettingsView: View {
       return Text("settings.scanner.none")
     }
     return Text(name)
-  }
-
-  private var folderSubtitle: Text {
-    guard let pattern = viewModel.folderPattern else {
-      return Text("settings.oneDrive.noFolder")
-    }
-    return Text(pattern)
   }
 }

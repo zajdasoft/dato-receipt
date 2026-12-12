@@ -44,7 +44,7 @@ struct DetailView: View {
         Text("detail.delete.cancel")
       }
     } message: {
-      Text("detail.delete.message")
+      Text(viewModel.deleteMessage)
     }
   }
 
@@ -94,8 +94,25 @@ struct DetailView: View {
           .foregroundStyle(Theme.tertiaryText)
         if let uploadState = viewModel.uploadState {
           MetadataSeparator()
-          UploadStateBadge(state: uploadState)
+          UploadStateBadge(state: uploadState, waitsForSignIn: viewModel.waitsForSignIn)
         }
+      }
+      if viewModel.waitsForSignIn {
+        Button {
+          Task { await viewModel.signIn() }
+        } label: {
+          Text("storage.signIn")
+        }
+        .buttonStyle(SecondaryButtonStyle())
+        .disabled(viewModel.storageChoice.isWorking)
+        .padding(.top, Spacing.tight)
+        .accessibilityIdentifier(AccessibilityIdentifier.Detail.signIn)
+      }
+      if viewModel.storageChoice.signInProblem {
+        Text("storage.signInProblem")
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+          .padding(.top, Spacing.tight)
       }
       if viewModel.deleteFailed {
         Text("detail.deleteFailed")

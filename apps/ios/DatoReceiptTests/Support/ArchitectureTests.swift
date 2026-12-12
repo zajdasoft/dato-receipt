@@ -44,8 +44,21 @@ final class ArchitectureTests: XCTestCase {
     }
     for file in appFiles where !file.hasPrefix("Services/Sample/") && !file.hasPrefix("App/") {
       let source = try SourceTree.contents(of: file, in: "DatoReceipt")
-      for sample in ["SampleScanner(", "SampleCamera(", "SampleReceiptStore(", "SampleRemoteStore(", "SamplePDFComposer("] {
+      for sample in ["SampleScanner(", "SampleCamera(", "SampleReceiptStore(", "SampleStorageProvider", "SamplePDFComposer("] {
         XCTAssertFalse(source.contains(sample), "\(file) builds \(sample)…): sample services are wired only in App/")
+      }
+    }
+  }
+
+  /// Provider-specific types never leave the provider: screens and the
+  /// library know only `StorageProvider` and its registry (acceptance 6).
+  func testScreensAndTheLibraryKnowNoConcreteStorageProvider() throws {
+    let generic = appFiles.filter { $0.hasPrefix("Screens/") || $0.hasPrefix("Services/Library/") || $0.hasPrefix("Navigation/") }
+    XCTAssertGreaterThan(generic.count, 10)
+    for file in generic {
+      let source = try SourceTree.contents(of: file, in: "DatoReceipt")
+      for concrete in ["OneDriveProvider", "MicrosoftSignIn", "LocalFolderProvider", "graph.microsoft", "StoredTokens", "KeychainTokenStore"] {
+        XCTAssertFalse(source.contains(concrete), "\(file) mentions \(concrete)")
       }
     }
   }
