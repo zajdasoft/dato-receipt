@@ -3,13 +3,14 @@ use std::time::Duration;
 
 use clap::Parser;
 use scan_cli::{
-  Arguments, Command, CommandError, UdpDatagram, check_record_allowed, describe_failure,
-  preview_wifi_setup, print_capabilities, resolve_security, run_wifi_setup, scan_receipt,
-  scanner_address, validate_ssid,
+  Arguments, Command, CommandError, Connection, UdpDatagram, check_record_allowed,
+  describe_failure, preview_wifi_setup, print_capabilities, resolve_connection, resolve_security,
+  run_wifi_setup, scan_receipt, scanner_address, validate_ssid,
 };
 use scanner_escl2::{NetworkTransport, RecordingTransport, ScanSettings, Transport};
 
 const NETWORK_TIMEOUT: Duration = Duration::from_secs(30);
+const USB_TIMEOUT: Duration = Duration::from_secs(30);
 const WIFI_REPLY_TIMEOUT: Duration = Duration::from_secs(2);
 
 fn main() -> ExitCode {
@@ -33,18 +34,21 @@ fn run(arguments: Arguments) -> Result<(), CommandError> {
       scanner,
       ..
     } => run_wifi_setup_command(&ssid, wpa2, dry_run, &scanner),
-    Command::Capabilities { address } => {
-      let transport = open_scan_transport(&address, arguments.record.as_deref())?;
+    Command::Capabilities { address, usb } => {
+      let connection = resolve_connection(address.as_deref(), usb)?;
+      let transport = open_scan_transport(connection, arguments.record.as_deref())?;
       let mut standard_output = std::io::stdout();
       print_capabilities(transport, &mut standard_output)
     }
     Command::Scan {
       address,
+      usb,
       output,
       resolution,
       quality,
     } => {
-      let transport = open_scan_transport(&address, arguments.record.as_deref())?;
+      let connection = resolve_connection(address.as_deref(), usb)?;
+      let transport = open_scan_transport(connection, arguments.record.as_deref())?;
       let settings = ScanSettings {
         resolution,
         jpeg_quality: quality,
@@ -63,19 +67,30 @@ fn run(arguments: Arguments) -> Result<(), CommandError> {
   }
 }
 
-/// Connects the ESC/I-2 scan session over TCP, optionally recording it.
+/// Opens the ESC/I-2 scan session over the chosen connection (TCP or USB),
+/// optionally recording it.
 fn open_scan_transport(
-  address: &str,
+  connection: Connection,
   record: Option<&std::path::Path>,
 ) -> Result<Box<dyn Transport>, CommandError> {
-  let network = NetworkTransport::connect(&scanner_address(address), NETWORK_TIMEOUT)
-    .map_err(scanner_escl2::SessionError::from)?;
+  let transport: Box<dyn Transport> = match connection {
+    Connection::Tcp(address) => {
+      let network = NetworkTransport::connect(&scanner_address(&address), NETWORK_TIMEOUT)
+        .map_err(scanner_escl2::SessionError::from)?;
+      Box::new(network)
+    }
+    Connection::Usb => {
+      let usb = scanner_escl2::open_epson_scanner(USB_TIMEOUT)
+        .map_err(scanner_escl2::SessionError::from)?;
+      Box::new(usb)
+    }
+  };
   match record {
     Some(path) => Ok(Box::new(RecordingTransport::new(
-      network,
+      transport,
       std::fs::File::create(path)?,
     ))),
-    None => Ok(Box::new(network)),
+    None => Ok(transport),
   }
 }
 

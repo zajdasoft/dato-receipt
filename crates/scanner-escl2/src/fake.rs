@@ -37,6 +37,7 @@ pub struct FakeScanner {
   information: String,
   capabilities: String,
   empty_polls: usize,
+  busy_polls: usize,
   pages: VecDeque<FakePage>,
   chunk_size: usize,
   scan_error: Option<String>,
@@ -47,6 +48,7 @@ pub struct FakeScanner {
   commands: Vec<String>,
   status_polls: usize,
   busy: HashMap<String, usize>,
+  status_in_data: bool,
 }
 
 impl FakeScanner {
@@ -56,6 +58,8 @@ impl FakeScanner {
       information: DS80W_INFORMATION.to_string(),
       capabilities: DS80W_CAPABILITIES.to_string(),
       empty_polls: 0,
+      busy_polls: 0,
+      status_in_data: false,
       pages: VecDeque::new(),
       chunk_size: 262_144,
       scan_error: None,
@@ -80,6 +84,21 @@ impl FakeScanner {
   /// come after the empty polls: the scanner is pulling in the sheet.
   pub fn with_busy(mut self, code: &str, times: usize) -> Self {
     self.busy.insert(code.to_string(), times);
+    self
+  }
+
+  /// Answers the first `polls` status requests with an `nrd:BUSY` token, as a
+  /// scanner still finishing a just-ended session does; they come before the
+  /// empty polls.
+  pub fn with_busy_polls(mut self, polls: usize) -> Self {
+    self.busy_polls = polls;
+    self
+  }
+
+  /// Answers `STAT` as the ES-50 does over USB: the tokens in the data block
+  /// and none in the reply block.
+  pub fn with_status_in_data(mut self) -> Self {
+    self.status_in_data = true;
     self
   }
 
@@ -175,6 +194,10 @@ impl FakeScanner {
 
   fn status(&mut self) -> Vec<u8> {
     self.status_polls += 1;
+    if self.busy_polls > 0 {
+      self.busy_polls -= 1;
+      return reply_block("STAT", 0, "#nrdBUSY");
+    }
     if self.empty_polls == 0 && self.take_busy("STAT") {
       return reply_block("STAT", 0, "#nrdBUSY#---");
     }
@@ -184,6 +207,12 @@ impl FakeScanner {
     } else {
       self.pages.is_empty() && self.scan_error.is_none()
     };
+    if self.status_in_data {
+      if empty {
+        return self.with_data("STAT", b"#ERRADF PE ".to_vec(), "");
+      }
+      return reply_block("STAT", 0, "");
+    }
     if empty {
       return self.with_data("STAT", FEEDER_EMPTY.to_vec(), "#nrdNONE#---");
     }

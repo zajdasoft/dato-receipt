@@ -15,6 +15,10 @@ use crate::transport::{Transport, TransportError};
 const LOCK_REQUEST: [u8; 2] = [0x1C, b'X'];
 const ACKNOWLEDGE: u8 = 0x06;
 const GRAY_8_BIT: &str = "M008";
+// How long `wait_for_paper` keeps retrying a scanner that answers the status
+// poll with BUSY before it gives up. BUSY means "not ready, retry" like an
+// empty feeder, but a scanner wedged busy must not wait forever.
+const BUSY_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Why a scan did not produce a page.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -120,7 +124,9 @@ pub struct ScannedPage {
 
 /// How often a command the scanner answers `#nrdBUSY` is sent again, and
 /// how long apart. The scanner is busy only for a moment (SANE's epsonds
-/// backend retries too); `STAT` is not retried, it reports `FeederState::Busy`.
+/// backend retries too). `STAT` is not retried here: it reports
+/// `FeederState::Busy`, which `wait_for_paper` waits through for at most
+/// `BUSY_TIMEOUT`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BusyRetry {
   pub attempts: u32,
@@ -136,9 +142,12 @@ impl Default for BusyRetry {
   }
 }
 
-/// A locked session with one scanner.
+/// A locked session with one scanner. The lock is released by `Finish`,
+/// which `close` sends; if the session is dropped without a clean `close`
+/// (an error on the scan path), `Drop` still sends `Finish` best-effort so
+/// the scanner is not left locked until a power cycle.
 pub struct Scanner<T: Transport> {
-  transport: T,
+  transport: Option<T>,
   busy_retry: BusyRetry,
 }
 
@@ -150,7 +159,7 @@ impl<T: Transport> Scanner<T> {
       return Err(SessionError::LockRefused);
     }
     Ok(Scanner {
-      transport,
+      transport: Some(transport),
       busy_retry: BusyRetry::default(),
     })
   }
@@ -170,6 +179,8 @@ impl<T: Transport> Scanner<T> {
 
   /// Asks the scanner whether paper is in the feeder.
   pub fn feeder_state(&mut self) -> Result<FeederState, SessionError> {
+    // The command reads the data block's tokens too: the DS-80W and the
+    // ES-50 report the feeder state there, not in the reply block.
     match self.command(Command::Status, None) {
       Ok((reply, _)) => Ok(feeder_state(&reply)),
       Err(SessionError::Busy) => Ok(FeederState::Busy),
@@ -184,10 +195,21 @@ impl<T: Transport> Scanner<T> {
     interval: Duration,
     pause: &mut dyn FnMut(Duration),
   ) -> Result<(), SessionError> {
+    let mut busy_for = Duration::ZERO;
     loop {
       match self.feeder_state()? {
         FeederState::Ready => return Ok(()),
-        FeederState::Empty | FeederState::Busy => pause(interval),
+        FeederState::Empty => {
+          busy_for = Duration::ZERO;
+          pause(interval);
+        }
+        FeederState::Busy => {
+          if busy_for >= BUSY_TIMEOUT {
+            return Err(SessionError::Busy);
+          }
+          pause(interval);
+          busy_for = busy_for.saturating_add(interval);
+        }
         FeederState::CoverOpen => return Err(ScanError::CoverOpen.into()),
         FeederState::Other(report) => return Err(ScanError::Scanner(report).into()),
       }
@@ -247,7 +269,7 @@ impl<T: Transport> Scanner<T> {
   /// Tells the scanner the session is finished and hands back the transport.
   pub fn close(mut self) -> Result<T, SessionError> {
     self.command(Command::Finish, None)?;
-    Ok(self.transport)
+    self.transport.take().ok_or_else(disconnected)
   }
 
   fn request_tokens(
@@ -288,22 +310,19 @@ impl<T: Transport> Scanner<T> {
     command: Command,
     parameters: Option<&[u8]>,
   ) -> Result<(Reply, Vec<u8>), SessionError> {
+    let transport = self.transport.as_mut().ok_or_else(disconnected)?;
     let block = match parameters {
       Some(parameters) => {
-        self
-          .transport
-          .exchange(&encode_request(command, parameters.len()), 0)?;
-        self.transport.exchange(parameters, REPLY_BLOCK_LENGTH)?
+        transport.exchange(&encode_request(command, parameters.len()), 0)?;
+        transport.exchange(parameters, REPLY_BLOCK_LENGTH)?
       }
-      None => self
-        .transport
-        .exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
+      None => transport.exchange(&encode_request(command, 0), REPLY_BLOCK_LENGTH)?,
     };
     let mut reply = decode_reply(command, &block)?;
     if reply.data_length == 0 {
       return Ok((reply, Vec::new()));
     }
-    let data = self.transport.exchange(&[], reply.data_length)?;
+    let data = transport.exchange(&[], reply.data_length)?;
     if data.len() != reply.data_length {
       return Err(SessionError::Protocol(format!(
         "{} data bytes instead of the announced {}",
@@ -316,6 +335,19 @@ impl<T: Transport> Scanner<T> {
     }
     Ok((reply, data))
   }
+}
+
+impl<T: Transport> Drop for Scanner<T> {
+  fn drop(&mut self) {
+    // A clean close took the transport; otherwise release the lock best-effort.
+    if self.transport.is_some() {
+      let _ = self.command(Command::Finish, None);
+    }
+  }
+}
+
+fn disconnected() -> SessionError {
+  TransportError::Io(std::io::ErrorKind::NotConnected.into()).into()
 }
 
 /// Builds the `PARA` block: feeder, 8-bit gray, JPEG at the chosen quality,
@@ -416,7 +448,87 @@ fn check_scan_reply(reply: &Reply) -> Result<(), ScanError> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION};
+  use crate::fake::{DS80W_CAPABILITIES, DS80W_INFORMATION, FakePage, FakeScanner};
+  use crate::recording::{RecordingTransport, parse_recording};
+
+  fn finish_requests(recording: &str) -> usize {
+    let finish = encode_request(Command::Finish, 0);
+    parse_recording(recording)
+      .expect("recording parses")
+      .iter()
+      .filter(|exchange| exchange.request == finish)
+      .count()
+  }
+
+  #[test]
+  fn a_dropped_scanner_sends_a_finish() {
+    let mut recording = Vec::new();
+    let scanner = Scanner::open(RecordingTransport::new(
+      FakeScanner::ds80w(),
+      &mut recording,
+    ))
+    .expect("opens");
+    drop(scanner);
+
+    let text = String::from_utf8(recording).expect("recording is text");
+    assert_eq!(
+      finish_requests(&text),
+      1,
+      "a bare drop still releases the lock"
+    );
+  }
+
+  #[test]
+  fn a_closed_scanner_sends_exactly_one_finish() {
+    let mut recording = Vec::new();
+    let scanner = Scanner::open(RecordingTransport::new(
+      FakeScanner::ds80w(),
+      &mut recording,
+    ))
+    .expect("opens");
+    let transport = scanner.close().expect("session closes");
+    drop(transport);
+
+    let text = String::from_utf8(recording).expect("recording is text");
+    assert_eq!(
+      finish_requests(&text),
+      1,
+      "a clean close sends one FIN and the later drop adds none"
+    );
+  }
+
+  #[test]
+  fn wait_for_paper_retries_through_a_transient_busy() {
+    let fake = FakeScanner::ds80w().with_busy_polls(3).with_page(FakePage {
+      jpeg: vec![0xFF, 0xD8],
+      width: 1,
+      height: 1,
+    });
+    let mut scanner = Scanner::open(fake).expect("scanner opens");
+    let mut pauses = 0u32;
+
+    scanner
+      .wait_for_paper(Duration::from_secs(1), &mut |_| pauses += 1)
+      .expect("paper is ready once the busy clears");
+
+    assert_eq!(pauses, 3, "one pause per transient busy, then ready");
+  }
+
+  #[test]
+  fn wait_for_paper_gives_up_after_a_persistent_busy() {
+    // More BUSY replies than the bound will ever poll.
+    let fake = FakeScanner::ds80w().with_busy_polls(usize::MAX);
+    let mut scanner = Scanner::open(fake).expect("scanner opens");
+    let mut waited = Duration::ZERO;
+
+    let result = scanner.wait_for_paper(Duration::from_secs(1), &mut |interval| waited += interval);
+
+    assert!(matches!(result, Err(SessionError::Busy)), "{result:?}");
+    assert_eq!(
+      waited, BUSY_TIMEOUT,
+      "it waited out the bound, then gave up"
+    );
+  }
 
   fn ds80w() -> Capabilities {
     Capabilities::from_tokens(

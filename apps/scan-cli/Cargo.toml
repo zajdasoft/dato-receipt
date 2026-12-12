@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-scanner-escl2 = { path = "../../crates/scanner-escl2" }
+scanner-escl2 = { path = "../../crates/scanner-escl2", features = ["usb"] }
 clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 thiserror = "2"
