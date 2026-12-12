@@ -3,7 +3,7 @@
 **Branch:** `feat/16-storage-providers` (stacked on `feat/14-ios-scanner`; PR base is that branch)
 **Issue:** #16 — https://github.com/zajdasoft/dato-receipt/issues/16
 **Started:** 2026-12-06
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -79,7 +79,7 @@ Scope: § Resolution (2026-12-12, round-2 should-fixes); issue #16 "Added scope 
 - [x] S-R2-1: `refresh` re-reads the receipt before saving; gone → no save; changed meanwhile → no save (`ReceiptLibrary.swift`) — `5bf7a15`. Dropped, not merged: the newer record is the one the next tick asks about, so nothing is lost but one tick. `refreshUpload` answers `nil` for a receipt deleted meanwhile (its callers already handle `nil`). Tests: `testARefreshInFlightDoesNotUndoACorrection`, `…DoesNotUndoAReplacedScan` (flag kept, not stored), `…DoesNotBringADeletedReceiptBack`.
 - [x] S-R2-2: Odstranit does not run the remote deletes inline; the list poller runs them (`ReceiptLibrary.swift`) — `5bf7a15`. Test: `DetailViewModelTests.testOdstranitGoesBackWhileARemoteDeleteIsInFlight`.
 - [x] Nits: `refreshed`'s refused branch checks `signOuts`; `accessToken`'s `defer` clears only its own task (`MicrosoftSignIn.swift`) — `155f456`. Tests: `OneDriveProviderTests.testARefusalOfAnOldRefreshLeavesANewSignInAlone`, `…testAnOldRefreshEndingDoesNotForgetTheNewOne`.
-- [ ] CI green
+- [x] CI green — iOS run 49016962753 on `d35641f` (https://github.com/zajdasoft/dato-receipt/actions/runs/49016962753): "Decide whether iOS changed" and "Simulator build and tests" both `success`. Later commits are handoff-only.
 
 ## Questions
 
@@ -172,6 +172,8 @@ Verdict: **no defect**; the storage states match the texts in Questions (2026-12
 - `fb09fd1` test(ios): round-2 should-fixes for #16 — refresh races, Odstranit not waiting, sign-in nits (failing)
 - `5bf7a15` fix(ios): a refresh never saves over a newer or deleted receipt; Odstranit leaves remote deletes to the poller
 - `155f456` fix(ios): a stale refresh neither signs a new session out nor forgets its refresh
+- `d35641f` chore(handoff): #16 round-2 should-fixes ticked, CI pending — iOS CI run 49016962753 green
+- `chore(handoff): mark completed` (2026-12-12, round 2) — CI ticked, Status `completed`; the commit after `d35641f`
 
 ## Notes back to analysis
 
