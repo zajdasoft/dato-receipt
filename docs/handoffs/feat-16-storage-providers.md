@@ -102,6 +102,12 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). On the 
 - `c61df67` feat(ios): storage providers as a strategy, with OneDrive (Graph) and a folder on the phone
 - `8916260` chore(handoff): #16 tasks ticked, decisions logged, CI pending
 - `75fe3d7` test(ios): fakes keep the item id on replace and report a file by its last call
+- `2a0080b`, `4366a72`, `9124b5a` — handoff-only commits (CI blocked by billing, operator resolution, PKCE / no paper message)
+- `6b3866a` chore: merge feat/14-ios-scanner (with main) into feat/16-storage-providers
+- `d9b38a8` chore: merge feat/14-ios-scanner into feat/16-storage-providers
+- `f5f1172` chore(handoff): reviewer findings #16
+- `33e84c9` chore(handoff): #16 review fixes scope 2026-12-12
+- `bb3465a` chore: merge feat/14-ios-scanner into feat/16-storage-providers (base at `33e8639`, the #14 review fixes). Conflicts resolved keeping both sides: `DatoReceiptApp.swift` uses #14's `ServiceChoice` (unit-test host on sample services) and carries #16's `--sample-no-storage` as `ServiceChoice.sample(offline:noStorage:)`, `noStorage` defaulting to `false`; `SettingsViewModelTests.swift` drops both the #14-removed `notYetSupported` test and the #16-retired folder-picker tests (each side had removed its subject); `README.md` intro merged. Rust fmt/clippy/test (155) green locally.
 
 ## Notes back to analysis
 
