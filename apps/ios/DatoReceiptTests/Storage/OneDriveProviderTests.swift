@@ -236,6 +236,25 @@ final class OneDriveProviderTests: XCTestCase {
     XCTAssertFalse(calls.contains { $0.hasSuffix(":/content") })
   }
 
+  /// Round 3 / R1: a file at the path that this version did not upload (another
+  /// phone, a reinstall, an upload whose answer was lost) is not a confirmation.
+  func testAFileThisVersionDidNotUploadIsNotTakenAsStored() async throws {
+    let subject = try await signedIn()
+    subject.cloud.store(Data("%PDF-elsewhere".utf8), at: "Účtenky/2026/12/2026-12-05_18-21_Kava.pdf")
+
+    let unknown = await subject.provider.status(of: file)
+    XCTAssertEqual(unknown, .missing)
+    var otherItem = file
+    otherItem.reference = "item-elsewhere"
+    let other = await subject.provider.status(of: otherItem)
+    XCTAssertEqual(other, .missing)
+
+    var uploaded = file
+    uploaded.reference = try await subject.provider.upload(Data("%PDF-1".utf8), to: file).reference
+    let own = await subject.provider.status(of: uploaded)
+    XCTAssertEqual(own, .stored)
+  }
+
   func testDeleteUsesTheItemIdWhenKnownAndThePathOtherwise() async throws {
     let subject = try await signedIn()
     var uploaded = file

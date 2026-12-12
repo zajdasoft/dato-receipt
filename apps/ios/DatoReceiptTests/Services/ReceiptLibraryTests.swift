@@ -149,6 +149,109 @@ final class ReceiptLibraryTests: XCTestCase {
     XCTAssertNil(refreshed)
   }
 
+  /// Round 3 / R1: a correction renaming the receipt back to an earlier name
+  /// while a refresh deletes that earlier file keeps its own upload, and the
+  /// record is stored only on that upload's confirmation.
+  func testACorrectionRenamingBackWhileARefreshDeletesTheEarlierFileKeepsTheNewUpload() async throws {
+    let receipt = TestData.receipt("Lana")
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.provider.failsToDelete = true
+    let renamed = try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny")
+    XCTAssertEqual(fixture.library.receipt(id: receipt.id)?.supersededRemoteFiles, [receipt.remoteFile])
+    fixture.provider.failsToDelete = false
+    fixture.provider.statuses[renamed.receipt.remoteFile] = .stored
+    fixture.provider.holdsStatusRequests = true
+    let refresh = Task { await fixture.library.refreshUploads() }
+    for _ in 0..<1_000 where fixture.provider.heldStatusRequests.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(fixture.provider.heldStatusRequests.count, 1, "the refresh should be in flight")
+
+    let back = try await fixture.library.updateDescription(of: receipt.id, to: "Lana")
+    fixture.provider.releaseStatusRequests()
+    await refresh.value
+    await fixture.library.refreshUploads()
+
+    let current = try XCTUnwrap(fixture.library.receipt(id: receipt.id))
+    XCTAssertEqual(current.remoteFile, back.receipt.remoteFile)
+    XCTAssertEqual(current.remoteFile.name, "2026-12-05_18-21_Lana_2.pdf", "an earlier name still to be deleted stays taken")
+    let calls = fixture.provider.calls
+    let ownUpload = try XCTUnwrap(calls.lastIndex(of: .upload(current.remoteFile)), "\(calls)")
+    XCTAssertFalse(
+      calls[ownUpload...].contains { call in
+        if case .delete(let file) = call {
+          return file.isSameLocation(as: current.remoteFile)
+        }
+        return false
+      },
+      "the receipt's current file was deleted after its upload: \(calls)"
+    )
+    XCTAssertEqual(current.uploadState, .uploaded)
+  }
+
+  /// Round 3 / R1: a refresh whose receipt changed while it asked the storage
+  /// does nothing more with its older copy; the next refresh asks about the new one.
+  func testARefreshDoesNotDeleteAFileThatIsNowTheReceiptsCurrentOne() async throws {
+    let receipt = TestData.receipt("Lana")
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.provider.failsToDelete = true
+    let renamed = try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny")
+    fixture.provider.failsToDelete = false
+    fixture.provider.statuses[renamed.receipt.remoteFile] = .stored
+    fixture.provider.holdsStatusRequests = true
+    let refresh = Task { await fixture.library.refreshUploads() }
+    for _ in 0..<1_000 where fixture.provider.heldStatusRequests.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(fixture.provider.heldStatusRequests.count, 1, "the refresh should be in flight")
+
+    var current = try XCTUnwrap(fixture.library.receipt(id: receipt.id))
+    current.supersededRemoteFiles = [current.remoteFile]
+    current.remoteFile = receipt.remoteFile
+    try await fixture.store.save(current)
+    fixture.provider.releaseStatusRequests()
+    await refresh.value
+
+    XCTAssertFalse(fixture.provider.deletedFiles.contains { $0.isSameLocation(as: receipt.remoteFile) }, "\(fixture.provider.calls)")
+  }
+
+  /// Round 3: Odstranit while a correction's upload is in flight. The upload's
+  /// final save does not bring the receipt back, and the file it just
+  /// uploaded is queued for delete again (the queued delete may have run
+  /// before the upload landed).
+  func testAReceiptDeletedWhileItsUploadIsInFlightStaysDeletedAndTheUploadedFileIsQueued() async throws {
+    let receipt = TestData.receipt("Lana")
+    let fixture = LibraryFixture(receipts: [receipt])
+    fixture.provider.uploadReference = "item-9"
+    fixture.provider.holdsUploads = true
+    let correction = Task { try await fixture.library.updateDescription(of: receipt.id, to: "Lana a karabiny") }
+    for _ in 0..<1_000 where fixture.provider.heldUploads.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(fixture.provider.heldUploads.count, 1, "the upload should be in flight")
+    let uploading = try XCTUnwrap(fixture.library.receipt(id: receipt.id)).remoteFile
+
+    try await fixture.library.delete(id: receipt.id)
+    await fixture.library.refreshUploads()
+    fixture.provider.releaseUploads()
+    _ = try? await correction.value
+
+    XCTAssertNil(fixture.library.receipt(id: receipt.id))
+    XCTAssertTrue(fixture.library.receipts.isEmpty)
+    let queued = try XCTUnwrap(fixture.store.pendingRemoteDeletes.first { $0.isSameLocation(as: uploading) })
+    XCTAssertEqual(queued.reference, "item-9")
+
+    await fixture.library.refreshUploads()
+
+    XCTAssertEqual(fixture.provider.calls.last { call in
+      switch call {
+      case .upload(let file), .delete(let file):
+        file.isSameLocation(as: uploading)
+      }
+    }, .delete(queued))
+    XCTAssertNil(fixture.library.receipt(id: receipt.id))
+  }
+
   /// Was "when the storage cannot delete, the phone keeps the receipt"; acceptance 10
   /// (2026-12-12) reverses that, so the subject is now a phone that cannot delete.
   func testWhenThePhoneCannotDeleteTheReceiptStaysAndNothingIsQueued() async {

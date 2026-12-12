@@ -3,7 +3,7 @@
 **Branch:** `feat/16-storage-providers` (stacked on `feat/14-ios-scanner`; PR base is that branch)
 **Issue:** #16 — https://github.com/zajdasoft/dato-receipt/issues/16
 **Started:** 2026-12-06
-**Status:** completed
+**Status:** in-progress
 
 ## Scope (from issue body)
 
