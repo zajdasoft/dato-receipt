@@ -160,11 +160,13 @@ fn arguments_name_the_command_the_address_and_the_recording() {
   match arguments.command {
     Command::Scan {
       address,
+      usb,
       output,
       quality,
       resolution,
     } => {
-      assert_eq!(address, "192.168.223.1");
+      assert_eq!(address, Some("192.168.223.1".to_string()));
+      assert!(!usb);
       assert_eq!(output, PathBuf::from("r.png"));
       assert_eq!(quality, 80);
       assert_eq!(resolution, 300);

@@ -32,6 +32,39 @@ fn assert_close(actual: u32, expected: u32, what: &str) {
 }
 
 #[test]
+fn waits_for_paper_when_the_status_comes_in_the_data_block() {
+  // The ES-50 over USB reports `#ERRADF PE ` in the STAT data block; reading
+  // only the reply block took an empty feeder for a ready one and started the
+  // scan before the receipt was in, which then jammed.
+  let paper = Paper::Straight {
+    width: millimetres(80.0, RESOLUTION),
+    height: 600,
+  };
+  let image_width = pixels(MAXIMUM_WIDTH, RESOLUTION);
+  let page = scanned_page(
+    image_width,
+    640,
+    pixels(MAXIMUM_HEIGHT, RESOLUTION),
+    &paper,
+    600,
+  );
+  let fake = FakeScanner::ds80w()
+    .with_status_in_data()
+    .with_empty_polls(2)
+    .with_page(page);
+  let mut scanner = Scanner::open(fake).expect("scanner opens");
+  let mut pauses = 0;
+
+  scanner
+    .wait_for_paper(Duration::from_millis(500), &mut |_| pauses += 1)
+    .expect("paper arrives");
+
+  assert_eq!(pauses, 2);
+  let fake = scanner.close().expect("session closes");
+  assert_eq!(fake.status_polls(), 3);
+}
+
+#[test]
 fn waits_with_no_paper_and_starts_once_paper_is_in() {
   let image_width = pixels(MAXIMUM_WIDTH, RESOLUTION);
   let paper = Paper::Straight {
