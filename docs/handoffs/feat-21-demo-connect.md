@@ -49,6 +49,7 @@ Q (2026-12-12, review fixes): The new template messages say "úložiště ho nep
 - 2026-12-06 `f665432`: iOS job success (light suite and dark walk).
 - 2026-12-12 `b96dea1` (merge of `feat/16-storage-providers`): iOS run 49011370904 success (https://github.com/zajdasoft/dato-receipt/actions/runs/49011370904).
 - 2026-12-12 `94c72f9` (review fixes): iOS run 49014170409 success on the first push (https://github.com/zajdasoft/dato-receipt/actions/runs/49014170409), artifact `ios-screenshots` 16634177318. No Swift toolchain in this session, so CI was the only Swift build.
+- 2026-12-12 `c763789` (merge of `feat/16-storage-providers` at `8e505a5`, #16 fix rounds 2 and 3): iOS run 49022379627 success, light suite and dark walk (https://github.com/zajdasoft/dato-receipt/actions/runs/49022379627). The merge had no conflicts and needed no test fixes. Rust fmt, clippy and test are green locally. Checked the interaction: `remoteFile` takes the expanded template folder (#21), and #16's kept-taken names (own superseded files plus queued deletes) are filtered by that folder, so `_2` is counted per expanded path. A correction after a template change lands in the new folder under its plain name.
 
 ## Decisions (implementer, 2026-12-06)
 
@@ -110,6 +111,7 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Operato
 - `f7dbde9` fix(ios): folder template refuses what OneDrive refuses; tokens in any letter case
 - `94c72f9` fix(ios): with no scanner, the subnet sweep runs at most once a minute
 - `5699401` chore(handoff): #21 review fixes done, base merged, CI pending
+- `c763789` chore: merge feat/16-storage-providers into feat/21-demo-connect (base head `8e505a5`; clean, CI run 49022379627 green)
 
 ## Notes back to cowork
 
