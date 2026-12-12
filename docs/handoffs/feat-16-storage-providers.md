@@ -3,7 +3,7 @@
 **Branch:** `feat/16-storage-providers` (stacked on `feat/14-ios-scanner`; PR base is that branch)
 **Issue:** #16 — https://github.com/zajdasoft/dato-receipt/issues/16
 **Started:** 2026-12-06
-**Status:** in-progress
+**Status:** completed
 
 ## Scope (from issue body)
 
@@ -81,6 +81,16 @@ Scope: § Resolution (2026-12-12, round-2 should-fixes); issue #16 "Added scope 
 - [x] Nits: `refreshed`'s refused branch checks `signOuts`; `accessToken`'s `defer` clears only its own task (`MicrosoftSignIn.swift`) — `155f456`. Tests: `OneDriveProviderTests.testARefusalOfAnOldRefreshLeavesANewSignInAlone`, `…testAnOldRefreshEndingDoesNotForgetTheNewOne`.
 - [x] CI green — iOS run 49016962753 on `d35641f` (https://github.com/zajdasoft/dato-receipt/actions/runs/49016962753): "Decide whether iOS changed" and "Simulator build and tests" both `success`. Later commits are handoff-only.
 
+### Round 3 — the remaining races (2026-12-12, cloud session)
+
+Scope: § Resolution (2026-12-12, round 3 — the remaining races); issue #16 "Added scope (2026-12-12, round 3)". Tests first.
+
+- [x] Tests first (failing) — `50de629`: `ReceiptLibraryTests.testACorrectionRenamingBackWhileARefreshDeletesTheEarlierFileKeepsTheNewUpload`, `…testARefreshDoesNotDeleteAFileThatIsNowTheReceiptsCurrentOne`, `…testAReceiptDeletedWhileItsUploadIsInFlightStaysDeletedAndTheUploadedFileIsQueued`, `OneDriveProviderTests.testAFileThisVersionDidNotUploadIsNotTakenAsStored`, `ReceiptLibraryStorageTests.testAnUnknownFileAtTheSamePathIsNotTakenAsThisReceiptStoredOnOneDrive`. All five failed on `50de629` for the race they name.
+- [x] S-R3-1: a refresh never deletes the receipt's current file (`ReceiptLibrary.swift`) — `a543d26`. Both remedies the Resolution names: (1) `refresh` reads the record again after every storage answer and stops when it changed or is gone, and each superseded delete first checks that the stored record still lists the file as earlier and not as its current file (`isStillSuperseded`); (2) a receipt's own earlier names still to be deleted stay taken, so a correction back to "Lana" while `…_Lana.pdf` waits for its delete gets `…_Lana_2.pdf`. (1) alone leaves a window where a DELETE already sent meets the correction's PUT at Graph (and a delete by item id would hit the replaced file, since Graph keeps the id); (2) closes it.
+- [x] S-R3-2: `storeAndUpload` does not save a receipt deleted while its upload was in flight; it queues the uploaded file, with the reference the upload answered, for remote delete (`ReceiptLibrary.swift`) — `a543d26`.
+- [x] S-R3-3: OneDrive's `status` is `.stored` only when the GET answers with the item id this version's upload returned; no reference or another id is `.missing`, so the library uploads again (`OneDriveProvider.swift`; the rule is stated on `StorageProvider.status`) — `a543d26`. An upload whose answer was lost is therefore uploaded once more, which is harmless (same bytes, same path).
+- [x] CI green — iOS run 49019681493 on `a543d26` (https://github.com/zajdasoft/dato-receipt/actions/runs/49019681493): "Decide whether iOS changed" and "Simulator build and tests" both `success`. Later commits are handoff-only.
+
 ## Questions
 
 (implementer appends `Q (date): …`; analysis answers `A: …` in place)
@@ -102,6 +112,7 @@ Scope: § Resolution (2026-12-12, round-2 should-fixes); issue #16 "Added scope 
 - Q (2026-12-12): **Paper-only test removed**: `DoneViewModelTests.testOnlyTheStoredTextsSayThePaperCanGo` (replaced by `testNoTextOfTheSavedScreenMentionsThePaper` and `LocalizationTests.testNoStorageTextMentionsThePaper`). Paper assertions swapped for the storage-state text in `DoneViewModelTests` (three tests renamed, `paperCanBeThrownAway` → `isStored`), `ReceiptLibraryStorageTests.testAProviderThatCannotConfirmNeverLetsThePaperGo` → `…NeverReportsStored`, `FlowUITests` (two tests renamed) and `ScreenWalkUITests` ("Uloženo na OneDrive").
 - Q (2026-12-12): **`docs/design.md`** § The experience quoted the two paper messages; synced to the new texts with the operator's reason. The root `README.md` pitch ("so the paper can go straight to the bin") and design.md § Goal (why the paper is worthless) describe the product, not app text; left as they are for analysis to decide.
 - Q (2026-12-12, round 2): **Tests changed because S-R2-2 reverses them.** `ReceiptLibraryTests.testDeletingRemovesTheReceiptFromThePhoneAndTheStorage`, `…testDeletingAReceiptWithAnOldFileStillWaitingDeletesBoth`, `ReceiptLibraryStorageTests.testExistingReceiptsStayWithTheirProviderAfterSwitching` and `DetailViewModelTests.testConfirmingDeletesOnThePhoneAndInTheStorage` asserted the remote delete right after `delete`; they now run `refreshUploads()` (the poller's tick) before asserting it, and the first and last also assert the file is queued, not yet deleted. Fakes: `FakeStorageProvider` holds status requests and deletes on demand; `FakeMicrosoftCloud` holds only refresh-token requests (a sign-in's code redemption goes through) and can release the oldest held one.
+- Q (2026-12-12, round 3): **What `storeAndUpload` returns for a receipt deleted mid-upload.** It returns the `SavedReceipt` as before (no throw), so the screen that saved behaves as today; throwing would show Describe's save-failed text for a save that did not fail. Uloženo's next `refreshUpload(of:)` then answers `nil`. Analysis may prefer a dedicated outcome; see Notes back to analysis.
 - Q (2026-12-12, round 2): **Poller, not a detached task, for S-R2-2.** Odstranit always returns to the list, whose `keepUploadsFresh` runs `refreshUploads()` (queued deletes first) on appearing and every 3 s. A detached task would run alongside the poller's own `runPendingRemoteDeletes`, deleting the same file twice; the poller alone keeps one runner.
 
 ## Resolution (2026-12-12)
@@ -184,6 +195,10 @@ Verdict: **no defect**; the storage states match the texts in Questions (2026-12
 - `155f456` fix(ios): a stale refresh neither signs a new session out nor forgets its refresh
 - `d35641f` chore(handoff): #16 round-2 should-fixes ticked, CI pending — iOS CI run 49016962753 green
 - `chore(handoff): mark completed` (2026-12-12, round 2) — CI ticked, Status `completed`; the commit after `d35641f`
+- `2f90cd5` chore(handoff): #16 round-3 scope — remaining races
+- `50de629` test(ios): round-3 races for #16 — rename back vs. superseded delete, upload vs. Odstranit, unknown file at the path (failing)
+- `a543d26` fix(ios): a refresh never deletes the receipt's current file; Odstranit during an upload stays; stored only for this version's item
+- `chore(handoff): mark completed` (2026-12-12, round 3) — tasks ticked, CI 49019681493 green, Status `completed`; the commit after `a543d26`
 
 ## Notes back to analysis
 
@@ -198,6 +213,12 @@ Verdict: **no defect**; the storage states match the texts in Questions (2026-12
 - **Screenshots of the signed-out Přihlásit on Uloženo / Detail (2026-12-12).** Run 49008462003 shows the signed-out state only as the list badge and in Nastavení. A `05-ulozeno-odhlaseno` capture in `FlowUITests` would make the Build-13 UAT item visible in CI; worth adding with the next UI-test change, not a blocker here.
 - **Round 2, local check (2026-12-12, cloud session).** Swift 6.2.3 on Linux in the scratch SwiftPM package (as on 2026-12-06), now also with `DetailViewModel` and its tests: 95 tests, 94 pass; the one failure (`testTheDeletePromptNamesTheReceiptsOwnStorage`) reads the compiled String Catalog, which only the app bundle has. The new tests all failed on `fb09fd1` before the fixes. Rust: fmt, clippy `-D warnings`, `cargo test --workspace` (155) green.
 - **Round 2, a race left open (not in this round's scope).** `removeSupersededFiles` inside a refresh deletes an earlier file without re-reading the store first. If a correction in flight at that moment renames the receipt *back* to that earlier name (its own superseded names are not taken), the refresh can delete the file the correction just uploaded, while the record says stored. Narrow (a rename back to an earlier name within one refresh), but an R1 case; a re-check of the stored record just before each superseded delete, or keeping a receipt's own superseded names taken, would close it. Same family: `storeAndUpload`'s final save can bring back a receipt deleted while its upload was in flight (saving from Uloženo/Describe, then Odstranit on Detail before the upload answers). Worth one ticket with the reviewer's GET-200 nit.
+- **Round 3, local check (2026-12-12, cloud session).** Scratch SwiftPM package (Swift 6.2.3, Linux): 100 tests, 99 pass; the one failure is the String Catalog test as in round 2. Rust: fmt, clippy `-D warnings`, `cargo test --workspace` (155) green.
+- **Round 3, same root cause, fixed with S-R3-1.** The re-read after the storage's answer also stops a refresh from uploading its older path again: before, a refresh holding the pre-correction record that got `.missing` re-uploaded the old file after the correction had deleted it, leaving an orphan with the old description in OneDrive.
+- **Round 3, left open (not this round's scope).**
+  - `storeAndUpload`'s final save still overwrites a record changed by another write while its upload was in flight (two corrections of one receipt overlapping). Same family as S-R2-1/S-R3-2 but not reachable from one screen at a time; a ticket if UAT shows it.
+  - S-R3-3 makes the app upload over an unknown file at its path; Graph's PUT replaces it. A second phone with a receipt of the same minute and description would have its file overwritten. `@microsoft.graph.conflictBehavior=fail` plus a fresh name on 409 would avoid that; worth its own ticket with the multi-device story.
+  - A receipt deleted mid-upload still reaches Uloženo (replacement) or Detail (correction) with the receipt gone; a dedicated `SavedReceipt` outcome would let the screen say so. UI follow-up, not a data issue.
 - ~~**`ASWebAuthenticationSession(url:callbackURLScheme:)`** is deprecated in iOS 17.4 (warning only); the replacement initialiser needs an `if #available` branch, a small cleanup.~~ — superseded 2026-12-12: done in `9ff1590`.
 
 ## Review
