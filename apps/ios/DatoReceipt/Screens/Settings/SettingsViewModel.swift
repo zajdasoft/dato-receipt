@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// Screen 7 · Nastavení: the scanner and its address, Úložiště (where receipts
-/// are stored, signing in and out), the scanner diagnostics, the version.
+/// Screen 7 · Nastavení: the scanner and its address (found automatically
+/// unless one is typed), Úložiště (one storage, signing in and out, its
+/// folder template), the scanner diagnostics, the version.
 @MainActor
 @Observable
 final class SettingsViewModel {
@@ -22,7 +23,7 @@ final class SettingsViewModel {
     self.storageChoice = storageChoice
     self.appVersion = appVersion
     self.navigation = navigation
-    addressDraft = scanner.address
+    addressDraft = scanner.manualAddress ?? ""
   }
 
   /// "Epson DS-80W", or `nil` when no scanner is set up.
@@ -45,20 +46,34 @@ final class SettingsViewModel {
     }
   }
 
-  /// The address field; saved with `saveAddress()`.
+  /// The address field, empty while the scanner is found automatically; saved with `saveAddress()`.
   var addressDraft: String
 
-  /// Uses the edited address; an empty field goes back to the current one.
-  func saveAddress() async {
-    scanner.changeAddress(addressDraft)
-    addressDraft = scanner.address
-    await scanner.checkConnection()
+  /// The line under the address: typed, found at an address, or being looked for.
+  var addressHint: LocalizedStringResource {
+    if scanner.manualAddress != nil {
+      return LocalizedStringResource("settings.scanner.addressHint.manual")
+    }
+    if scanner.connection == .connected {
+      return LocalizedStringResource("settings.scanner.addressHint.found \(scanner.address)")
+    }
+    return LocalizedStringResource("settings.scanner.addressHint.automatic")
   }
 
-  /// Asks every few seconds whether the scanner answers, while the screen shows.
+  /// Uses the typed address; an empty field goes back to finding the scanner automatically.
+  func saveAddress() async {
+    scanner.changeAddress(addressDraft)
+    addressDraft = scanner.manualAddress ?? ""
+    await scanner.checkConnection(.full)
+  }
+
+  /// Asks every few seconds whether the scanner answers, while the screen shows:
+  /// everywhere as it appears, then periodically.
   func keepScannerStatusFresh() async {
+    var search = ScannerSearch.full
     while !Task.isCancelled {
-      await scanner.checkConnection()
+      await scanner.checkConnection(search)
+      search = .periodic
       try? await Task.sleep(for: .seconds(5))
     }
   }

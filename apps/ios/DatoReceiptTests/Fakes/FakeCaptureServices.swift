@@ -21,11 +21,13 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
   var connection: ScannerConnection = .connected
   var activity: ScannerActivity = .idle
   var address = "192.168.223.1"
+  var manualAddress: String?
   var diagnostics: ScannerDiagnostics?
   /// What the next calls of `scan()` return, in order; when empty, `scan()` fails with `CancellationError`.
   var results: [Result<ScannedPage, any Error>] = []
   private(set) var fedSamplePapers = 0
-  private(set) var connectionChecks = 0
+  /// The search of every connection check, in order.
+  private(set) var searches: [ScannerSearch] = []
 
   func scan() async throws -> ScannedPage {
     guard !results.isEmpty else {
@@ -34,12 +36,18 @@ final class FakeScanner: ScannerService, SamplePaperFeeding {
     return try results.removeFirst().get()
   }
 
-  func checkConnection() async {
-    connectionChecks += 1
+  var connectionChecks: Int {
+    searches.count
+  }
+
+  func checkConnection(_ search: ScannerSearch) async {
+    searches.append(search)
   }
 
   func changeAddress(_ address: String) {
-    self.address = address
+    let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+    manualAddress = trimmed.isEmpty ? nil : trimmed
+    self.address = manualAddress ?? self.address
   }
 
   func feedSamplePaper() {

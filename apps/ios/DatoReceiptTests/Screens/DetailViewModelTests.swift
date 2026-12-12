@@ -17,6 +17,14 @@ final class DetailViewModelTests: XCTestCase {
     return (viewModel, navigation)
   }
 
+  /// #21: the detail shows where the PDF really is.
+  func testTheDetailShowsTheReceiptsFolder() {
+    let fixture = LibraryFixture(receipts: [receipt])
+    let (viewModel, _) = makeViewModel(fixture: fixture)
+
+    XCTAssertEqual(viewModel.location?.key, "remote.folder %@")
+  }
+
   func testOdstranitAsksBeforeDeletingAnything() {
     let fixture = LibraryFixture(receipts: [receipt])
     let (viewModel, navigation) = makeViewModel(fixture: fixture)

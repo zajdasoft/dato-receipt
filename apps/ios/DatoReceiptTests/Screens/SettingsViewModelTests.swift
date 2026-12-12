@@ -31,16 +31,55 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
-  func testTheScannerAddressCanBeChanged() async {
+  func testTheAddressIsAutomaticUntilOneIsTyped() async {
     let scanner = FakeScanner()
     let viewModel = makeViewModel(scanner: scanner)
-    XCTAssertEqual(viewModel.addressDraft, "192.168.223.1")
+    XCTAssertEqual(viewModel.addressDraft, "")
+    XCTAssertEqual(viewModel.addressHint.key, "settings.scanner.addressHint.found %@")
 
     viewModel.addressDraft = "10.0.0.9"
     await viewModel.saveAddress()
 
-    XCTAssertEqual(scanner.address, "10.0.0.9")
-    XCTAssertEqual(scanner.connectionChecks, 1)
+    XCTAssertEqual(scanner.manualAddress, "10.0.0.9")
+    XCTAssertEqual(viewModel.addressDraft, "10.0.0.9")
+    XCTAssertEqual(viewModel.addressHint.key, "settings.scanner.addressHint.manual")
+    XCTAssertEqual(scanner.searches, [.full])
+  }
+
+  func testClearingTheAddressGoesBackToAutomatic() async {
+    let scanner = FakeScanner()
+    scanner.manualAddress = "10.0.0.9"
+    let viewModel = makeViewModel(scanner: scanner)
+    XCTAssertEqual(viewModel.addressDraft, "10.0.0.9")
+
+    viewModel.addressDraft = " "
+    await viewModel.saveAddress()
+
+    XCTAssertNil(scanner.manualAddress)
+    XCTAssertEqual(viewModel.addressDraft, "")
+    XCTAssertEqual(scanner.searches, [.full])
+  }
+
+  /// #21 review fixes: Nastavení appearing searches everywhere; the checks after it are periodic.
+  func testNastaveniAppearingSearchesEverywhereFirst() async throws {
+    let scanner = FakeScanner()
+    let viewModel = makeViewModel(scanner: scanner)
+
+    let refresh = Task { await viewModel.keepScannerStatusFresh() }
+    while scanner.searches.isEmpty {
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    refresh.cancel()
+
+    XCTAssertEqual(scanner.searches.first, .full)
+    XCTAssertTrue(scanner.searches.dropFirst().allSatisfy { $0 == .periodic })
+  }
+
+  func testWhileSearchingTheHintSaysTheScannerIsLookedFor() {
+    let scanner = FakeScanner()
+    scanner.connection = .searching
+
+    XCTAssertEqual(makeViewModel(scanner: scanner).addressHint.key, "settings.scanner.addressHint.automatic")
   }
 
   func testWithoutAScanThereIsNothingToShare() {

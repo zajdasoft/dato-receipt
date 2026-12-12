@@ -41,6 +41,7 @@ enum AccessibilityIdentifier {
     static let title = "done.title"
     static let message = "done.message"
     static let scanAnother = "done.scanAnother"
+    static let location = "done.location"
     static let backToReceipts = "done.backToReceipts"
     static let signIn = "done.signIn"
   }
@@ -49,6 +50,7 @@ enum AccessibilityIdentifier {
     static let back = "detail.back"
     static let title = "detail.title"
     static let moreActions = "detail.moreActions"
+    static let location = "detail.location"
     static let deleteFailed = "detail.deleteFailed"
     static let signIn = "detail.signIn"
   }
@@ -57,6 +59,8 @@ enum AccessibilityIdentifier {
     static let back = "settings.back"
     static let version = "settings.version"
     static let scannerAddress = "settings.scannerAddress"
+    static let folderTemplate = "settings.folderTemplate"
+    static let folderTemplateProblem = "settings.folderTemplateProblem"
     static let shareDiagnostics = "settings.shareDiagnostics"
   }
 

@@ -1,12 +1,12 @@
 import Foundation
 
-/// Names a receipt's PDF `YYYY-MM-DD_HH-MM_<description>.pdf` and files it under
-/// `Účtenky/<year>/<month>`. The description keeps only ASCII letters and digits
+/// Names a receipt's PDF `YYYY-MM-DD_HH-MM_<description>.pdf` and files it in
+/// the storage's `FolderTemplate` (`Účtenky/<year>/<month>` unless the user
+/// set another). The description keeps only ASCII letters and digits
 /// (diacritics removed, other scripts transliterated), joined by underscores,
 /// so the name is safe on any file system; it is cut at a word boundary to
 /// `maximumDescriptionLength` and numbered `_2`, `_3`, … when the name is taken.
 struct ReceiptFileNameBuilder: FileNaming {
-  static let rootFolder = "Účtenky"
   static let fileExtension = "pdf"
   static let maximumDescriptionLength = 80
   /// Used when nothing of the description survives, e.g. "!!!".
@@ -21,9 +21,9 @@ struct ReceiptFileNameBuilder: FileNaming {
     self.calendar = calendar
   }
 
-  func folder(for date: Date) -> [String] {
+  func folder(for date: Date, template: FolderTemplate) -> [String] {
     let components = calendar.dateComponents([.year, .month], from: date)
-    return [Self.rootFolder, String(components.year ?? 0), Self.twoDigits(components.month)]
+    return template.folders(year: components.year ?? 0, month: components.month ?? 0)
   }
 
   func fileName(purchaseDescription: String, createdAt: Date, takenNames: Set<String>) -> String {

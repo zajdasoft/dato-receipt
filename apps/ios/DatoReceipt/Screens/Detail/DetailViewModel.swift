@@ -57,6 +57,15 @@ final class DetailViewModel {
     receipt?.uploadState
   }
 
+  /// "OneDrive › Accounting › 2026 › invoices › 12 › accepted": where the PDF is stored.
+  var location: LocalizedStringResource? {
+    guard let receipt else {
+      return nil
+    }
+    let storageName = library.provider(of: receipt).map { String(localized: $0.name) }
+    return receipt.remoteFile.folderLabel(storageName: storageName)
+  }
+
   /// Waiting only because the receipt's provider is signed out; Přihlásit shows.
   var waitsForSignIn: Bool {
     receipt.map { library.waitsForSignIn($0) } ?? false

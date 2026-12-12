@@ -10,6 +10,12 @@ struct BridgeScannerLink: ScannerLink {
     scannerIsReachable(address: address, timeoutMilliseconds: Self.reachabilityTimeoutMilliseconds)
   }
 
+  func isReachable(address: String, timeout: Duration) -> Bool {
+    let (seconds, attoseconds) = timeout.components
+    let milliseconds = seconds * 1000 + attoseconds / 1_000_000_000_000_000
+    return scannerIsReachable(address: address, timeoutMilliseconds: UInt32(clamping: max(1, milliseconds)))
+  }
+
   func session(address: String) -> any ScannerLinkSession {
     BridgeScannerSession(session: ScanSession(address: address))
   }

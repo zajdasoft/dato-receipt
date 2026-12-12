@@ -36,7 +36,7 @@ enum TestData {
       createdAt: createdAt,
       page: scan(at: createdAt),
       remoteFile: RemoteFile(
-        folder: fileNaming.folder(for: createdAt),
+        folder: fileNaming.folder(for: createdAt, template: .standard),
         name: fileNaming.fileName(purchaseDescription: purchaseDescription, createdAt: createdAt, takenNames: []),
         providerId: providerId
       ),

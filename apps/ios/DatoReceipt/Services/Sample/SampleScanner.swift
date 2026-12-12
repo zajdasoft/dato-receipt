@@ -9,6 +9,7 @@ final class SampleScanner: ScannerService, SamplePaperFeeding {
   private(set) var connection: ScannerConnection
   private(set) var activity: ScannerActivity = .idle
   private(set) var address = "192.168.223.1"
+  private(set) var manualAddress: String?
   let diagnostics: ScannerDiagnostics? = nil
   @ObservationIgnored private var waitingScan: CheckedContinuation<ScannedPage, any Error>?
   @ObservationIgnored private let now: () -> Date
@@ -38,13 +39,12 @@ final class SampleScanner: ScannerService, SamplePaperFeeding {
     }
   }
 
-  func checkConnection() async {}
+  func checkConnection(_ search: ScannerSearch) async {}
 
   func changeAddress(_ address: String) {
     let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
-    if !trimmed.isEmpty {
-      self.address = trimmed
-    }
+    manualAddress = trimmed.isEmpty ? nil : trimmed
+    self.address = manualAddress ?? "192.168.223.1"
   }
 
   func feedSamplePaper() {

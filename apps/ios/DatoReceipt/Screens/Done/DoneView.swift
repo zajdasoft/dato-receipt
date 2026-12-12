@@ -83,6 +83,7 @@ struct DoneView: View {
       .padding(Spacing.medium)
       .card()
       .accessibilityElement(children: .combine)
+      .accessibilityIdentifier(AccessibilityIdentifier.Done.location)
     }
   }
 }

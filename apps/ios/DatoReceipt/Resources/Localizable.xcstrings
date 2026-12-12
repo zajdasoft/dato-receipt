@@ -976,13 +976,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spojení se skenerem se přerušilo. Zkontroluj, že je telefon pořád na Wi-Fi skeneru DIRECT-…, a klepni na Zkusit znovu."
+            "value" : "Spojení se skenerem se přerušilo. Zkontroluj, že je skener zapnutý a telefon pořád ve stejné síti, a klepni na Zkusit znovu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The connection to the scanner dropped. Check the phone is still on the scanner's DIRECT-… Wi-Fi and tap Try again."
+            "value" : "The connection to the scanner dropped. Check the scanner is on and the phone is still on the same network, and tap Try again."
           }
         }
       }
@@ -1027,13 +1027,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skener neodpovídá. Zapni ho a v Nastavení iPhonu → Wi-Fi vyber síť skeneru DIRECT-…. Pak klepni na Zkusit znovu."
+            "value" : "Skener neodpovídá. Zapni ho a připoj telefon ke stejné Wi-Fi jako skener, nebo v Nastavení iPhonu → Wi-Fi vyber síť skeneru DIRECT-…. Pak klepni na Zkusit znovu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner isn't answering. Switch it on, then in the iPhone's Settings → Wi-Fi pick the scanner's DIRECT-… network. Then tap Try again."
+            "value" : "The scanner isn't answering. Switch it on and connect the phone to the same Wi-Fi as the scanner, or pick the scanner's DIRECT-… network in the iPhone's Settings → Wi-Fi. Then tap Try again."
           }
         }
       }
@@ -1197,13 +1197,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Telefon musí být připojený k Wi-Fi skeneru DIRECT-… (Nastavení iPhonu → Wi-Fi)."
+            "value" : "Skener najdu sám na jeho Wi-Fi DIRECT-… i na Wi-Fi, na které je s telefonem."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The phone has to be on the scanner's DIRECT-… Wi-Fi (iPhone Settings → Wi-Fi)."
+            "value" : "I find the scanner by myself on its DIRECT-… Wi-Fi or on the Wi-Fi it shares with the phone."
           }
         }
       }
@@ -1361,19 +1361,70 @@
         }
       }
     },
-    "settings.scanner.addressHint" : {
+    "settings.scanner.addressHint.automatic" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Na Wi-Fi DIRECT-… skeneru obvykle 192.168.223.1"
+            "value" : "Skener hledám sám na Wi-Fi telefonu i na Wi-Fi skeneru."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usually 192.168.223.1 on the scanner's DIRECT-… Wi-Fi"
+            "value" : "I look for the scanner on the phone's Wi-Fi and on the scanner's own Wi-Fi."
+          }
+        }
+      }
+    },
+    "settings.scanner.addressHint.found %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skener jsem našel na %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I found the scanner at %@."
+          }
+        }
+      }
+    },
+    "settings.scanner.addressHint.manual" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zadaná ručně. Smaž ji a skener budu hledat sám."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typed in. Clear it and I look for the scanner myself."
+          }
+        }
+      }
+    },
+    "settings.scanner.automatic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "automaticky"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "automatic"
           }
         }
       }
@@ -1401,13 +1452,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vlastní Wi-Fi skeneru"
+            "value" : "Wi-Fi"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner's own Wi-Fi"
+            "value" : "Wi-Fi"
           }
         }
       }
@@ -1503,13 +1554,149 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Účtenky se ukládají do %@ › rok › měsíc"
+            "value" : "Účtenky teď jdou do %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Receipts go to %@ › year › month"
+            "value" : "Receipts now go to %@"
+          }
+        }
+      }
+    },
+    "settings.storage.template" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        }
+      }
+    },
+    "settings.storage.template.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{YYYY} je rok, {MM} měsíc (01–12), {M} měsíc bez nuly. Potvrď klávesou Hotovo."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "{YYYY} is the year, {MM} the month (01–12), {M} the month without a zero. Confirm with Done."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.character %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka nemůže obsahovat znak „%@“, úložiště ho v názvu nepřijme. Smaž ho nebo ho nahraď jiným."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder can't contain the character “%@”; the storage doesn't accept it in a name. Remove it or replace it with another one."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napiš název složky, třeba Účtenky/{YYYY}/{MM}."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type a folder name, for example Účtenky/{YYYY}/{MM}."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.emptySegment" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mezi lomítky chybí název složky. Smaž přebytečné lomítko."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder name is missing between two slashes. Remove the extra slash."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.folderEnding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název složky nemůže končit mezerou ani tečkou, úložiště ho nepřijme. Smaž mezeru nebo tečku na konci."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder name can't end with a space or a period; the storage doesn't accept it. Remove the space or period at the end."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.leadingSlash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaž lomítko na začátku, složka začíná svým názvem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove the slash at the start; the folder starts with its name."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.parentFolder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka nemůže obsahovat „..“. Napiš jen složky za sebou, oddělené lomítkem."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder can't contain \"..\". Just write the folders one after another, separated by slashes."
           }
         }
       }
@@ -1561,6 +1748,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Account: %@"
+          }
+        }
+      }
+    },
+    "storage.accountRow %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Účet %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ account"
           }
         }
       }
@@ -1656,13 +1860,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soubory › Na mém iPhonu › Účtenky"
+            "value" : "Soubory › Na mém iPhonu"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Files › On My iPhone › Účtenky"
+            "value" : "Files › On My iPhone"
           }
         }
       }

@@ -53,6 +53,36 @@ final class StorageProviderRegistryTests: XCTestCase {
     XCTAssertEqual(registry.active?.id, .onThisPhone)
   }
 
+  func testEveryProviderStartsWithTheStandardFolderTemplate() {
+    let (oneDrive, local) = makeProviders()
+    let registry = StorageProviderRegistry(providers: [oneDrive, local], defaults: makeDefaults())
+
+    XCTAssertEqual(registry.folderTemplate(for: .oneDrive), .standard)
+    XCTAssertEqual(registry.folderTemplate(for: .onThisPhone), .standard)
+  }
+
+  func testTheFolderTemplateIsPerProviderAndRememberedAcrossLaunches() throws {
+    let (oneDrive, local) = makeProviders()
+    let defaults = makeDefaults()
+    let accounting = try FolderTemplate.parse("Accounting/{YYYY}/invoices/{MM}/accepted").get()
+    StorageProviderRegistry(providers: [oneDrive, local], defaults: defaults).setFolderTemplate(accounting, for: .oneDrive)
+
+    let reopened = StorageProviderRegistry(providers: [oneDrive, local], defaults: defaults)
+
+    XCTAssertEqual(reopened.folderTemplate(for: .oneDrive), accounting)
+    XCTAssertEqual(reopened.folderTemplate(for: .onThisPhone), .standard)
+  }
+
+  func testARememberedTemplateThatIsNoLongerValidFallsBackToTheStandard() {
+    let (oneDrive, local) = makeProviders()
+    let defaults = makeDefaults()
+    defaults.set("/../x", forKey: StorageProviderRegistry.folderTemplateKey(for: .oneDrive))
+
+    let registry = StorageProviderRegistry(providers: [oneDrive, local], defaults: defaults)
+
+    XCTAssertEqual(registry.folderTemplate(for: .oneDrive), .standard)
+  }
+
   func testAnUnknownChoiceChangesNothing() {
     let (oneDrive, _) = makeProviders()
     let registry = StorageProviderRegistry(providers: [oneDrive], defaults: nil, initial: .oneDrive)

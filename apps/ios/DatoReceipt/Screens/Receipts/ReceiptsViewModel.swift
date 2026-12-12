@@ -75,10 +75,13 @@ final class ReceiptsViewModel {
     }
   }
 
-  /// Asks every few seconds whether the scanner answers, while the list shows.
+  /// Asks every few seconds whether the scanner answers, while the list shows:
+  /// everywhere as it appears, then periodically.
   func keepScannerStatusFresh() async {
+    var search = ScannerSearch.full
     while !Task.isCancelled {
-      await scanner.checkConnection()
+      await scanner.checkConnection(search)
+      search = .periodic
       try? await Task.sleep(for: .seconds(5))
     }
   }
