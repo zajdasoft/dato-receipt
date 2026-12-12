@@ -55,6 +55,13 @@ Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone'
 - Single choice: tapping a row chooses; sign-in/out is a second card with one row per provider that needs sign-in (also in the first-save question). Accessibility ids kept (`storage.choose.*`, `storage.inUse.*`, `storage.signIn.*`, `storage.signOut.*`).
 - Texts changed beyond the template/address rows because they became wrong: `scan.wifiNote`, `scan.problem.notReachable`, `scan.problem.connectionLost` (no longer DIRECT-only), `storage.onThisPhone.summary` (no hard-coded Účtenky), `settings.storage.location` (now the real path), `settings.scanner.connection` ("Wi-Fi nebo hotspot").
 
+## Resolution (2026-12-12)
+
+Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Operator: "ano, dej to tam.."
+
+- The implementer's Decisions (2026-12-06) are confirmed.
+- Acceptance 1 changed in the issue body: scanner and phone on the same Wi-Fi; the app confirms storage (no paper message).
+
 ## Commit log
 
 - `a717129` test(ios): scanner discovery, folder template, single storage choice (#21, failing)
