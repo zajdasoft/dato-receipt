@@ -10,6 +10,10 @@ extension StorageProviderID {
 /// URL-encoded; Graph creates the folders); up to 4 MB in one PUT, larger
 /// files through an upload session. A 2xx with the drive item is a confirmed
 /// copy off the phone (R1), and the item id becomes the receipt's reference.
+/// Asked later, a file counts as stored only when it is the item this
+/// reference names; a file at the path that no upload of this version
+/// answered for (another phone, a lost answer) is `.missing`, so it is
+/// uploaded again.
 /// An expired access token is refreshed and the request sent once more.
 /// Offline or signed out, uploads throw and `ReceiptLibrary` keeps the
 /// receipt waiting until `status(of:)` can ask again.
@@ -85,6 +89,12 @@ final class OneDriveProvider: StorageProvider {
     }
     switch response.status {
     case 200:
+      guard let reference = file.reference,
+        let item = try? JSONDecoder().decode(DriveItem.self, from: response.body),
+        item.id == reference
+      else {
+        return .missing
+      }
       return .stored
     case 404:
       return .missing

@@ -35,6 +35,8 @@ protocol StorageProvider: AnyObject {
   func upload(_ pdf: Data, to file: RemoteFile) async throws -> UploadResult
 
   /// What the provider knows about the file now; `.pending` when it cannot ask.
+  /// A provider that answers uploads with a reference reports `.stored` only
+  /// for the file that reference names, never for another file at the path.
   func status(of file: RemoteFile) async -> RemoteFileStatus
 
   /// Removes the file; a file that is not there counts as removed.

@@ -155,7 +155,8 @@ final class ReceiptLibrary {
   /// Saves the answer only onto the record it was asked for: a receipt
   /// deleted meanwhile stays deleted, and one corrected, rescanned or
   /// refreshed by another path meanwhile keeps that newer record (the next
-  /// refresh asks about it).
+  /// refresh asks about it). After every answer from the storage the record
+  /// is read again, and an older copy neither uploads nor deletes anything.
   private func refresh(_ receipt: Receipt) async -> Receipt? {
     var updated = receipt
     if let provider = storage.provider(id: receipt.remoteFile.providerId) {
@@ -172,11 +173,17 @@ final class ReceiptLibrary {
         case .unconfirmed:
           updated.uploadState = .unconfirmed
         case .missing:
-          if let result = await uploadAgain(receipt, to: provider) {
+          if store.receipt(id: receipt.id) == receipt, let result = await uploadAgain(receipt, to: provider) {
             Self.record(result, in: &updated)
           }
         }
       }
+    }
+    guard let current = store.receipt(id: receipt.id) else {
+      return nil
+    }
+    guard current == receipt else {
+      return current
     }
     await removeSupersededFiles(of: &updated)
     guard let current = store.receipt(id: receipt.id) else {
@@ -228,8 +235,22 @@ final class ReceiptLibrary {
       Self.record(UploadResult(outcome: outcome, reference: result.reference), in: &receipt)
     }
     await removeSupersededFiles(of: &receipt)
+    guard store.receipt(id: receipt.id) != nil else {
+      try await queueRemoteDelete(of: receipt.remoteFile)
+      return SavedReceipt(receipt: receipt, outcome: outcome)
+    }
     try await store.save(receipt)
     return SavedReceipt(receipt: receipt, outcome: outcome)
+  }
+
+  /// A receipt deleted while its upload was in flight: Odstranit queued its
+  /// file, but that delete may have run before the upload landed, so the
+  /// file is queued once more, with the reference the upload answered.
+  private func queueRemoteDelete(of file: RemoteFile) async throws {
+    guard storage.provider(id: file.providerId)?.capabilities.contains(.deletes) == true else {
+      return
+    }
+    try await store.savePendingRemoteDeletes(store.pendingRemoteDeletes + [file])
   }
 
   /// Deletes earlier files once the current one is written: confirmed stored,
@@ -237,7 +258,9 @@ final class ReceiptLibrary {
   /// is still pending, the earlier ones stay. Files a provider cannot delete,
   /// and files from before storage providers, are let go (they stay where
   /// they are); files of a provider this build does not have are kept track
-  /// of, without being asked about.
+  /// of, without being asked about. Just before each delete the stored record
+  /// is read again: a file it no longer lists as earlier, or that is its
+  /// current file, is not deleted.
   private func removeSupersededFiles(of receipt: inout Receipt) async {
     guard receipt.uploadState == .uploaded || receipt.uploadState == .unconfirmed else {
       return
@@ -254,6 +277,10 @@ final class ReceiptLibrary {
       guard provider.capabilities.contains(.deletes) else {
         continue
       }
+      guard isStillSuperseded(file, of: receipt.id) else {
+        remaining.append(file)
+        continue
+      }
       do {
         try await provider.delete(file)
       } catch {
@@ -261,6 +288,14 @@ final class ReceiptLibrary {
       }
     }
     receipt.supersededRemoteFiles = remaining
+  }
+
+  private func isStillSuperseded(_ file: RemoteFile, of id: Receipt.ID) -> Bool {
+    guard let current = store.receipt(id: id) else {
+      return false
+    }
+    return !file.isSameLocation(as: current.remoteFile)
+      && current.supersededRemoteFiles.contains { $0.isSameLocation(as: file) }
   }
 
   /// Deletes the queued remote files a provider here can delete now; the rest stay queued.
@@ -301,6 +336,9 @@ final class ReceiptLibrary {
     return remoteFile(for: purchaseDescription, createdAt: createdAt, in: providerId, excluding: existing.id)
   }
 
+  /// Names in use: every other receipt's files, the receipt's own earlier
+  /// files still to be deleted (so a correction back to an earlier name never
+  /// gets a path a pending delete would remove), and the queued remote deletes.
   private func remoteFile(
     for purchaseDescription: String,
     createdAt: Date,
@@ -309,8 +347,8 @@ final class ReceiptLibrary {
   ) -> RemoteFile {
     let folder = fileNaming.folder(for: createdAt)
     let takenNames = (store.receipts
-      .filter { $0.id != id }
-      .flatMap { [$0.remoteFile] + $0.supersededRemoteFiles } + store.pendingRemoteDeletes)
+      .flatMap { $0.id == id ? $0.supersededRemoteFiles : [$0.remoteFile] + $0.supersededRemoteFiles }
+      + store.pendingRemoteDeletes)
       .filter { $0.folder == folder }
       .map(\.name)
     let name = fileNaming.fileName(
