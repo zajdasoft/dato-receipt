@@ -50,9 +50,44 @@ final class DetailViewModelTests: XCTestCase {
     await viewModel.confirmDelete()
 
     XCTAssertEqual(fixture.store.deletedIds, [receipt.id])
-    XCTAssertEqual(fixture.provider.deletedFiles, [receipt.remoteFile])
+    XCTAssertEqual(fixture.store.pendingRemoteDeletes, [receipt.remoteFile])
     XCTAssertFalse(viewModel.isConfirmingDelete)
     XCTAssertEqual(navigation.calls, [.goBack])
+
+    await fixture.library.refreshUploads()
+    XCTAssertEqual(fixture.provider.deletedFiles, [receipt.remoteFile])
+  }
+
+  /// Round 2: Odstranit goes back as soon as the receipt is off the phone; a
+  /// remote delete still in flight on weak signal does not hold Detail up.
+  func testOdstranitGoesBackWhileARemoteDeleteIsInFlight() async throws {
+    let earlier = TestData.receipt("Káva")
+    let fixture = LibraryFixture(receipts: [earlier, receipt])
+    fixture.provider.failsToDelete = true
+    try await fixture.library.delete(id: earlier.id)
+    fixture.provider.failsToDelete = false
+    fixture.provider.holdsDeletes = true
+    let poller = Task { await fixture.library.refreshUploads() }
+    for _ in 0..<1_000 where fixture.provider.heldDeletes.isEmpty {
+      await Task.yield()
+    }
+    XCTAssertEqual(fixture.provider.heldDeletes.count, 1, "the earlier remote delete should be in flight")
+    let (viewModel, navigation) = makeViewModel(fixture: fixture)
+
+    viewModel.requestDelete()
+    let confirming = Task { await viewModel.confirmDelete() }
+    for _ in 0..<1_000 where navigation.calls.isEmpty {
+      await Task.yield()
+    }
+
+    XCTAssertEqual(navigation.calls, [.goBack], "Detail should not wait for the storage")
+    XCTAssertTrue(fixture.library.receipts.isEmpty)
+    XCTAssertEqual(Set(fixture.store.pendingRemoteDeletes), [earlier.remoteFile, receipt.remoteFile])
+    fixture.provider.releaseDeletes()
+    await poller.value
+    await confirming.value
+    await fixture.library.refreshUploads()
+    XCTAssertTrue(fixture.store.pendingRemoteDeletes.isEmpty)
   }
 
   /// The phone itself could not delete. (A storage that cannot delete now no

@@ -32,6 +32,12 @@ final class FakeStorageProvider: StorageProvider {
   /// Holds every upload until `releaseUploads()`, to see the screen while it saves.
   var holdsUploads = false
   private(set) var heldUploads: [CheckedContinuation<Void, Never>] = []
+  /// Holds every `status(of:)` until `releaseStatusRequests()`, to act while a refresh is in flight.
+  var holdsStatusRequests = false
+  private(set) var heldStatusRequests: [CheckedContinuation<Void, Never>] = []
+  /// Holds every delete until `releaseDeletes()`, to see who waits for the storage.
+  var holdsDeletes = false
+  private(set) var heldDeletes: [CheckedContinuation<Void, Never>] = []
   /// How often `status(of:)` was asked.
   private(set) var statusRequests = 0
   private(set) var signIns = 0
@@ -99,8 +105,25 @@ final class FakeStorageProvider: StorageProvider {
     held.forEach { $0.resume() }
   }
 
+  func releaseStatusRequests() {
+    holdsStatusRequests = false
+    let held = heldStatusRequests
+    heldStatusRequests = []
+    held.forEach { $0.resume() }
+  }
+
+  func releaseDeletes() {
+    holdsDeletes = false
+    let held = heldDeletes
+    heldDeletes = []
+    held.forEach { $0.resume() }
+  }
+
   func status(of file: RemoteFile) async -> RemoteFileStatus {
     statusRequests += 1
+    if holdsStatusRequests {
+      await withCheckedContinuation { heldStatusRequests.append($0) }
+    }
     if let status = statuses.first(where: { $0.key.isSameLocation(as: file) })?.value {
       return status
     }
@@ -124,6 +147,9 @@ final class FakeStorageProvider: StorageProvider {
   }
 
   func delete(_ file: RemoteFile) async throws {
+    if holdsDeletes {
+      await withCheckedContinuation { heldDeletes.append($0) }
+    }
     if failsToDelete {
       throw FakeFailure.unavailable
     }

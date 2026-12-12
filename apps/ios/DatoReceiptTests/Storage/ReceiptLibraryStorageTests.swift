@@ -62,6 +62,7 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     let corrected = try await fixture.library.updateDescription(of: first.receipt.id, to: "Lana a karabiny")
     let second = try await fixture.library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
     try await fixture.library.delete(id: first.receipt.id)
+    await fixture.library.refreshUploads()
 
     XCTAssertEqual(corrected.receipt.remoteFile.providerId, fixture.provider.id)
     XCTAssertEqual(fixture.provider.uploadedFiles.map(\.name), ["2026-12-05_18-21_Lana.pdf", "2026-12-05_18-21_Lana_a_karabiny.pdf"])
