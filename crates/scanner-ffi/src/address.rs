@@ -1,23 +1,9 @@
 //! Where the scanner is and whether it answers there.
 
-use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
-use scanner_escl2::DEFAULT_PORT;
-
-/// Adds the scanner's port to an address that has none.
-pub fn scanner_address(address: &str) -> String {
-  let address = address.trim();
-  if address.parse::<SocketAddr>().is_ok() {
-    return address.to_string();
-  }
-  match address.parse::<IpAddr>() {
-    Ok(IpAddr::V6(ip)) => format!("[{ip}]:{DEFAULT_PORT}"),
-    Ok(IpAddr::V4(ip)) => format!("{ip}:{DEFAULT_PORT}"),
-    Err(_) if address.contains(':') => address.to_string(),
-    Err(_) => format!("{address}:{DEFAULT_PORT}"),
-  }
-}
+pub use scanner_escl2::scanner_address;
 
 /// Opens a TCP connection to the scanner within `timeout`.
 pub(crate) fn connect(address: &str, timeout: Duration) -> std::io::Result<TcpStream> {
