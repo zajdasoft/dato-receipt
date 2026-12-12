@@ -4,7 +4,7 @@
 **Issue:** #21 — https://github.com/zajdasoft/dato-receipt/issues/21
 **Pull request:** #22 (draft) — https://github.com/zajdasoft/dato-receipt/pull/22
 **Started:** 2026-12-06
-**Status:** completed
+**Status:** in-progress
 
 **Deadline:** a TestFlight build the operator can install tonight; demo is 2026-12-07. Keep it small and safe. The scan path that works in build 12 must not regress.
 
@@ -37,12 +37,17 @@
 ## Questions
 Q (2026-12-06): The checkpoint after the failing tests was folded into the deadline instruction (tests through to green CI tonight); the tests are listed in the commit for review.
 Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone's hotspot is no longer the target. Discovery stays as implemented (last address, Direct, subnet sweep); nothing more is added for the hotspot. The hotspot wording already shipped (`Wi-Fi nebo hotspot`, `NSLocalNetworkUsageDescription`) is left as is.
+Q (2026-12-12, review fixes): The brief for this run listed "an unknown `{…}` token reported as an error", but issue #21's review-fix scope only asks for tokens in any letter case. Choice: I followed the issue, so case-insensitive tokens are in and the unknown-token refusal is out. A typo such as `{YYY}` is still kept as a literal folder name. If wanted, that is a small follow-up.
+Q (2026-12-12, review fixes): The brief said "full sweep on Skenovat or an explicit retry", and the issue says "on screen appear and on Skenovat". Choice: I followed the issue. Zkusit znovu on the scan screen runs a scan, so it sweeps anyway. Saving or clearing the address in Nastavení also searches in full, because the user just changed where to look.
+Q (2026-12-12, review fixes): A `.` folder segment was allowed by the 2026-12-06 decision. It ends in a period, which OneDrive refuses, so it is now refused too (superseding that one line of Decisions). A stored template that no longer passes falls back to the standard one, as any invalid stored template already did.
+Q (2026-12-12, review fixes): The new template messages say "úložiště ho nepřijme" / "the storage doesn't accept it", not "OneDrive". The rule also applies to the on-phone folder, where naming OneDrive would confuse.
 
 ## CI log
 
 - 2026-12-06 `bba7fff`: iOS job cancelled (superseded by the `15a1f7b` push).
 - 2026-12-06 `15a1f7b`: iOS job failed: 221/222 light tests passed and the dark walk passed. Failure: `SampleServicesTests.testTheSampleScannerKeepsAnEditedAddress`. This build-12 test expected an emptied address field to keep the last typed address; under this ticket an empty field means automatic (Decisions), and `SampleScanner`/`NetworkScanner` agree. The test was stale, not the code, so it is fixed in `621d13c`. The `FlowUITests` folder-field change in `15a1f7b` passed.
 - 2026-12-06 `f665432`: iOS job success (light suite and dark walk).
+- 2026-12-12 `b96dea1` (merge of `feat/16-storage-providers`): iOS run 49011370904 success (https://github.com/zajdasoft/dato-receipt/actions/runs/49011370904).
 
 ## Decisions (implementer, 2026-12-06)
 
@@ -62,17 +67,19 @@ Q (2026-12-06, resumed run): Operator scope note: the scanner joining the phone'
   2. The list shows "Čeká na nahrání" both for no signal and for signed out of OneDrive; the two states are to be told apart.
   3. The delete prompt says "z OneDrive" even for the on-phone folder.
   Under the feature freeze (session record `docs/sessions/2026-12-12-ios-stack.md`) these are recorded, not fixed here; the operator decides where they go.
+- **Build-13 findings 1–3: resolved by #16** (2026-12-12, implementer). All three were fixed on `feat/16-storage-providers` in `20b0552` (saving shows progress; "Čeká na přihlášení" with Přihlásit apart from "Čeká na nahrání"; the delete prompt names the receipt's storage, or the phone only). Its iOS CI run 49008462003 was green. They reached this branch with merge `b96dea1`, and run 49011370904 on that merge is green. They were not redone here; UAT re-checks them on the next TestFlight build.
 
 ## Review fixes (operator, 2026-12-12, design session)
 
 Scope added to issue #21 ("Change approved by the operator (2026-12-12, design session, review fixes)"); findings in § Review (2026-12-12). Tests first. First merge `feat/16-storage-providers` into this branch (merge commit).
 
-- [ ] Merge `origin/feat/16-storage-providers`; CI green
-- [ ] Hotspot wording gone from every text (cs/en, `NSLocalNetworkUsageDescription`) — test over both localizations
-- [ ] Template validation refuses `: * ? " < > | \` and segments ending in space or period (`FolderTemplate.swift`) — tests
-- [ ] Tokens case-insensitive — test
-- [ ] Sweep back-off: remembered + Direct every 5 s; full sweep on appear and Skenovat, otherwise at most every 60 s — test
-- [ ] Verify unit tests never sweep the network (`ServiceChoice` from #14)
+- [x] Merge `origin/feat/16-storage-providers`; CI green. Merge `b96dea1` (base head `6391525`). Conflicts kept both sides: Detail shows the folder path (#21) above Přihlásit (#16), new receipts take the provider's template (#21) and skip names pending remote delete (#16), and the notYetSupported settings test went with #14's removal. Rust fmt/clippy/test green locally. iOS run 49011370904 green.
+- [x] Failing tests first: `76accec`
+- [x] Hotspot wording gone from every text (cs/en, `NSLocalNetworkUsageDescription`) — test over both localizations — `37639ff` (`LocalizationTests.testNoTextMentionsTheHotspot`: both String Catalogs, both `InfoPlist.strings`, and the built Info.plist)
+- [x] Template validation refuses `: * ? " < > | \` and segments ending in space or period (`FolderTemplate.swift`) — tests — `f7dbde9`. The message names the character, or says the name ends in a space or period.
+- [x] Tokens case-insensitive — test — `f7dbde9`
+- [x] Sweep back-off: remembered + Direct every 5 s; full sweep on appear and Skenovat, otherwise at most every 60 s — test — `94c72f9` (`NetworkScannerTests.testWithNoScannerThePeriodicCheckSweepsAtMostOnceAMinute`, `testAppearingAndSkenovatSweepAtOnce`)
+- [x] Verify unit tests never sweep the network (`ServiceChoice` from #14). Verified, nothing to change: the sweep exists only in `AppServices.live` (`NetworkScannerDiscovery` over `BridgeScannerLink` + `SystemNetworkInterfaces`). `ServiceChoice` picks the sample services whenever `XCTestConfigurationFilePath` is set (the unit-test host) or `--sample-services` is passed (every UI test, `UITestCase.launchApp`), and `SampleServicesTests.testTheUnitTestHostRunsOnTheSampleServicesSoNoTestTouchesTheNetwork` asserts it. The unit tests build `NetworkScanner`/`NetworkScannerDiscovery` only over `FakeScannerLink` and `FakeNetworkInterfaces`. The review's R4 finding was fixed by #14 (`6e53b47`).
 - [ ] Commit log complete; PR body shows results of the current run (R7); no "Generated by" footer
 - [ ] CI green; Status completed
 
@@ -95,6 +102,12 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Operato
 - `15a1f7b` test(ios): bring the folder field into view before placing the cursor
 - `621d13c` test(ios): an empty address field on the sample scanner means automatic
 - `f665432` chore(handoff): #21 screenshots checked, stale sample-scanner test fixed, CI log
+- Commits recorded late (review B2 nit, 2026-12-12): `97c1035`, `b918b16`, `64ec386` (handoff); `9bfd7e4`, `ce95293` (operator's merges up the stack); `0105256` (build-13 UAT findings), `63fd3c0` (reviewer findings), `0006b6d` (review-fix scope)
+- `b96dea1` chore: merge feat/16-storage-providers into feat/21-demo-connect
+- `76accec` test(ios): review fixes for #21 - OneDrive folder names, any-case tokens, sweep back-off, no hotspot text (failing)
+- `37639ff` fix(ios): no text mentions the iPhone hotspot any more
+- `f7dbde9` fix(ios): folder template refuses what OneDrive refuses; tokens in any letter case
+- `94c72f9` fix(ios): with no scanner, the subnet sweep runs at most once a minute
 
 ## Notes back to cowork
 
