@@ -125,6 +125,16 @@ Cowork (cloud session that took over from the Mac session), per the operator's s
 
 Out of scope: anything else. Status goes back to `in-progress` for this round and to `completed` with CI green.
 
+## Resolution (2026-12-12, round 3 — the remaining races)
+
+Cowork, per the operator's standing "A i B - ať to máme čisté": the two races the implementer found in round 2 (Notes back to analysis) and the reviewer's round-2 same-path nit are fixed on this branch now, not ticketed — one is an R1 case.
+
+- **S-R3-1 (superseded delete vs. rename back).** A refresh must never delete a remote file that is now the receipt's current file. Re-read the stored record immediately before each superseded delete and skip any path equal to the current remote file (or keep a receipt's superseded names taken). Test: a correction renaming back to an earlier name while a refresh deletes superseded files keeps the new upload, and the record is stored only on its own confirmation.
+- **S-R3-2 (upload's final save vs. Odstranit).** `storeAndUpload`'s save after the upload must not bring back a receipt deleted while the upload was in flight; when the receipt is gone, queue the just-uploaded file for remote delete instead. Test: Odstranit during an in-flight upload leaves no receipt and the uploaded file queued for delete.
+- **S-R3-3 (reviewer nit: unknown file at the same path counts as stored).** A GET 200 on a path the receipt has never uploaded to with this version must not confirm it; align with the per-version rule (R1). Test over `FakeMicrosoftCloud`.
+
+Status back to `in-progress` for this round, `completed` with CI green. Nothing else.
+
 ## Handover (2026-12-12)
 
 The Mac session stopped here on the coordinator's instruction (machine restart); the rest moves to a cloud session.
