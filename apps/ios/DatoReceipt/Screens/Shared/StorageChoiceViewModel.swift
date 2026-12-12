@@ -143,6 +143,10 @@ extension FolderTemplateProblem {
       LocalizedStringResource("settings.storage.template.problem.leadingSlash")
     case .emptySegment:
       LocalizedStringResource("settings.storage.template.problem.emptySegment")
+    case .refusedCharacter(let character):
+      LocalizedStringResource("settings.storage.template.problem.character \(character)")
+    case .folderEnding:
+      LocalizedStringResource("settings.storage.template.problem.folderEnding")
     }
   }
 }

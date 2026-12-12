@@ -1599,6 +1599,23 @@
         }
       }
     },
+    "settings.storage.template.problem.character %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Složka nemůže obsahovat znak „%@“, úložiště ho v názvu nepřijme. Smaž ho nebo ho nahraď jiným."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder can't contain the character “%@”; the storage doesn't accept it in a name. Remove it or replace it with another one."
+          }
+        }
+      }
+    },
     "settings.storage.template.problem.empty" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1629,6 +1646,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A folder name is missing between two slashes. Remove the extra slash."
+          }
+        }
+      }
+    },
+    "settings.storage.template.problem.folderEnding" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Název složky nemůže končit mezerou ani tečkou, úložiště ho nepřijme. Smaž mezeru nebo tečku na konci."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder name can't end with a space or a period; the storage doesn't accept it. Remove the space or period at the end."
           }
         }
       }

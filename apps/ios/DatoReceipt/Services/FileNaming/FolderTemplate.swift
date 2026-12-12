@@ -2,10 +2,13 @@ import Foundation
 
 /// Where a storage files receipts, as the user writes it: folders separated
 /// by `/`, with `{YYYY}` (year), `{MM}` (month with a leading zero) and `{M}`
-/// (month without). Everything else is kept as typed, diacritics included;
-/// tokens are optional, so a single flat folder is fine.
+/// (month without), in any letter case. Everything else is kept as typed,
+/// diacritics included; tokens are optional, so a single flat folder is fine.
+/// What OneDrive refuses in a folder name is refused here too.
 struct FolderTemplate: Hashable, Sendable {
   static let standard = FolderTemplate(checked: "Účtenky/{YYYY}/{MM}")
+  /// Characters OneDrive does not accept in a folder name.
+  static let refusedCharacters: [Character] = [":", "*", "?", "\"", "<", ">", "|", "\\"]
 
   let text: String
 
@@ -29,6 +32,12 @@ struct FolderTemplate: Hashable, Sendable {
     if segments.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }) {
       return .failure(.emptySegment)
     }
+    if let refused = trimmed.first(where: { refusedCharacters.contains($0) }) {
+      return .failure(.refusedCharacter(String(refused)))
+    }
+    if segments.contains(where: { $0.hasSuffix(" ") || $0.hasSuffix(".") }) {
+      return .failure(.folderEnding)
+    }
     return .success(FolderTemplate(checked: trimmed))
   }
 
@@ -37,9 +46,9 @@ struct FolderTemplate: Hashable, Sendable {
     let paddedMonth = month < 10 ? "0\(month)" : String(month)
     return text.split(separator: "/").map { segment in
       segment
-        .replacingOccurrences(of: "{YYYY}", with: String(year))
-        .replacingOccurrences(of: "{MM}", with: paddedMonth)
-        .replacingOccurrences(of: "{M}", with: String(month))
+        .replacingOccurrences(of: "{YYYY}", with: String(year), options: .caseInsensitive)
+        .replacingOccurrences(of: "{MM}", with: paddedMonth, options: .caseInsensitive)
+        .replacingOccurrences(of: "{M}", with: String(month), options: .caseInsensitive)
     }
   }
 }
@@ -52,4 +61,8 @@ enum FolderTemplateProblem: Error, Hashable, Sendable {
   case leadingSlash
   /// `//`, a trailing `/` or a segment of spaces.
   case emptySegment
+  /// One of `FolderTemplate.refusedCharacters`, the first one typed.
+  case refusedCharacter(String)
+  /// A folder name ending in a space or a period.
+  case folderEnding
 }
