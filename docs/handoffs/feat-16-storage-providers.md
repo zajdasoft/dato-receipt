@@ -103,6 +103,16 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). On the 
   - **PKCE stays.** MSAL (broker SSO, Conditional Access) only when a tenant requires it, perhaps in a paid version. No Entra change.
   - **No paper message.** The app says nothing about the paper; that is the user's concern. After saving it shows only the storage state: stored (e.g. "Uloženo na OneDrive") once the provider confirms, otherwise waiting for upload. R1 changes from "never say throw the paper away" to "never say stored before the provider confirmed". Code change after the feature freeze, as a ticket of its own; `docs/review-rules.md` R1 and `docs/design.md` are updated with the 1.0 scope.
 
+## Resolution (2026-12-12, round-2 should-fixes)
+
+Cowork (cloud session that took over from the Mac session), per the operator's standing decision in the design session: "udělejeme postupně A i B - ať to máme čisté". Round 2's Should fix 1 and 2 and the two `MicrosoftSignIn` nits are fixed on this branch before the stack goes on, not ticketed:
+
+- **S-R2-1 (refresh write-back race).** `refresh` must not save a stale snapshot. Re-read the receipt from the store just before saving; if it is gone, drop the save; if it changed since the refresh started (description, remote file, scan, `remoteMayHoldOlderVersion`, state set by another path), drop or merge only the upload outcome onto the current record. Tests: a refresh in flight across `updateDescription`/`replaceScan` does not restore the old record or clear the flag; a refresh in flight across Odstranit does not bring the receipt back.
+- **S-R2-2 (Odstranit waits for remote deletes).** Odstranit leaves Detail as soon as the receipt is off the phone and queued; the queued remote deletes run on the poller (or a detached task), not inline. Test: Detail returns while a remote delete is still in flight.
+- **Nits:** `refreshed`'s `refused` branch checks `signOuts` before signing out; `accessToken`'s `defer` clears only its own refresh task. Tests for both.
+
+Out of scope: anything else. Status goes back to `in-progress` for this round and to `completed` with CI green.
+
 ## Handover (2026-12-12)
 
 The Mac session stopped here on the coordinator's instruction (machine restart); the rest moves to a cloud session.
