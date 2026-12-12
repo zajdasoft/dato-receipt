@@ -90,3 +90,41 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Operato
 - Hotspot is no longer the target (operator). Discovery still sweeps `bridge100` when present. That is harmless, but if the hotspot is dropped for good, a later ticket could remove the hotspot mention from `settings.scanner.connection` and `NSLocalNetworkUsageDescription`.
 - The `07-nastaveni-sablona` screenshot catches the large title mid-collapse. A later ticket could make the screen walk wait for scrolling to settle before taking it.
 - On hardware only (UAT): discovery on Direct and on shared Wi-Fi, and that a phone updated from build 12 finds the scanner on its old address first.
+
+## Review (2026-12-12)
+
+Reviewer, head `0105256`, diff against base `feat/16-storage-providers` (after today's merges `9bfd7e4`, `ce95293`). Under the feature freeze: review only, no un-draft, no merge (operator, session record `docs/sessions/2026-12-12-ios-stack.md`). Verdict: **no blockers**.
+
+### Gate
+- Status `completed`. Every Task is ticked with commits that are on the branch (`a717129`, `8da0cf9`, `540c515`, `b7ae621`, `58732c6`, `9b5c3b2`, `15a1f7b`, `621d13c`). The remaining commits are handoff-only (`97c1035`, `bba7fff`, `f665432`, `b918b16`, `64ec386`, `0105256`) or the operator's merges up the stack. There is no unstated scope.
+- Scope: the handoff matches the issue. Acceptance 1 was changed in the issue on 2026-12-12 and is recorded under Resolution. Every touched file is under `apps/ios/` or this handoff. Nothing touches FOUNDATIONAL_PATHS or the Rust crates.
+- Acceptance 1–5 are covered by the diff. 1–4 involve hardware or OneDrive and are UAT items. Acceptance 6 is covered by `ScannerDiscoveryTests` (order, first answer wins, cancellation, /24 cap, /28 without the phone, excluded interfaces), `FolderTemplateTests` and `StorageChoiceViewModelTests`.
+
+### Core rules
+- **B1 — pass.** iOS: the "Simulator build and tests" job of run 48972683666 is green at `ce95293`, with the light suite and the dark walk. `apps/` at `ce95293` is identical to the head; the head run skipped iOS because only the handoff changed. Rust (no Rust in the diff): `cargo test --workspace` passes 137 tests. The two `scanner-ffi` socket tests first failed on a sandbox bind refusal (EPERM) and passed outside the sandbox. `cargo fmt --check` and `cargo clippy -D warnings` are clean.
+- **B2 — pass**, with a ledger nit: the Commit log section is missing `97c1035`, `b918b16`, `64ec386`, `0105256` and the two merges.
+- **B3 — pass.** The diff adds no credentials, tokens or keys.
+- **B4 — pass.** There is one branch and one PR (#22) for #21, and no direct commits to `main`.
+
+### Project rules
+- **R1 — pass.** The lifecycle and confirmation are unchanged. The template changes only `RemoteFile.folder`. The on-phone provider still never confirms an off-phone copy. Per the operator, the paper message is not assessed.
+- **R2 — pass.** No new write of receipt data. The template and addresses are settings in UserDefaults, and the receipt's folder is fixed at save through the existing store path.
+- **R3, R5, R8, R9 — n/a.** No Rust, core or extraction change.
+- **R4 — finding (should fix, debt ticket needed).** Discovery (`ScannerDiscovery`) and interfaces (`NetworkInterfaceList`) are behind protocols, and the unit tests use `FakeScannerLink` and `FakeNetworkInterfaces`. However, the unit-test bundle is hosted by the app (`apps/ios/project.yml:89-95`, `bundle.unit-test` depending on `DatoReceipt`, so XcodeGen sets TEST_HOST). The host app starts on live services unless `--sample-services` is passed (`apps/ios/DatoReceipt/App/DatoReceiptApp.swift:14-21`). Its first screen runs `keepScannerStatusFresh` (`apps/ios/DatoReceipt/Screens/Receipts/ReceiptsViewModel.swift:83-87`). So, inferred from the configuration rather than seen in a log, the unit-test run reaches the real network: build 12 probed `192.168.223.1`, and this diff now also sweeps the runner's own /24 on port 1865 every cycle (`apps/ios/DatoReceipt/Services/Scanner/NetworkScanner.swift:143`). The live host is pre-existing debt, but this diff widens what the tests reach. No ticket exists, so one is needed.
+- **R6 — pass.** The new and changed strings are complete in cs and en, never say "chyba"/"error", and the template problems say what to change. Unticketed debt: the hotspot is no longer the target (operator, 2026-12-06), but `scan.problem.notReachable` still tells the user to "zapni hotspot iPhonu" as a remedy. `scan.wifiNote`, `settings.scanner.addressHint.automatic`, `settings.scanner.connection` and `NSLocalNetworkUsageDescription` (`apps/ios/project.yml:81`, both `InfoPlist.strings`) also still mention the hotspot. A follow-up ticket is needed; it is not to be fixed in this PR.
+- **R7 — finding (should fix).** The PR #22 body shows no result (only Closes / Stacked / Handoff). The screenshots exist only in the handoff's reference to the artifact of run 47673540122 (`15a1f7b`), which predates today's merges. The body should link or embed the `ios-screenshots` of run 48972683666.
+
+### Focus points (operator)
+- **Subnet sweep — pass.** Port 1865 is `scanner_escl2::DEFAULT_PORT`, added through `scanner_address`. Wider than /24 is cut to the phone's /24, and /31 and /32 sweep nothing (`NetworkScannerDiscovery.swift:78-87`). Timeouts are 300 ms per sweep address and 800 ms for the remembered and Direct addresses. Parallelism is 32, bounded by refilling the task group. The sweep skips `lo*`, `pdp_ip*`, `utun*`, `ipsec*`, 127/8 and 169.254/16, plus the phone's own addresses and repeats. Cancellation is checked before each probe and after each answer. In-flight blocking connects finish within their timeout.
+- **Address persistence — pass, as decided.** `scanner.address` is the last good address and is written only after `open()` succeeds in automatic mode. `scanner.manualAddress` holds the override, and an empty field means automatic. A build-12 user's typed address becomes the remembered one.
+- **Folder-template validation — pass against the issue's list** (empty, `..`, leading `/`, empty or blank segment; `.` allowed as decided). `{MM}` is replaced before `{M}`. An invalid stored template falls back to the standard one.
+
+### For the operator (no rule fits; not findings)
+- **Sweep cadence.** With no scanner answering, every 5 s check on the receipts list and in Nastavení now costs about 1.6 s of known-address probes plus a full sweep (about 250 TCP connects per /24 subnet), repeated for as long as the screen is open (`ReceiptsViewModel.swift:83-87`, `SettingsViewModel.swift:72-77`, `NetworkScanner.swift:131-160`). This may matter for battery and on managed Wi-Fi. A scan tapped during a sweep waits for it, because the detached check does not follow the scan's cancellation.
+- **Template characters OneDrive refuses.** `: * ? " < > | \` and segments that end in a space or a period pass validation (`FolderTemplate.swift:17-33`). OneDrive would probably answer such a path with a 4xx. That becomes `OneDriveError.unexpectedStatus` (`OneDriveProvider.swift:76-78`), which `ReceiptLibrary` swallows into "pending" (`ReceiptLibrary.swift:147,166-170`). The receipt then stays "Čeká na nahrání" forever, because its folder is fixed at save. This is related to UAT finding 2. R1 holds, since nothing reaches `.stored`.
+- **Typo tokens.** A token typed in the wrong case, such as `{yyyy}`, is kept as a literal folder name without a hint (`FolderTemplate.swift:36-44`).
+- Build-13 UAT findings 1–3 are recorded above and were not re-assessed. The screenshot-settle follow-up from "Notes back to cowork" has no ticket yet.
+
+### Nits
+- The PR body ends with a "Generated by Claude Code" footer, against the no-footer rule in Notes.
+- See B2 above for the Commit log gaps.
