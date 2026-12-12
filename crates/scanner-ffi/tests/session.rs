@@ -5,13 +5,15 @@ mod support;
 
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Condvar, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use scanner_escl2::fake::FakeScanner;
 use scanner_escl2::{ScannedPage, Transport, TransportError, decode_page};
-use scanner_ffi::{ScanSession, ScannerProblem, scanner_address, scanner_is_reachable};
+use scanner_ffi::{
+  Connect, Connection, ScanSession, ScannerProblem, scanner_address, scanner_is_reachable,
+};
 use support::{RESOLUTION, hex, receipt_page};
 
 const POLL: Duration = Duration::from_millis(5);
@@ -429,5 +431,216 @@ fn a_connection_lost_after_the_last_reconnect_gets_no_finish() {
     finishes.load(Ordering::SeqCst),
     0,
     "no FIN to the dead connection"
+  );
+}
+
+/// A connection made at once over `transport`, with an interrupt that does nothing.
+fn made_at_once(transport: Box<dyn Transport + Send>) -> Connect {
+  Box::new(move || Ok(Connection::ready(transport)))
+}
+
+/// Runs `wait_for_paper` on its own thread; the result arrives on the receiver.
+fn waiting(session: &Arc<ScanSession>) -> mpsc::Receiver<Result<(), ScannerProblem>> {
+  let session = Arc::clone(session);
+  let (sender, receiver) = mpsc::channel();
+  thread::spawn(move || {
+    let _ = sender.send(session.wait_for_paper());
+  });
+  receiver
+}
+
+/// How long a stuck connect or read would block if nothing interrupted it.
+const STUCK: Duration = Duration::from_secs(5);
+
+#[test]
+fn cancelling_while_the_scanner_is_being_connected_returns_at_once() {
+  let (connecting, connect_started) = mpsc::channel();
+  // The reconnect's TCP connect hangs, as to a scanner that does not answer.
+  let hanging: Connect = Box::new(move || {
+    let _ = connecting.send(());
+    thread::sleep(STUCK);
+    Err(ScannerProblem::NotReachable {
+      detail: "connect timed out".to_string(),
+    })
+  });
+  let session = ScanSession::over_connectors(
+    vec![made_at_once(breaking_after_three_polls()), hanging],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let result = waiting(&session);
+  connect_started
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the reconnect starts connecting");
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+}
+
+/// The connection's socket: reads block until `cut` is called, as
+/// `shutdown(Both)` on a real socket makes them fail at once.
+#[derive(Default)]
+struct Socket {
+  cut: Mutex<bool>,
+  changed: Condvar,
+}
+
+impl Socket {
+  fn cut(&self) {
+    *self.cut.lock().expect("socket lock") = true;
+    self.changed.notify_all();
+  }
+
+  fn is_cut(&self) -> bool {
+    *self.cut.lock().expect("socket lock")
+  }
+}
+
+/// A scanner that accepted the connection and never answers: every exchange
+/// blocks until the socket is cut, at most `STUCK`.
+struct SilentScanner {
+  socket: Arc<Socket>,
+  started: mpsc::Sender<()>,
+}
+
+impl Transport for SilentScanner {
+  fn exchange(&mut self, _request: &[u8], _reply_length: usize) -> Result<Vec<u8>, TransportError> {
+    let _ = self.started.send(());
+    let cut = self.socket.cut.lock().expect("socket lock");
+    let _ = self
+      .socket
+      .changed
+      .wait_timeout_while(cut, STUCK, |cut| !*cut)
+      .expect("socket lock");
+    Err(TransportError::Io(std::io::Error::new(
+      std::io::ErrorKind::ConnectionAborted,
+      "the socket was shut down",
+    )))
+  }
+}
+
+/// A connection whose interrupt cuts `socket`.
+fn cut_by_interrupt(transport: Box<dyn Transport + Send>, socket: &Arc<Socket>) -> Connect {
+  let socket = Arc::clone(socket);
+  Box::new(move || {
+    Ok(Connection {
+      interrupt: Box::new(move || socket.cut()),
+      greeting: Box::new(move || Ok(transport)),
+    })
+  })
+}
+
+#[test]
+fn cancelling_while_the_scanner_is_locked_and_asked_returns_at_once() {
+  let socket = Arc::new(Socket::default());
+  let (started, exchange_started) = mpsc::channel();
+  let silent = Box::new(SilentScanner {
+    socket: Arc::clone(&socket),
+    started,
+  });
+  let session = ScanSession::over_connectors(
+    vec![
+      made_at_once(breaking_after_three_polls()),
+      cut_by_interrupt(silent, &socket),
+    ],
+    POLL,
+  )
+  .expect("the first connection opens");
+
+  let result = waiting(&session);
+  exchange_started
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the reconnect asks the scanner for its lock");
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
+  );
+  assert!(socket.is_cut(), "cancel shut the connection down");
+}
+
+#[test]
+fn cancelling_an_open_session_leaves_its_connection_for_the_finish() {
+  let socket = Arc::new(Socket::default());
+  let session = ScanSession::over_connectors(
+    vec![cut_by_interrupt(Box::new(FakeScanner::ds80w()), &socket)],
+    POLL,
+  )
+  .expect("the connection opens");
+
+  let result = waiting(&session);
+  thread::sleep(Duration::from_millis(50));
+  session.cancel();
+  let result = result
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the wait returns");
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    !socket.is_cut(),
+    "a connected session is not cut: FIN still releases the scanner"
+  );
+  assert!(session.recording().contains(&hex(b"FIN x0000000")));
+}
+
+#[test]
+fn cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down() {
+  let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
+  let address = listener.local_addr().expect("its address").to_string();
+  // Accepts the connection and never sends the scanner's welcome.
+  let accepted = thread::spawn(move || listener.accept().map(|(stream, _)| stream));
+  let session = ScanSession::new(address);
+  let opening = Arc::clone(&session);
+  let (sender, opened) = mpsc::channel();
+  thread::spawn(move || {
+    let _ = sender.send(opening.open());
+  });
+  let _silent = accepted
+    .join()
+    .expect("the listener thread ends")
+    .expect("the session connects");
+  thread::sleep(Duration::from_millis(100));
+
+  let cancelled_at = Instant::now();
+  session.cancel();
+  let result = opened
+    .recv_timeout(Duration::from_secs(10))
+    .expect("the open returns");
+
+  assert!(
+    matches!(result, Err(ScannerProblem::Cancelled)),
+    "{result:?}"
+  );
+  assert!(
+    cancelled_at.elapsed() < Duration::from_secs(1),
+    "returned {:?} after cancel",
+    cancelled_at.elapsed()
   );
 }
