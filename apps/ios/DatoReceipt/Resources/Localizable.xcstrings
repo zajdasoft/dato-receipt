@@ -171,6 +171,23 @@
         }
       }
     },
+    "describe.saving" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukládám…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving…"
+          }
+        }
+      }
+    },
     "describe.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -239,19 +256,36 @@
         }
       }
     },
-    "detail.delete.message" : {
+    "detail.delete.message %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Smaže se z telefonu i z OneDrive."
+            "value" : "Smaže se z telefonu i ze zvoleného úložiště (%@)."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It will be removed from your phone and from OneDrive."
+            "value" : "It will be removed from your phone and from its storage (%@)."
+          }
+        }
+      }
+    },
+    "detail.delete.phoneOnly" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaže se z telefonu. Soubor v úložišti zůstane, kde je."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It will be removed from your phone. The file in your storage stays where it is."
           }
         }
       }
@@ -392,6 +426,23 @@
         }
       }
     },
+    "done.signedOut.message %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahraju na %@, až se přihlásíš."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I'll upload it to %@ once you sign in."
+          }
+        }
+      }
+    },
     "done.stored.message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -415,13 +466,30 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uloženo.\nPapír můžeš vyhodit."
+            "value" : "Uloženo."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved.\nYou can throw the paper away."
+            "value" : "Saved."
+          }
+        }
+      }
+    },
+    "done.storedTo.title %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uloženo na %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved to %@."
           }
         }
       }
@@ -432,13 +500,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kopie mimo telefon zatím není. Papír si zatím nech."
+            "value" : "Kopie mimo telefon zatím není."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There's no copy off your phone yet. Keep the paper for now."
+            "value" : "There's no copy off your phone yet."
           }
         }
       }
@@ -466,13 +534,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nahraju, až bude signál. Papír si zatím nech."
+            "value" : "Nahraju, až bude signál."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I'll upload it when there's signal. Keep the paper for now."
+            "value" : "I'll upload it when there's signal."
           }
         }
       }
@@ -1748,6 +1816,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uploading…"
+          }
+        }
+      }
+    },
+    "upload.state.waitingForSignIn" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Čeká na přihlášení"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for sign-in"
           }
         }
       }

@@ -14,6 +14,14 @@ extension UploadState {
       LocalizedStringResource("upload.state.unconfirmed")
     }
   }
+
+  /// The label, with "Čeká na přihlášení" for an upload that waits only for a sign-in.
+  func label(waitsForSignIn: Bool) -> LocalizedStringResource {
+    guard waitsForSignIn, self == .uploading || self == .waitingForUpload else {
+      return label
+    }
+    return LocalizedStringResource("upload.state.waitingForSignIn")
+  }
 }
 
 extension RemoteFile {

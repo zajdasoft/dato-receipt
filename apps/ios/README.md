@@ -77,8 +77,10 @@ protocol: identity, capabilities, sign-in, and upload/status/delete on
 capabilities only:
 
 - `needsSignIn`: Přihlásit/Odhlásit in Nastavení; a save while signed out asks first.
-- `confirmsStorage`: only then can Uloženo say "Papír můžeš vyhodit" (R1). The
-  folder on the phone does not have it: it is not a second place.
+- `confirmsStorage`: only then can a receipt show as stored, e.g. "Uloženo na
+  OneDrive" (R1), and only once the provider confirmed this version of the
+  file. The folder on the phone does not have it: it is not a copy off the
+  phone. The app says nothing about the paper.
 - `deletes`: Odstranit and a rename (store the new file, then delete the old
   one) reach the provider.
 
@@ -87,7 +89,10 @@ OneDrive item id) in `RemoteFile`, so a receipt stays with the provider it was
 saved to after the user switches. The offline queue is the history: every
 receipt not yet confirmed is asked about again while the list or Uloženo
 shows, and uploaded again from the phone's PDF when its provider does not
-have it.
+have it, or may still hold an earlier version at the same path. Waiting for a
+sign-in reads differently from waiting for a connection, and offers
+Přihlásit. Odstranit takes the receipt off the phone at once; remote deletes
+that cannot run yet wait in `remote-deletes.json` and run once they can.
 
 A new provider (iCloud Drive, Google Drive, Dropbox, WebDAV) is a new type
 conforming to `StorageProvider` that passes `StorageProviderContract`

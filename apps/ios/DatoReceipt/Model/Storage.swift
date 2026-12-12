@@ -17,8 +17,8 @@ struct StorageCapabilities: OptionSet, Hashable, Sendable {
 
   /// The user signs in before anything can be stored (OneDrive, Google Drive, Dropbox, WebDAV).
   static let needsSignIn = StorageCapabilities(rawValue: 1 << 0)
-  /// A stored file is confirmed off the phone, so the paper may go (R1).
-  /// Without it the user always keeps the paper.
+  /// A stored file is confirmed off the phone, so the receipt may show as
+  /// stored (R1). Without it a receipt is never shown as stored.
   static let confirmsStorage = StorageCapabilities(rawValue: 1 << 1)
   /// Files can be deleted. A rename stores the new file and deletes the old
   /// one, so without this the old file stays.
