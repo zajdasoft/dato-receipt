@@ -345,7 +345,7 @@ final class ReceiptLibrary {
     in providerId: StorageProviderID,
     excluding id: Receipt.ID?
   ) -> RemoteFile {
-    let folder = fileNaming.folder(for: createdAt)
+    let folder = fileNaming.folder(for: createdAt, template: storage.folderTemplate(for: providerId))
     let takenNames = (store.receipts
       .flatMap { $0.id == id ? $0.supersededRemoteFiles : [$0.remoteFile] + $0.supersededRemoteFiles }
       + store.pendingRemoteDeletes)

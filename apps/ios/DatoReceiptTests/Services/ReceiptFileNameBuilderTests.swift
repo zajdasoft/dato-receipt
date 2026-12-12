@@ -92,7 +92,7 @@ final class ReceiptFileNameBuilderTests: XCTestCase {
   }
 
   func testTheFolderIsReceiptsYearMonth() {
-    XCTAssertEqual(builder.folder(for: evening), ["Účtenky", "2026", "12"])
-    XCTAssertEqual(builder.folder(for: TestData.date(2027, 1, 2)), ["Účtenky", "2027", "01"])
+    XCTAssertEqual(builder.folder(for: evening, template: .standard), ["Účtenky", "2026", "12"])
+    XCTAssertEqual(builder.folder(for: TestData.date(2027, 1, 2), template: .standard), ["Účtenky", "2027", "01"])
   }
 }

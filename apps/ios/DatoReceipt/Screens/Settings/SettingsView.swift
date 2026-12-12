@@ -4,7 +4,8 @@ import SwiftUI
 /// Screen 7 · Nastavení (`docs/ui/mobile/Settings.dc.html`). Rows without
 /// behaviour in this build (another scanner) are left out; the scanner
 /// address and Diagnostika skeneru are added for the DS-80W (#14), Úložiště
-/// replaces the OneDrive folder (#16).
+/// replaces the OneDrive folder (#16) and becomes a single choice with a
+/// folder template; the address is found automatically unless typed (#21).
 struct SettingsView: View {
   @State private var viewModel: SettingsViewModel
 
@@ -55,8 +56,8 @@ struct SettingsView: View {
           )
         }
         CardDivider()
-        ListRow(title: Text("settings.scanner.address"), subtitle: Text("settings.scanner.addressHint")) {
-          TextField(text: $viewModel.addressDraft, prompt: Text(verbatim: "192.168.223.1")) {
+        ListRow(title: Text("settings.scanner.address"), subtitle: Text(viewModel.addressHint)) {
+          TextField(text: $viewModel.addressDraft, prompt: Text("settings.scanner.automatic")) {
             Text("settings.scanner.address")
           }
           .font(Typography.body)
@@ -100,6 +101,9 @@ struct SettingsView: View {
         onSignIn: viewModel.storageChoice.signIn,
         onSignOut: viewModel.storageChoice.signOut
       )
+      if viewModel.storageChoice.hasActiveStorage {
+        folderTemplate
+      }
       if let location = viewModel.storageChoice.activeLocation {
         Text(location)
           .font(Typography.caption)
@@ -107,6 +111,42 @@ struct SettingsView: View {
           .accessibilityIdentifier(AccessibilityIdentifier.Storage.location)
       }
     }
+  }
+
+  private var folderTemplate: some View {
+    @Bindable var storageChoice = viewModel.storageChoice
+    return VStack(alignment: .leading, spacing: Spacing.hairline) {
+      Text("settings.storage.template")
+        .font(Typography.rowTitle)
+        .foregroundStyle(Theme.ink)
+      TextField(text: $storageChoice.templateDraft, prompt: Text(verbatim: FolderTemplate.standard.text)) {
+        Text("settings.storage.template")
+      }
+      .font(Typography.body)
+      .textInputAutocapitalization(.never)
+      .autocorrectionDisabled()
+      .submitLabel(.done)
+      .onSubmit {
+        storageChoice.saveTemplate()
+      }
+      .onDisappear {
+        storageChoice.saveTemplate()
+      }
+      .accessibilityIdentifier(AccessibilityIdentifier.Settings.folderTemplate)
+      if let problem = storageChoice.templateProblem {
+        Text(problem.message)
+          .font(Typography.supporting)
+          .foregroundStyle(Theme.attention)
+          .accessibilityIdentifier(AccessibilityIdentifier.Settings.folderTemplateProblem)
+      } else {
+        Text("settings.storage.template.hint")
+          .font(Typography.caption)
+          .foregroundStyle(Theme.tertiaryText)
+      }
+    }
+    .padding(Spacing.medium)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .card()
   }
 
   private var scannerTitle: Text {

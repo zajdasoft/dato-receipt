@@ -74,6 +74,8 @@ final class ReceiptsViewModelTests: XCTestCase {
     refresh.cancel()
 
     XCTAssertGreaterThanOrEqual(subject.scanner.connectionChecks, 1)
+    XCTAssertEqual(subject.scanner.searches.first, .full)
+    XCTAssertTrue(subject.scanner.searches.dropFirst().allSatisfy { $0 == .periodic })
   }
 
   func testScanningOpensTheScanScreen() {

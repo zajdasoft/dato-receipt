@@ -66,6 +66,20 @@ final class LocalizationTests: XCTestCase {
     }
   }
 
+  /// #21 review fixes, acceptance 6: the scanner is on the phone's Wi-Fi or on its own, never on the iPhone's hotspot.
+  func testNoTextMentionsTheHotspot() {
+    for language in ["cs", "en"] {
+      let infoPlist = LocalizationCatalog.entries(language: language, table: "InfoPlist")
+      XCTAssertNotNil(infoPlist["NSLocalNetworkUsageDescription"], language)
+      let texts = LocalizationCatalog.entries(language: language).merging(infoPlist) { current, _ in current }
+      for (key, value) in texts {
+        XCTAssertFalse(String(describing: value).lowercased().contains("hotspot"), "\(language) \(key): \(value)")
+      }
+    }
+    let development = Bundle.main.object(forInfoDictionaryKey: "NSLocalNetworkUsageDescription") as? String
+    XCTAssertFalse(development?.lowercased().contains("hotspot") ?? true, development ?? "missing")
+  }
+
   func testNoTextSaysError() {
     for language in ["cs", "en"] {
       for (key, value) in LocalizationCatalog.entries(language: language) {

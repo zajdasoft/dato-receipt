@@ -97,6 +97,12 @@ struct DetailView: View {
           UploadStateBadge(state: uploadState, waitsForSignIn: viewModel.waitsForSignIn)
         }
       }
+      if let location = viewModel.location {
+        Text(location)
+          .font(Typography.caption)
+          .foregroundStyle(Theme.tertiaryText)
+          .accessibilityIdentifier(AccessibilityIdentifier.Detail.location)
+      }
       if viewModel.waitsForSignIn {
         Button {
           Task { await viewModel.signIn() }

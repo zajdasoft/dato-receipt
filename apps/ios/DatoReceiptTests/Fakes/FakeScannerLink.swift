@@ -9,6 +9,8 @@ final class FakeScannerLink: ScannerLink, @unchecked Sendable {
   private var _sessions: [FakeScannerLinkSession] = []
   private var _probedAddresses: [String] = []
   private var _probeGate: DispatchSemaphore?
+  private var _answering: Set<String>?
+  private var _probeTimeouts: [Duration] = []
   /// "probe started", "probe ended" and each session's "open", in order.
   let events = FakeEventLog()
 
@@ -37,13 +39,29 @@ final class FakeScannerLink: ScannerLink, @unchecked Sendable {
     lock.withLock { _probedAddresses }
   }
 
+  /// When set, only these addresses answer; otherwise `reachable` decides for every address.
+  var answering: Set<String>? {
+    get { lock.withLock { _answering } }
+    set { lock.withLock { _answering = newValue } }
+  }
+
+  /// The timeout of every check, in the order they ended.
+  var probeTimeouts: [Duration] {
+    lock.withLock { _probeTimeouts }
+  }
+
   func isReachable(address: String) -> Bool {
+    isReachable(address: address, timeout: .seconds(2))
+  }
+
+  func isReachable(address: String, timeout: Duration) -> Bool {
     events.append("probe started")
     probeGate?.wait()
     events.append("probe ended")
     return lock.withLock {
       _probedAddresses.append(address)
-      return _reachable
+      _probeTimeouts.append(timeout)
+      return _answering.map { $0.contains(address) } ?? _reachable
     }
   }
 

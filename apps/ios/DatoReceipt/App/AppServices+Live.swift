@@ -45,13 +45,15 @@ extension AppServices {
     )
   }
 
-  /// The DS-80W through the Rust protocol; its diagnostics live in Caches,
+  /// The DS-80W through the Rust protocol, found on the phone's networks; its diagnostics live in Caches,
   /// scanned images in the temporary folder like the camera's.
   private static func scanner(appVersion: String) -> NetworkScanner {
     let fileManager = FileManager.default
     let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fileManager.temporaryDirectory
+    let link = BridgeScannerLink()
     return NetworkScanner(
-      link: BridgeScannerLink(),
+      link: link,
+      discovery: NetworkScannerDiscovery(link: link, interfaces: SystemNetworkInterfaces()),
       settings: .standard,
       diagnosticsFolder: caches.appendingPathComponent("ScannerDiagnostics", isDirectory: true),
       capturesFolder: fileManager.temporaryDirectory.appendingPathComponent("Captures", isDirectory: true),

@@ -6,6 +6,8 @@ import Foundation
 protocol ScannerLink: Sendable {
   /// Whether something accepts a connection at the scanner's address.
   func isReachable(address: String) -> Bool
+  /// The same within `timeout`, for searching many addresses quickly.
+  func isReachable(address: String, timeout: Duration) -> Bool
   /// A new session with the scanner at `address`; nothing is sent until `open`.
   func session(address: String) -> any ScannerLinkSession
 }

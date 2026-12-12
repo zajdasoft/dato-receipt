@@ -12,15 +12,15 @@ enum LocalizationCatalog {
     return value == missing ? nil : value
   }
 
-  /// Every compiled entry of `language`: plain strings and plural rules, keyed by catalog key.
-  static func entries(language: String) -> [String: Any] {
+  /// Every compiled entry of `language` in `table`: plain strings and plural rules, keyed by catalog key.
+  static func entries(language: String, table: String = "Localizable") -> [String: Any] {
     guard let bundle = bundle(for: language) else {
       return [:]
     }
     var entries: [String: Any] = [:]
     for fileExtension in ["strings", "stringsdict"] {
       guard
-        let url = bundle.url(forResource: "Localizable", withExtension: fileExtension),
+        let url = bundle.url(forResource: table, withExtension: fileExtension),
         let dictionary = NSDictionary(contentsOf: url) as? [String: Any]
       else {
         continue
