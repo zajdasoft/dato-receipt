@@ -120,7 +120,7 @@ final class LocalFolderProviderTests: XCTestCase {
     XCTAssertEqual(result.outcome, .stored)
   }
 
-  /// R1: a folder on the same phone is not a second place, so it never lets the paper go.
+  /// R1: a folder on the same phone is not a copy off the phone, so it is never reported stored.
   func testItDoesNotClaimACopyOffThePhone() {
     let provider = LocalFolderProvider(root: URL(fileURLWithPath: "/tmp"))
 

@@ -16,8 +16,8 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     XCTAssertEqual(fixture.library.receipt(id: saved.receipt.id)?.remoteFile.reference, "item-7")
   }
 
-  /// R1 by capability: a provider that cannot confirm a copy off the phone never lets the paper go.
-  func testAProviderThatCannotConfirmNeverLetsThePaperGo() async throws {
+  /// R1 by capability: a provider that cannot confirm a copy off the phone never reports it stored.
+  func testAProviderThatCannotConfirmNeverReportsStored() async throws {
     let fixture = LibraryFixture()
     fixture.provider.capabilities = [.deletes]
     fixture.provider.uploadOutcome = .stored
@@ -94,6 +94,8 @@ final class ReceiptLibraryStorageTests: XCTestCase {
 
     XCTAssertEqual(decoded, receipt)
     XCTAssertNil(decoded.remoteFile.reference)
+    XCTAssertNil(decoded.remoteMayHoldOlderVersion)
+    XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("remoteMayHoldOlderVersion"))
   }
 
   func testAProviderThatCannotDeleteIsNotAskedTo() async throws {
@@ -140,6 +142,78 @@ final class ReceiptLibraryStorageTests: XCTestCase {
     let receipt = try XCTUnwrap(library.receipt(id: saved.receipt.id))
     XCTAssertEqual(receipt.uploadState, .uploaded)
     XCTAssertNotNil(cloud.files["Účtenky/2026/12/2026-12-05_18-21_Kancelarske_potreby.pdf"])
+  }
+
+  /// Acceptance 8 over OneDrive: a correction that keeps the file name
+  /// ("Káva" → "Kava") and could not upload is never taken as stored because
+  /// Graph still has the previous PDF at that path.
+  func testACorrectionKeepingTheNameIsNotStoredOnOneDriveWhileTheOldFileIsThere() async throws {
+    let cloud = FakeMicrosoftCloud()
+    let signIn = MicrosoftSignIn(
+      configuration: OneDriveConfiguration(clientId: "client-1", tenant: "common", redirectURI: "msauth.com.zajdasoft.dato.receipt://auth"),
+      transport: cloud,
+      tokenStore: FakeTokenStore(),
+      webSignIn: FakeWebSignIn()
+    )
+    let oneDrive = OneDriveProvider(signIn: signIn, transport: cloud)
+    try await oneDrive.signIn()
+    let library = ReceiptLibrary(
+      store: FakeReceiptStore(),
+      pdfComposer: FakePDFComposer(),
+      storage: StorageProviderRegistry(providers: [oneDrive], defaults: nil, initial: .oneDrive),
+      fileNaming: TestData.fileNaming
+    )
+    let saved = try await library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
+    let path = "Účtenky/2026/12/2026-12-05_18-21_Kava.pdf"
+    XCTAssertEqual(cloud.files[path]?.data, Data("Káva".utf8))
+
+    cloud.online = false
+    let corrected = try await library.updateDescription(of: saved.receipt.id, to: "Kava")
+    XCTAssertEqual(corrected.receipt.remoteFile.name, saved.receipt.remoteFile.name)
+    XCTAssertEqual(corrected.outcome, .pending)
+
+    cloud.online = true
+    cloud.nextUploadStatus = 423
+    await library.refreshUploads()
+    XCTAssertEqual(library.receipt(id: saved.receipt.id)?.uploadState, .waitingForUpload)
+    XCTAssertEqual(cloud.files[path]?.data, Data("Káva".utf8))
+
+    await library.refreshUploads()
+    XCTAssertEqual(library.receipt(id: saved.receipt.id)?.uploadState, .uploaded)
+    XCTAssertEqual(cloud.files[path]?.data, Data("Kava".utf8))
+  }
+
+  /// Acceptance 10 over OneDrive: signed out, Odstranit removes the receipt from
+  /// the phone; the file goes from OneDrive after the next sign-in.
+  func testASignedOutDeleteRemovesTheOneDriveFileAfterSigningIn() async throws {
+    let cloud = FakeMicrosoftCloud()
+    let signIn = MicrosoftSignIn(
+      configuration: OneDriveConfiguration(clientId: "client-1", tenant: "common", redirectURI: "msauth.com.zajdasoft.dato.receipt://auth"),
+      transport: cloud,
+      tokenStore: FakeTokenStore(),
+      webSignIn: FakeWebSignIn()
+    )
+    let oneDrive = OneDriveProvider(signIn: signIn, transport: cloud)
+    try await oneDrive.signIn()
+    let store = FakeReceiptStore()
+    let library = ReceiptLibrary(
+      store: store,
+      pdfComposer: FakePDFComposer(),
+      storage: StorageProviderRegistry(providers: [oneDrive], defaults: nil, initial: .oneDrive),
+      fileNaming: TestData.fileNaming
+    )
+    let saved = try await library.addReceipt(page: TestData.scan(), purchaseDescription: "Káva")
+    await oneDrive.signOut()
+
+    try await library.delete(id: saved.receipt.id)
+    XCTAssertTrue(library.receipts.isEmpty)
+    XCTAssertEqual(cloud.files.count, 1)
+
+    try await oneDrive.signIn()
+    await library.refreshUploads()
+
+    XCTAssertTrue(cloud.files.isEmpty)
+    XCTAssertTrue(store.pendingRemoteDeletes.isEmpty)
   }
 
   /// Acceptance 2 over OneDrive: Opravit popis stores the new name before the old one goes.

@@ -58,7 +58,7 @@ final class ScreenWalkUITests: UITestCase {
     chooseOneDrive.tap()
 
     let title = waitFor(app.staticTexts[AccessibilityIdentifier.Done.title])
-    XCTAssertTrue(title.label.contains("Papír můžeš vyhodit"), title.label)
+    XCTAssertTrue(title.label.contains("Uloženo na OneDrive"), title.label)
     captureScreenshot(of: app, named: "05-ulozeno" + suffix, appearance: appearance)
     app.buttons[AccessibilityIdentifier.Done.backToReceipts].tap()
 
