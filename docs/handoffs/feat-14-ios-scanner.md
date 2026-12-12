@@ -53,7 +53,7 @@ Scope added to issue #14 ("Change approved by the operator (2026-12-12)"); findi
 
 Round 2 of the review (§ Review (2026-12-12, round 2)) passed clean with S7 and nits. Under the operator's "udělejeme postupně A i B - ať to máme čisté..." they are fixed here rather than ticketed. Tests first.
 
-- [ ] S7a: Zrušit interrupts a `connect_scanner` already in progress (`crates/scanner-ffi/src/session.rs` ~231) — test with a fake whose connect blocks — **stopped 2026-12-12**, needs more than shutting down the socket; see Questions
+- [x] S7a: Zrušit interrupts a `connect_scanner` already in progress (`crates/scanner-ffi/src/session.rs` ~231) — test with a fake whose connect blocks — ~~**stopped 2026-12-12**, needs more than shutting down the socket; see Questions~~ — answered (B) in Questions, done `067b6a5`
 - [x] S7b: FIN on drop is a single best-effort attempt, not BusyRetry (`crates/scanner-escl2/src/session.rs` ~349-355) — test — `d214f5b`
 - [x] S7c: a connection lost during `scan()` or after the last reconnect is abandoned, so `finish()` does not send FIN to a dead connection (`crates/scanner-ffi/src/session.rs` ~218, ~236, ~260-263) — fake with a timeout — `e40e0d4`
 - [x] Nits: commit log hash for `7a3911d`; strike the stale paragraphs (former lines 108, 140-142); PR body `## What changed` up to date (`abandon`, BUSY wait decided) — this commit; PR body edited 2026-12-12
@@ -116,7 +116,10 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Review 
 - `d214f5b` fix(scanner-escl2): FIN on drop is one best-effort attempt, without busy retries
 - `e40e0d4` fix(scanner-ffi): a connection lost during the scan or after the last reconnect gets no FIN
 - `7b2ae05` chore(handoff): #14 round-2 fixes, S7a stopped, CI pending
-- chore(handoff): #14 round-2 CI green (this commit)
+- `8b07708` chore(handoff): #14 round-2 CI green
+- `07f8ce2` chore(handoff): #14 S7a answered
+- `067b6a5` fix(scanner-ffi): cancel interrupts a connect in progress (helper-thread connect, socket shutdown while greeting)
+- chore(handoff): #14 S7a done, CI pending (this commit)
 
 UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`, `d8c3599` — see § UAT.
 
@@ -162,7 +165,17 @@ UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`
 
 - **S7b** (`d214f5b`): `Drop` sends FIN through `command_once`, one attempt without `BusyRetry`. RED observed: `a_dropped_scanner_tries_its_finish_once_even_when_busy` counted 4 FINs (1 + 3 retries) before the change and 1 after. `close` keeps `BusyRetry` and the existing drop tests stay green.
 - **S7c** (`e40e0d4`): `abandon_if_lost` in the bridge gives up the session when `scan()` or the end of `wait_for_paper` (after the last reconnect) reports `ConnectionLost`, so `finish()` sends no FIN to a dead connection. RED observed: `a_connection_lost_during_the_scan_gets_no_finish` and `a_connection_lost_after_the_last_reconnect_gets_no_finish` each counted 1 FIN before the change and 0 after. `TimedOutConnection` gained a `dead_read` field: the earlier tests keep 2 s and the new ones use 20 ms.
-- **S7a**: stopped, see Questions.
+- ~~**S7a**: stopped, see Questions.~~ — answered (B) 2026-12-12, done in `067b6a5`:
+  - **Seam.** `Connect` makes one connection and returns a `Connection { interrupt, greeting }`. `Connection::ready(transport)` wraps a fake. The session's source is now a queue of connectors (`ScanSession::over_connectors`). `over`/`over_connections` wrap their transports, so every earlier test is unchanged.
+  - **Phase 1.** `connection()` runs the connect on a `scanner-connect` helper thread and waits on a channel, checking the cancel flag every poll interval. On cancel it returns `Cancelled`, and the helper thread ends on its own within the 5 s connect timeout, dropping its socket. No new dependency.
+  - **Phase 2.** The connection's interrupt is armed only while `greet` runs: the welcome and frame lock (`NetworkTransport::open`), the ESC/I-2 lock, INFO, CAPA and the parameter check. `cancel` calls it. For the network it is `shutdown(Both)` on a `try_clone` of the stream. A cancel that arrives before the arming cuts at once. After a greeting fails, a cancelled session reports `Cancelled`.
+  - **Not armed afterwards.** A cancel while waiting for paper still ends between polls and `finish` still sends FIN over the live connection. `cancelling_an_open_session_leaves_its_connection_for_the_finish` checks this.
+  - **Tests**, all in `scanner-ffi/tests/session.rs`. RED was first a compile failure: the seam did not exist.
+    - `cancelling_while_the_scanner_is_being_connected_returns_at_once`: the connect hangs 5 s; cancel returns in under 1 s.
+    - `cancelling_while_the_scanner_is_locked_and_asked_returns_at_once`: a silent fake whose reads block until its socket is cut. It checks that cancel cut it.
+    - `cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down`: a real localhost listener that never sends the welcome. With the shutdown disabled it failed after 10 s; with it, it passes. It binds a port, so in the sandbox it fails like the two reachability tests; outside the sandbox it passes.
+  - **Swift** needs no change: `NetworkScanner` already treats `Cancelled` from `open` as a cancelled scan.
+- Verified locally on `067b6a5`: fmt, clippy -D warnings, `cargo test --workspace` 155 passed (the three tests that bind a port were rerun outside the sandbox).
 - Verified locally on `7b2ae05`: fmt, clippy -D warnings, `cargo test --workspace` 151 passed. The two reachability tests were rerun outside the sandbox.
 
 ## Notes back to analysis
