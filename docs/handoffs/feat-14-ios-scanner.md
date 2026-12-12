@@ -53,10 +53,10 @@ Scope added to issue #14 ("Change approved by the operator (2026-12-12)"); findi
 
 Round 2 of the review (§ Review (2026-12-12, round 2)) passed clean with S7 and nits. Under the operator's "udělejeme postupně A i B - ať to máme čisté..." they are fixed here rather than ticketed. Tests first.
 
-- [ ] S7a: Zrušit interrupts a `connect_scanner` already in progress (`crates/scanner-ffi/src/session.rs` ~231) — test with a fake whose connect blocks
-- [ ] S7b: FIN on drop is a single best-effort attempt, not BusyRetry (`crates/scanner-escl2/src/session.rs` ~349-355) — test
-- [ ] S7c: a connection lost during `scan()` or after the last reconnect is abandoned, so `finish()` does not send FIN to a dead connection (`crates/scanner-ffi/src/session.rs` ~218, ~236, ~260-263) — fake with a timeout
-- [ ] Nits: commit log hash for `7a3911d`; strike the stale paragraphs (former lines 108, 140-142); PR body `## What changed` up to date (`abandon`, BUSY wait decided)
+- [ ] S7a: Zrušit interrupts a `connect_scanner` already in progress (`crates/scanner-ffi/src/session.rs` ~231) — test with a fake whose connect blocks — **stopped 2026-12-12**, needs more than shutting down the socket; see Questions
+- [x] S7b: FIN on drop is a single best-effort attempt, not BusyRetry (`crates/scanner-escl2/src/session.rs` ~349-355) — test — `d214f5b`
+- [x] S7c: a connection lost during `scan()` or after the last reconnect is abandoned, so `finish()` does not send FIN to a dead connection (`crates/scanner-ffi/src/session.rs` ~218, ~236, ~260-263) — fake with a timeout — `e40e0d4`
+- [x] Nits: commit log hash for `7a3911d`; strike the stale paragraphs (former lines 108, 140-142); PR body `## What changed` up to date (`abandon`, BUSY wait decided) — this commit; PR body edited 2026-12-12
 - [ ] CI green
 
 ## Resolution (2026-12-12)
@@ -70,6 +70,13 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Review 
 - Q (2026-12-06): The implementer canon asks for a user checkpoint after the failing integration tests. Under the time box (demo 2026-12-07) and the launching instruction to carry on to a green CI, the implementer continued without stopping; the tests are `crates/scanner-ffi/tests/session.rs` (`859785f`) for review after the fact.
 - Q (2026-12-06): iOS RED could not be observed locally (no Xcode on Linux); the Swift tests and the code they test landed together in `4817483` and run first on the macOS CI.
 - Q (2026-12-12): Removing `ScannerConnection.notYetSupported` (approved scope) deletes four tests whose only subject was that case; they cannot compile without it: `DetailViewModelTests.testWithoutAScannerTheReceiptIsPhotographedAgain`, `DoneViewModelTests.testWithoutAScannerTheNextReceiptIsAPhoto`, `ReceiptsViewModelTests.testWhileTheScannerIsNotSupportedScanIsDisabledAndSaysComingSoon`, `SettingsViewModelTests.testAScannerNotYetSupportedSaysComingSoon`. With the case went the dead photo fallback on Detail and Done ("Vyfotit znovu"/"Vyfotit další", their `camera`, `scanner` and `photoFailed`), `ReceiptsViewModel.canScan` and four strings. The approved UI (`docs/ui/mobile/`) shows Vyfotit only on the list, which stays. No other test was deleted.
+- Q (2026-12-12, round 2): **S7a stopped** on the launching rule ("if it needs anything beyond closing/shutting down the socket from the cancel path, stop and report"). `connect_scanner` has two phases:
+  1. **The TCP connect itself** (`TcpStream::connect_timeout`, up to 5 s). It has no socket the cancel path could shut down until it returns, so shutting down the socket cannot interrupt it. Interrupting it needs one of these:
+     - a non-blocking connect polled against the cancel flag (a new dependency such as `socket2`, or platform calls);
+     - running the connect on a helper thread that `wait_for_paper` stops waiting for on cancel, leaving the thread to finish on its own.
+  2. **Lock, INFO and CAPA** (replies up to 30 s each). This phase can be interrupted by shutting down the socket: keep a `try_clone` of the `TcpStream` in the session, and let `cancel` call `shutdown(Both)`, so the blocked read fails at once. Testing it needs a seam the fakes don't have yet, such as a "connection" whose interrupt handle `cancel` can reach. This adds plumbing to `Source`/`Transport`.
+
+  Choice for the design session: (A) phase 2 only, by shutdown, with phase 1 still up to 5 s uninterruptible; (B) both phases, with one of the phase-1 mechanisms above; (C) leave it and ticket it. Nothing for S7a is built.
 - Q (2026-12-12): S4 changes one existing assertion: `scanner_reports_keep_their_kind` now expects `SessionError::Busy` → `ScannerProblem::StillBusy` (was `Busy`). That is the approved change; `LockRefused`/`Refused` still map to `Busy`.
 
 ## Commit log
@@ -102,7 +109,12 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Review 
 - `6e53b47` fix(ios): the unit-test host runs on the sample services, so no test probes the network
 - `28234d9` refactor(ios): remove the dead ScannerConnection.notYetSupported and its photo fallback
 - `0197f31` chore(handoff): #14 review fixes done, CI pending
-- chore(handoff): #14 review fixes CI green (this commit)
+- `7a3911d` chore(handoff): #14 review fixes CI green
+- `8a43ab2` chore(handoff): reviewer findings #14 (round 2)
+- `8836c40` chore(handoff): #14 round-2 findings to fix
+- `d214f5b` fix(scanner-escl2): FIN on drop is one best-effort attempt, without busy retries
+- `e40e0d4` fix(scanner-ffi): a connection lost during the scan or after the last reconnect gets no FIN
+- chore(handoff): #14 round-2 fixes, S7a stopped, CI pending (this commit)
 
 UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`, `d8c3599` — see § UAT.
 
@@ -115,7 +127,7 @@ UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`
   - Every other command answered BUSY is sent again up to `BusyRetry` (10 × 500 ms) before `SessionError::Busy` (#14). This changes #23's "BUSY on any other command stays fatal": `scan-cli` over USB now also retries INFO/CAPA/PARA/TRDT/FIN for about 5 s. No test pinned the old behaviour.
   - `Scanner` holds `Option<T>`; `Drop` sends FIN best-effort when not cleanly closed (#23 F1). That FIN goes through `BusyRetry`, so a drop can block up to about 5 s on a busy scanner; in the bridge's reconnect path the old session's drop sends FIN over the broken connection first (fails at once on a real broken pipe).
 - **Not unified (operator's call):** `scanner-ffi`'s `ScanSession::wait_for_paper` keeps its own cancellable loop and waits through `Busy` with no 15 s bound, as #14 designed; it does not use `Scanner::wait_for_paper`. Whether the app should get the bound too is open.
-- ~~**Fake:** two STAT-busy knobs stay~~ — superseded 2026-12-12 (`66dec1e`): one knob, `with_busy("STAT", n)`; see § Review fixes notes. **Fake:** two STAT-busy knobs stay — `with_busy_polls(n)` (#23, before the empty polls, reply `#nrdBUSY`) and `with_busy("STAT", n)` (#14, after the empty polls). `with_status_in_data()` (#23) answers STAT in the ES-50 shape (tokens only in the data block); the default stays the recorded DS-80W shape. Merging the two busy knobs is a cleanup candidate.
+- ~~**Fake:** two STAT-busy knobs stay — `with_busy_polls(n)` (#23, before the empty polls, reply `#nrdBUSY`) and `with_busy("STAT", n)` (#14, after the empty polls). Merging the two busy knobs is a cleanup candidate.~~ — superseded 2026-12-12 (`66dec1e`): one knob, `with_busy("STAT", n)`; see § Review fixes notes. Still current: `with_status_in_data()` (#23) answers STAT in the ES-50 shape (tokens only in the data block); the default stays the recorded DS-80W shape.
 - **Tests covering it** (all kept from both sides, all green): `session.rs` unit tests `wait_for_paper_retries_through_a_transient_busy`, `wait_for_paper_gives_up_after_a_persistent_busy`, `a_dropped_scanner_sends_a_finish`, `a_closed_scanner_sends_exactly_one_finish`; `tests/scan.rs` `a_scan_the_scanner_is_briefly_busy_for_is_sent_again`, `a_scanner_that_stays_busy_is_reported_busy`, `waits_for_paper_when_the_status_comes_in_the_data_block` and the STAT-busy wait test; `tests/ds80w_wifi.rs` `the_real_busy_status_while_paper_is_pulled_in_means_ask_again`, `the_real_busy_status_reads_as_busy_not_as_a_problem`; `tests/usb.rs`; `tests/network.rs`; `scanner-ffi/tests/session.rs` `a_scanner_busy_pulling_in_the_paper_is_asked_again`.
 - **`Cargo.lock`** regenerated by cargo from main's lock (all of main's versions kept), the bridge's versions pinned back with `cargo update --precise`; only `serde`/`serde_core`/`serde_derive` moved 1.0.229 → 1.0.230 because 1.0.229 is yanked.
 - Verified locally: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` — green. iOS is built by CI.
@@ -144,12 +156,18 @@ UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`
 - Swift RED is CI-only, as before (no Xcode run in this session).
 - Verified locally: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` 148 passed (the two reachability tests rerun outside the sandbox, which blocks local listeners).
 
+## Round-2 fixes notes (implementer, 2026-12-12)
+
+- **S7b** (`d214f5b`): `Drop` sends FIN through `command_once`, one attempt without `BusyRetry`. RED observed: `a_dropped_scanner_tries_its_finish_once_even_when_busy` counted 4 FINs (1 + 3 retries) before the change and 1 after. `close` keeps `BusyRetry` and the existing drop tests stay green.
+- **S7c** (`e40e0d4`): `abandon_if_lost` in the bridge gives up the session when `scan()` or the end of `wait_for_paper` (after the last reconnect) reports `ConnectionLost`, so `finish()` sends no FIN to a dead connection. RED observed: `a_connection_lost_during_the_scan_gets_no_finish` and `a_connection_lost_after_the_last_reconnect_gets_no_finish` each counted 1 FIN before the change and 0 after. `TimedOutConnection` gained a `dead_read` field: the earlier tests keep 2 s and the new ones use 20 ms.
+- **S7a**: stopped, see Questions.
+
 ## Notes back to analysis
 
 - **First hardware contact.** Neither `scanner-escl2` nor the bridge has met a real DS-80W yet; the diagnostics file is the instrument for the demo. Hypotheses to check first if a scan fails: the double lock (frame-level `LOCK` in `NetworkTransport::open` and ESC/I-2 `1C 58` in `Scanner::open`, both from #2), the reachability probe (TCP connect then immediate close, every 5 s on the list and in Nastavení; skipped while a scan session is open) disturbing the scanner, and the 30 s reply timeout on a long receipt.
-- ~~**Unit-test host probes the network.**~~ — resolved 2026-12-12 (`6e53b47`). **Unit-test host probes the network.** The unit tests run hosted in the live app, whose list screen probes `192.168.223.1` every 5 s from the simulator (fails quietly). The tests themselves use fakes only; worth a launch argument later.
-- ~~**`scanner_address` is duplicated**~~ — resolved 2026-12-12 (`44ed1b3`). **`scanner_address` is duplicated** in `crates/scanner-ffi/src/address.rs` and `apps/scan-cli/src/lib.rs`; candidate to move into `scanner-escl2::network` (separate ticket).
-- ~~**`ScannerConnection.notYetSupported`** stays~~ — resolved 2026-12-12 (`28234d9`). **`ScannerConnection.notYetSupported`** stays (Done/Detail branch on it) but no live scanner sets it now; candidate for removal.
+- ~~**Unit-test host probes the network.** The unit tests run hosted in the live app, whose list screen probes `192.168.223.1` every 5 s from the simulator (fails quietly). The tests themselves use fakes only; worth a launch argument later.~~ — resolved 2026-12-12 (`6e53b47`).
+- ~~**`scanner_address` is duplicated** in `crates/scanner-ffi/src/address.rs` and `apps/scan-cli/src/lib.rs`; candidate to move into `scanner-escl2::network` (separate ticket).~~ — resolved 2026-12-12 (`44ed1b3`).
+- ~~**`ScannerConnection.notYetSupported`** stays (Done/Detail branch on it) but no live scanner sets it now; candidate for removal.~~ — resolved 2026-12-12 (`28234d9`).
 - **Recording format:** image reads are replaced by `< (N image bytes left out)`, which `parse_recording` cannot replay; fine for diagnostics, a replay fixture would need the image bytes substituted instead.
 - **Checkpoint skipped** after the failing integration tests (see Questions) because of the time box.
 
