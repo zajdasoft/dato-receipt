@@ -267,9 +267,12 @@ impl<T: Transport> Scanner<T> {
   }
 
   /// Tells the scanner the session is finished and hands back the transport.
+  /// `Finish` is sent once: when it fails, the transport is dropped without
+  /// a second `Finish`.
   pub fn close(mut self) -> Result<T, SessionError> {
-    self.command(Command::Finish, None)?;
-    self.transport.take().ok_or_else(disconnected)
+    let finished = self.command(Command::Finish, None);
+    let transport = self.transport.take().ok_or_else(disconnected)?;
+    finished.map(|_| transport)
   }
 
   fn request_tokens(
@@ -494,6 +497,41 @@ mod tests {
       finish_requests(&text),
       1,
       "a clean close sends one FIN and the later drop adds none"
+    );
+  }
+
+  /// The fake DS-80W behind a connection that fails every `FIN`, counting them.
+  struct FailingFinish {
+    scanner: FakeScanner,
+    finishes: std::rc::Rc<std::cell::Cell<usize>>,
+  }
+
+  impl Transport for FailingFinish {
+    fn exchange(&mut self, request: &[u8], reply_length: usize) -> Result<Vec<u8>, TransportError> {
+      if request == encode_request(Command::Finish, 0) {
+        self.finishes.set(self.finishes.get() + 1);
+        return Err(TransportError::Io(std::io::ErrorKind::TimedOut.into()));
+      }
+      self.scanner.exchange(request, reply_length)
+    }
+  }
+
+  #[test]
+  fn a_failed_close_sends_exactly_one_finish() {
+    let finishes = std::rc::Rc::new(std::cell::Cell::new(0));
+    let scanner = Scanner::open(FailingFinish {
+      scanner: FakeScanner::ds80w(),
+      finishes: std::rc::Rc::clone(&finishes),
+    })
+    .expect("opens");
+
+    let result = scanner.close();
+
+    assert!(matches!(result, Err(SessionError::Transport(_))));
+    assert_eq!(
+      finishes.get(),
+      1,
+      "the failed close's FIN is not sent again on drop"
     );
   }
 
