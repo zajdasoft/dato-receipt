@@ -6,7 +6,11 @@ account holder of the Apple Developer Program team at
 the app, the category and how CarPlay is used; the exact fields may differ from
 the ones below. Values in `<…>` are to be filled in by the operator.
 
-Status: draft, not submitted.
+Status: submitted 2026-12-03, approved 2026-12-04. Apple assigned the CarPlay
+Driving Task App entitlement to team `7Q9KG56GU6`. For the Driving Task category
+the form sent only the category and the team on accepting the CarPlay
+Entitlement Addendum; the request text below was not sent and is kept for any
+follow-up from Apple.
 
 ## Before submitting
 
@@ -24,7 +28,7 @@ offered in CarPlay; it happens on the phone while parked.
 
 **App name:** Dato Receipt
 
-**Developer / company:** Zajdasoft, `<country>`
+**Developer / company:** Zajdasoft s.r.o., Czech Republic
 
 **Bundle id:** `com.zajdasoft.dato.receipt`
 

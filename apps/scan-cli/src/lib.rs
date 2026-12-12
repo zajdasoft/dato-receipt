@@ -27,7 +27,7 @@ pub use wifi_setup::{
 pub const POLL_INTERVAL: Duration = Duration::from_millis(500);
 const OUTPUT_JPEG_QUALITY: u8 = 90;
 
-/// Drives an Epson ESC/I-2 scanner over its Wi-Fi.
+/// Drives an Epson ESC/I-2 scanner over its Wi-Fi or over USB.
 #[derive(Debug, Parser)]
 #[command(name = "scan-cli", version)]
 pub struct Arguments {
@@ -43,12 +43,20 @@ pub enum Command {
   /// Print what the scanner reports it can do.
   Capabilities {
     /// Scanner address, e.g. 192.168.223.1 (port 1865 unless given).
-    address: String,
+    #[arg(required_unless_present = "usb", conflicts_with = "usb")]
+    address: Option<String>,
+    /// Use the Epson scanner connected over USB instead of an address.
+    #[arg(long)]
+    usb: bool,
   },
   /// Wait for paper, scan it when inserted and save the receipt image.
   Scan {
     /// Scanner address, e.g. 192.168.223.1 (port 1865 unless given).
-    address: String,
+    #[arg(required_unless_present = "usb", conflicts_with = "usb")]
+    address: Option<String>,
+    /// Use the Epson scanner connected over USB instead of an address.
+    #[arg(long)]
+    usb: bool,
     /// Where to save the receipt; .png or .jpg.
     #[arg(long, default_value = "uctenka.png")]
     output: PathBuf,
@@ -96,6 +104,31 @@ pub enum CommandError {
   WifiSetup(#[from] WifiSetupError),
   #[error("--record is not available for wifi-setup")]
   RecordingNotForWifiSetup,
+  #[error("give a scanner address or --usb")]
+  NoConnection,
+  #[error("give either a scanner address or --usb, not both")]
+  ConflictingConnection,
+}
+
+/// How to reach the scanner for a scan or capabilities command.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Connection {
+  /// Over the network, at `host[:port]`.
+  Tcp(String),
+  /// Over USB, auto-selecting the single connected Epson scanner.
+  Usb,
+}
+
+/// Chooses the connection from the parsed arguments: an address means the
+/// network, `--usb` means USB, and neither or both is a mistake. (`clap` also
+/// enforces this; the function keeps the rule testable on its own.)
+pub fn resolve_connection(address: Option<&str>, usb: bool) -> Result<Connection, CommandError> {
+  match (address, usb) {
+    (Some(address), false) => Ok(Connection::Tcp(address.to_string())),
+    (None, true) => Ok(Connection::Usb),
+    (None, false) => Err(CommandError::NoConnection),
+    (Some(_), true) => Err(CommandError::ConflictingConnection),
+  }
 }
 
 /// The size of the saved receipt image.
@@ -319,6 +352,44 @@ pub fn describe_failure(error: &CommandError) -> String {
       "Skener neodpovídá. Zkontrolujte, že je zapnutý a že je počítač připojený k jeho Wi-Fi, a spusťte příkaz znovu."
         .to_string()
     }
+    CommandError::Session(SessionError::Transport(TransportError::NoUsbDevice)) => {
+      "No scanner is connected over USB. Connect it with the cable and run the command again."
+        .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::SeveralUsbDevices(devices))) => {
+      format!(
+        "Several Epson devices are connected over USB ({}). Leave only the scanner you want to use connected and run the command again.",
+        devices.join(", ")
+      )
+    }
+    CommandError::Session(SessionError::Transport(TransportError::UsbBusy)) => {
+      if cfg!(target_os = "macos") {
+        "Another program is using the scanner (most likely Image Capture). Close it and run the command again."
+      } else {
+        "Another program is using the scanner. Close it and run the command again."
+      }
+      .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::UsbAccessDenied)) => {
+      if cfg!(target_os = "macos") {
+        "The operating system would not let us reach the scanner. Close Image Capture if it is open, then run the command again."
+      } else {
+        "The operating system would not let us reach the scanner. Check that you may use the USB device, then run the command again."
+      }
+      .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::NoScanInterface)) => {
+      "The connected Epson device is not a scanner (it has no scanning interface). Connect a scanner and run the command again."
+        .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::SeveralScanInterfaces(_))) => {
+      "The connected Epson scanner offers more than one scanning interface and we cannot tell which to use. This model may not be supported yet; please report it so we can add it."
+        .to_string()
+    }
+    CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(_))) => {
+      "The USB connection to the scanner dropped. Check the cable and run the command again."
+        .to_string()
+    }
     CommandError::Session(SessionError::Scan(scan)) => describe_scan(scan),
     CommandError::Session(SessionError::Unsupported(what)) => format!(
       "Skener tohle nastavení nenabízí ({what}). Hodnoty, které nabízí, vypíše `scan-cli capabilities`."
@@ -341,6 +412,12 @@ pub fn describe_failure(error: &CommandError) -> String {
       "--record is not available for wifi-setup, so the passphrase can never reach a file. \
        Run wifi-setup without --record."
         .to_string()
+    }
+    CommandError::NoConnection => {
+      "Give a scanner address, or connect the scanner over USB and use --usb.".to_string()
+    }
+    CommandError::ConflictingConnection => {
+      "Give either a scanner address or --usb, not both.".to_string()
     }
   }
 }
@@ -434,6 +511,24 @@ mod tests {
         std::io::Error::other("timeout"),
       ))),
       CommandError::Session(SessionError::Unsupported("150 dpi".to_string())),
+      CommandError::Session(SessionError::Transport(TransportError::NoUsbDevice)),
+      CommandError::Session(SessionError::Transport(TransportError::SeveralUsbDevices(
+        vec![
+          "Epson ES-50 (serial A)".to_string(),
+          "Epson ES-50 (serial B)".to_string(),
+        ],
+      ))),
+      CommandError::Session(SessionError::Transport(TransportError::UsbBusy)),
+      CommandError::Session(SessionError::Transport(TransportError::UsbAccessDenied)),
+      CommandError::Session(SessionError::Transport(TransportError::NoScanInterface)),
+      CommandError::Session(SessionError::Transport(
+        TransportError::SeveralScanInterfaces(vec![0, 2]),
+      )),
+      CommandError::Session(SessionError::Transport(TransportError::UsbTransfer(
+        "pipe stalled".to_string(),
+      ))),
+      CommandError::NoConnection,
+      CommandError::ConflictingConnection,
     ];
 
     for failure in &failures {
@@ -461,7 +556,8 @@ mod tests {
     assert!(check_record_allowed(&wifi, None).is_ok());
 
     let scan = Command::Capabilities {
-      address: "192.168.223.1".to_string(),
+      address: Some("192.168.223.1".to_string()),
+      usb: false,
     };
     assert!(check_record_allowed(&scan, Some(&path)).is_ok());
   }

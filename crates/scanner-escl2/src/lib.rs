@@ -9,6 +9,7 @@ pub mod page_image;
 pub mod recording;
 pub mod session;
 pub mod transport;
+pub mod usb;
 
 pub use capabilities::{
   Alignment, Capabilities, FeederCapabilities, Resolutions, Size, TransferFormat, ValueRange,
@@ -21,3 +22,6 @@ pub use session::{
   scan_parameters,
 };
 pub use transport::{Transport, TransportError};
+#[cfg(feature = "usb")]
+pub use usb::open_epson_scanner;
+pub use usb::{BulkPipe, UsbTransport};
