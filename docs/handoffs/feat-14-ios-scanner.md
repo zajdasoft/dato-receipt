@@ -119,7 +119,8 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). Review 
 - `8b07708` chore(handoff): #14 round-2 CI green
 - `07f8ce2` chore(handoff): #14 S7a answered
 - `067b6a5` fix(scanner-ffi): cancel interrupts a connect in progress (helper-thread connect, socket shutdown while greeting)
-- chore(handoff): #14 S7a done, CI pending (this commit)
+- `30572de` chore(handoff): #14 S7a done, CI pending
+- chore(handoff): #14 S7a CI green (this commit)
 
 UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`, `d8c3599` — see § UAT.
 
@@ -175,6 +176,7 @@ UAT fix commits under acceptance 2 (review nit): `2b8585d`, `9ed3ef5`, `efa0c85`
     - `cancelling_while_the_scanner_is_locked_and_asked_returns_at_once`: a silent fake whose reads block until its socket is cut. It checks that cancel cut it.
     - `cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down`: a real localhost listener that never sends the welcome. With the shutdown disabled it failed after 10 s; with it, it passes. It binds a port, so in the sandbox it fails like the two reachability tests; outside the sandbox it passes.
   - **Swift** needs no change: `NetworkScanner` already treats `Cancelled` from `open` as a cancelled scan.
+- CI on `30572de` (S7a): Rust run 49001800092 success (https://github.com/zajdasoft/dato-receipt/actions/runs/49001800092; the port-binding tests run there unsandboxed); iOS run 49001800031 success (https://github.com/zajdasoft/dato-receipt/actions/runs/49001800031).
 - Verified locally on `067b6a5`: fmt, clippy -D warnings, `cargo test --workspace` 155 passed (the three tests that bind a port were rerun outside the sandbox).
 - Verified locally on `7b2ae05`: fmt, clippy -D warnings, `cargo test --workspace` 151 passed. The two reachability tests were rerun outside the sandbox.
 
