@@ -363,6 +363,74 @@ Reviewed the head `6391525` against the base `feat/14-ios-scanner` (`33e8639`, t
 - Label `status:reviewer-blocked` → `status:ready-for-uat`.
 - Feature freeze: the PR stays a draft and its body is unchanged.
 
+## Review (2026-12-12, round 3)
+
+Reviewed the delta `9bb5a3c..cca3be7`: two fix rounds, 11 code and test files, +452/−18 outside the handoff. The scope is set by § Resolution (round-2 should-fixes) and § Resolution (round 3 — the remaining races), and by issue #16 "Added scope (2026-12-12, review round 2)" and "Added scope (2026-12-12, round 3)". Feature freeze applies, so this is a review only.
+
+**Verdict: clean pass.** There is no blocker and no open security finding. One item is should-fix (it belongs in #30) and there are two nits.
+
+### Gate
+- Status is `completed`. Every round-2 and round-3 Task is ticked with a commit that is on the branch: `fb09fd1`, `5bf7a15`, `155f456`, `50de629` and `a543d26`. `b7c4637`, `d35641f`, `9a18f72`, `2f90cd5` and `cca3be7` change only the handoff. B2 is clean.
+- The code commits touch only the files the Resolutions name: `ReceiptLibrary.swift`, `MicrosoftSignIn.swift`, `OneDriveProvider.swift`, the `StorageProvider.status` doc comment, the `DetailViewModel` doc comment, and the fakes and tests. There is no scope creep, and the handoff Scope matches the two "Added scope" sections of the issue.
+- Notes back to analysis: the three round-3 open items are filed as #30. #30 covers them: item 1 is overlapping corrections, item 2 is uploading over an unknown file (`conflictBehavior=fail`), item 3 is the screen after a delete mid-upload.
+
+### Round-2 should-fixes, verified
+- **S-R2-1: fixed.** `refresh` reads the record again after the storage answers and again after the superseded deletes (`ReceiptLibrary.swift:182-194`). A receipt that is gone returns `nil`, and a changed one returns the current record without saving. Tests cover the three cases: a correction, a replaced scan with the flag kept, and Odstranit.
+- **S-R2-2: fixed.** `delete` no longer awaits `runPendingRemoteDeletes` (`:111-128`), so the list poller runs the queue. Test: `DetailViewModelTests.testOdstranitGoesBackWhileARemoteDeleteIsInFlight`.
+- **Nits: fixed.**
+  - `refreshed`'s refused branch checks `signOuts` before signing out (`MicrosoftSignIn.swift:147-149`).
+  - `accessToken`'s `defer` clears only its own task (`:115-119`).
+  - Both have tests over `FakeMicrosoftCloud`.
+
+### Round 3, verified
+- **S-R3-1: fixed.** `isStillSuperseded` (`:293-299`) checks the stored record just before each delete. A receipt's own superseded names are now taken (`:349-351`), which closes the window of a DELETE already sent. Tests:
+  - `testACorrectionRenamingBackWhileARefreshDeletesTheEarlierFileKeepsTheNewUpload` (no delete of the current path after its upload; stored on its own answer)
+  - `testARefreshDoesNotDeleteAFileThatIsNowTheReceiptsCurrentOne`
+- **S-R3-2: fixed.** After the upload, `storeAndUpload` checks that the receipt still exists (`:238-241`). If it is gone, it queues the uploaded file with the reference the upload answered, through the atomic `savePendingRemoteDeletes`, so R2 holds. Test: `testAReceiptDeletedWhileItsUploadIsInFlightStaysDeletedAndTheUploadedFileIsQueued`, which also asserts that the last call on the path is the delete.
+- **S-R3-3: fixed.** `OneDriveProvider.status` answers `.stored` only when the GET's item id equals the stored reference (`OneDriveProvider.swift:91-98`), and the rule is stated on the protocol. Tests: `OneDriveProviderTests.testAFileThisVersionDidNotUploadIsNotTakenAsStored`, and over the library `testAnUnknownFileAtTheSamePathIsNotTakenAsThisReceiptStoredOnOneDrive`. Existing data is not affected: receipts already `.uploaded` are not asked again, and a waiting OneDrive receipt without a reference is uploaded once more (same bytes, same path).
+- **Regression check asked for by the coordinator.**
+  - *Upload over an unknown file (#30 item 2).* This is not new behaviour. The first upload of every receipt already replaces whatever is at the path: the simple PUT uses Graph's default, and the upload session sets `conflictBehavior: replace` (`OneDriveProvider.swift:144`). S-R3-3 adds the same thing on the retry path only, and in exchange it removes a false "stored" (R1). Tracked in #30.
+  - *`…_Lana_2.pdf` on a rename back.* Intended and tested (`ReceiptLibraryTests.swift:177`). It is the second remedy the round-3 Resolution names. No data is lost, and the record is right. It is visible to the user, though, and not only in a race; see Nits.
+
+### Core rules
+- **B1: clean.**
+  - `cargo fmt --all --check`: clean.
+  - `cargo clippy --workspace --all-targets -- -D warnings`: clean.
+  - `cargo test --workspace`: 155 passed, 0 failed, run locally on `cca3be7`.
+  - iOS CI run 49016962753 on `d35641f` and run 49019681493 on `a543d26`: "Decide whether iOS changed" and "Simulator build and tests" are `success` for both (check-runs).
+  - The commits after `a543d26` change only the handoff.
+  - Every added-scope item has a test, written failing first (`fb09fd1`, `50de629`). Swift was not run locally (no Xcode on Linux).
+- **B2:** clean (see the Gate).
+- **B3:** clean. There are no new identifiers or secrets, and the tokens in the tests are fakes.
+- **B4:** clean. There is one branch and one PR (#17) for #16.
+
+### Project rules
+- **R1:** clean. No new path reports stored without this version's confirmation, and S-R3-3 closes the round-2 same-path nit. Only the user's own Odstranit can leave a "stored" screen for a deleted receipt, which is #30 item 3.
+- **R2:** clean. The re-queue goes through the atomic `remote-deletes.json` write. A duplicate queue entry for the same path is harmless, because a file that is not there counts as removed.
+- **R3:** not triggered.
+- **R4:** clean. Everything goes through `StorageProvider` and `HTTPTransport`. The tests use `FakeStorageProvider` (held status requests and uploads) and `FakeMicrosoftCloud`.
+- **R5:** clean (fmt and clippy green; no Rust in the delta).
+- **R6:** not triggered (no new strings).
+- **R7:** not triggered (no user-visible change beyond file names). The body from round 2 still holds.
+- **R8:** not triggered.
+- **R9:** not triggered.
+
+### Should fix
+1. **A refresh started from a stale snapshot can still upload to an old path.** `refreshUploads` iterates over `store.receipts` read once (`ReceiptLibrary.swift:134`). A receipt later in the loop can therefore be refreshed with a record that a correction replaced while earlier refreshes awaited. In the `remoteMayHoldOlderVersion` branch (`:163-166`), `uploadAgain` runs with no re-read first. It PUTs the phone's current PDF to the old path. If the correction has already confirmed its own file and deleted the old path, the PUT leaves an untracked file in OneDrive under the old name. The `.missing` branch checks the record before uploading (`:176`) but has the same window while its PUT is in flight.
+   - This is not an R1 case: nothing is reported stored, and the record is not saved (`:185-187`).
+   - It contradicts the doc comment at `:159` ("an older copy neither uploads nor deletes anything") and the handoff note "Round 3, same root cause".
+   - It is the same family as #30 item 1, and serialising library writes per receipt closes both. Add it to #30, rather than fixing it here.
+
+   Cite: Resolution (round 3) S-R3-1; #30.
+
+### Nits
+- **`_2` on a rename back is not tied to a race.** The test reaches it sequentially: correct "Lana" → "Lana a karabiny" while the delete of `Lana.pdf` cannot run, then correct back. Any user who is offline or signed out and reverts a typo gets `…_Lana_2.pdf`. After the pending delete runs, that file is the only one left, so the suffix stays for good, visible in OneDrive. This is cosmetic, it is the remedy the Resolution offered, and the operator may accept it. If not, a line in #30 (for example, take the clean name back once its delete has run) would track it. Cite: Resolution (round 3) S-R3-1.
+- The Commit log omits `b7c4637` (round-2 scope, handoff-only). Cite: B2.
+
+### Labels and PR
+- The label is already `status:ready-for-uat` (from round 2) and stays.
+- Feature freeze: the PR stays a draft and its body is unchanged.
+
 ## UAT
 
 (after review)
