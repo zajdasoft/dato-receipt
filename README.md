@@ -26,3 +26,9 @@ cargo test
 ```
 
 Design and roadmap: `docs/design.md`.
+
+## Licence
+
+Licensed under the Apache License 2.0 — see [`LICENSE`](LICENSE) and
+[`NOTICE`](NOTICE). The licence does not cover the names "Dato" and
+"Dato Účtenky", which remain Zajdasoft's.
