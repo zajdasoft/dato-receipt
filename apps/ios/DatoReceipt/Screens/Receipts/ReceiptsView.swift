@@ -51,7 +51,6 @@ struct ReceiptsView: View {
       ) {
         viewModel.scan()
       }
-      .disabled(!viewModel.canScan)
       .accessibilityIdentifier(AccessibilityIdentifier.Receipts.scan)
 
       Button {

@@ -43,8 +43,6 @@ struct ScreenFactory {
         viewModel: DoneViewModel(
           saved: saved,
           library: services.library,
-          scanner: services.scanner,
-          camera: services.camera,
           navigation: navigation
         )
       )
@@ -53,8 +51,6 @@ struct ScreenFactory {
         viewModel: DetailViewModel(
           receiptId: receiptId,
           library: services.library,
-          scanner: services.scanner,
-          camera: services.camera,
           navigation: navigation,
           dateFormatter: services.dateFormatter
         )

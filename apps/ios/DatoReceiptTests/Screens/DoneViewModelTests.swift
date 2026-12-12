@@ -6,25 +6,19 @@ final class DoneViewModelTests: XCTestCase {
   private struct Subject {
     let viewModel: DoneViewModel
     let fixture: LibraryFixture
-    let scanner: FakeScanner
-    let camera: FakeCamera
     let navigation: RecordingNavigation
   }
 
   private func makeSubject(_ outcome: UploadOutcome) -> Subject {
     let receipt = TestData.receipt()
     let fixture = LibraryFixture(receipts: [receipt])
-    let scanner = FakeScanner()
-    let camera = FakeCamera()
     let navigation = RecordingNavigation()
     let viewModel = DoneViewModel(
       saved: SavedReceipt(receipt: receipt, outcome: outcome),
       library: fixture.library,
-      scanner: scanner,
-      camera: camera,
       navigation: navigation
     )
-    return Subject(viewModel: viewModel, fixture: fixture, scanner: scanner, camera: camera, navigation: navigation)
+    return Subject(viewModel: viewModel, fixture: fixture, navigation: navigation)
   }
 
   func testStoredRemotelyTheUserMayThrowThePaperAway() {
@@ -94,17 +88,5 @@ final class DoneViewModelTests: XCTestCase {
     subject.viewModel.backToReceipts()
 
     XCTAssertEqual(subject.navigation.calls, [.startOver(.scan(.newReceipt)), .backToReceipts])
-  }
-
-  func testWithoutAScannerTheNextReceiptIsAPhoto() async {
-    let subject = makeSubject(.stored)
-    subject.scanner.connection = .notYetSupported
-    let photo = TestData.photo()
-    subject.camera.result = .success(photo)
-
-    XCTAssertEqual(subject.viewModel.captureAnotherTitle.key, "done.photographAnother")
-    await subject.viewModel.captureAnother()
-
-    XCTAssertEqual(subject.navigation.calls, [.startOver(.review(photo, .newReceipt))])
   }
 }

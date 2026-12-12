@@ -341,23 +341,6 @@
         }
       }
     },
-    "detail.retakePhoto" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit znovu"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take it again"
-          }
-        }
-      }
-    },
     "done.backToReceipts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -388,23 +371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saved"
-          }
-        }
-      }
-    },
-    "done.photographAnother" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vyfotit další"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Photograph another"
           }
         }
       }
@@ -677,23 +643,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Scanner not reachable · join its DIRECT-… Wi-Fi"
-          }
-        }
-      }
-    },
-    "receipts.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
           }
         }
       }
@@ -1561,23 +1510,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not reachable"
-          }
-        }
-      }
-    },
-    "settings.scanner.notYetSupported" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Připravujeme"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coming soon"
           }
         }
       }

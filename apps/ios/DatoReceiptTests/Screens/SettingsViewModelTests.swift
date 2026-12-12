@@ -31,13 +31,6 @@ final class SettingsViewModelTests: XCTestCase {
     XCTAssertEqual(navigation.calls, [.goBack])
   }
 
-  func testAScannerNotYetSupportedSaysComingSoon() {
-    let scanner = FakeScanner()
-    scanner.connection = .notYetSupported
-
-    XCTAssertEqual(makeViewModel(scanner: scanner).scannerStatus.key, "settings.scanner.notYetSupported")
-  }
-
   func testWithoutAFolderSettingsOfferToChooseOne() {
     let remoteStore = FakeRemoteStore()
     remoteStore.folderName = nil

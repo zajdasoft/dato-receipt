@@ -26,7 +26,7 @@ extension ScannerConnection {
       .ready
     case .searching:
       .busy
-    case .notConnected, .notYetSupported:
+    case .notConnected:
       .off
     }
   }

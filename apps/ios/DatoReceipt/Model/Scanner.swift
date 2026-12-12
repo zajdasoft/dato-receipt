@@ -15,8 +15,6 @@ enum ScannerConnection: Hashable, Sendable {
   case connected
   case searching
   case notConnected
-  /// This build cannot talk to the scanner yet.
-  case notYetSupported
 }
 
 /// What the scanner is doing for the scan in progress.

@@ -97,12 +97,6 @@ struct DetailView: View {
           UploadStateBadge(state: uploadState)
         }
       }
-      if viewModel.photoFailed {
-        Text("photo.failed")
-          .font(Typography.supporting)
-          .foregroundStyle(Theme.attention)
-          .padding(.top, Spacing.tight)
-      }
       if viewModel.deleteFailed {
         Text("detail.deleteFailed")
           .font(Typography.supporting)
