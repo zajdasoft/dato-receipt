@@ -254,12 +254,13 @@ fn a_scanner_busy_pulling_in_the_paper_is_asked_again() {
 const DEAD_READ: Duration = Duration::from_secs(2);
 
 /// A connection lost by a timeout after `exchanges` exchanges: every later
-/// write goes through, every read blocks for `DEAD_READ` and then times out.
+/// write goes through, every read blocks for `dead_read` and then times out.
 /// Counts the FIN sent to it.
 struct TimedOutConnection {
   scanner: FakeScanner,
   exchanges: usize,
   finishes: Arc<AtomicUsize>,
+  dead_read: Duration,
 }
 
 impl Transport for TimedOutConnection {
@@ -268,7 +269,7 @@ impl Transport for TimedOutConnection {
       if request.starts_with(b"FIN ") {
         self.finishes.fetch_add(1, Ordering::SeqCst);
       }
-      thread::sleep(DEAD_READ);
+      thread::sleep(self.dead_read);
       return Err(TransportError::Io(std::io::Error::new(
         std::io::ErrorKind::TimedOut,
         "Operation timed out (os error 60)",
@@ -284,6 +285,20 @@ fn timing_out_after_three_polls(finishes: &Arc<AtomicUsize>) -> Box<dyn Transpor
     scanner: FakeScanner::ds80w(),
     exchanges: EXCHANGES_BEFORE_THE_BREAK,
     finishes: Arc::clone(finishes),
+    dead_read: DEAD_READ,
+  })
+}
+
+fn timing_out(
+  scanner: FakeScanner,
+  exchanges: usize,
+  finishes: &Arc<AtomicUsize>,
+) -> Box<dyn Transport + Send> {
+  Box::new(TimedOutConnection {
+    scanner,
+    exchanges,
+    finishes: Arc::clone(finishes),
+    dead_read: Duration::from_millis(20),
   })
 }
 
@@ -349,4 +364,70 @@ fn cancelling_while_reconnecting_after_a_timeout_returns_at_once() {
     cancelled_at.elapsed()
   );
   assert_eq!(finishes.load(Ordering::SeqCst), 0);
+}
+
+/// Lock (1), INFO and CAPA with their data (4).
+const EXCHANGES_TO_OPEN: usize = 5;
+
+#[test]
+fn a_connection_lost_during_the_scan_gets_no_finish() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  // Opened, one STAT that finds the paper in, then the connection is gone.
+  let session = ScanSession::over(
+    timing_out(
+      FakeScanner::ds80w().with_page(receipt_page(945, 600)),
+      EXCHANGES_TO_OPEN + 1,
+      &finishes,
+    ),
+    POLL,
+  )
+  .expect("the connection opens");
+
+  session.wait_for_paper().expect("the paper is in");
+  let result = session.scan();
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::ConnectionLost { .. })),
+    "{result:?}"
+  );
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
+}
+
+#[test]
+fn a_connection_lost_after_the_last_reconnect_gets_no_finish() {
+  let finishes = Arc::new(AtomicUsize::new(0));
+  let mut connections = vec![timing_out(
+    FakeScanner::ds80w(),
+    EXCHANGES_BEFORE_THE_BREAK,
+    &finishes,
+  )];
+  // Every reconnection opens, then loses the connection at the first poll.
+  for _ in 0..4 {
+    connections.push(timing_out(
+      FakeScanner::ds80w(),
+      EXCHANGES_TO_OPEN,
+      &finishes,
+    ));
+  }
+  let session =
+    ScanSession::over_connections(connections, POLL).expect("the first connection opens");
+
+  let result = session.wait_for_paper();
+  session.finish();
+
+  assert!(
+    matches!(result, Err(ScannerProblem::ConnectionLost { .. })),
+    "{result:?}"
+  );
+  assert!(session.recording().contains("attempt 4 of 4"));
+  assert_eq!(
+    finishes.load(Ordering::SeqCst),
+    0,
+    "no FIN to the dead connection"
+  );
 }

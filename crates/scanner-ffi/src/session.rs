@@ -233,7 +233,10 @@ impl ScanSession {
             Err(problem) => self.note(&format!("reconnecting: {problem}")),
           }
         }
-        Err(problem) => return Err(problem),
+        Err(problem) => {
+          abandon_if_lost(&mut open, &problem);
+          return Err(problem);
+        }
       }
     }
   }
@@ -244,8 +247,15 @@ impl ScanSession {
       return Err(ScannerProblem::Cancelled);
     }
     let mut open = lock(&self.open);
-    let open = open.as_mut().ok_or(ScannerProblem::NotOpen)?;
-    let page = open.scanner.scan(&open.capabilities, &self.settings)?;
+    let current = open.as_mut().ok_or(ScannerProblem::NotOpen)?;
+    let page = match current.scanner.scan(&current.capabilities, &self.settings) {
+      Ok(page) => page,
+      Err(error) => {
+        let problem = ScannerProblem::from(error);
+        abandon_if_lost(&mut open, &problem);
+        return Err(problem);
+      }
+    };
     let receipt = crop_to_paper(&decode_page(&page)?);
     Ok(ScannedReceipt {
       jpeg: encode_jpeg(&receipt)?,
@@ -287,6 +297,16 @@ fn encode_jpeg(image: &GrayImage) -> Result<Vec<u8>, ScannerProblem> {
       detail: error.to_string(),
     })?;
   Ok(jpeg)
+}
+
+/// Gives up a session whose connection is lost, so `finish` sends no FIN
+/// that could block on a dead read.
+fn abandon_if_lost(open: &mut Option<OpenScanner>, problem: &ScannerProblem) {
+  if matches!(problem, ScannerProblem::ConnectionLost { .. })
+    && let Some(lost) = open.take()
+  {
+    lost.scanner.abandon();
+  }
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
