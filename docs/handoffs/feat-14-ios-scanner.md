@@ -420,3 +420,111 @@ The reviewer checked head `7a3911d` against the base `feat/9-ios-skeleton`.
 - The PR body is left as it is, because its `## What changed` came from round 1.
 - The PR stays a draft on the operator's instruction (feature freeze).
 - The should-fix items need tickets, at the operator's call.
+
+## Review (2026-12-12, round 3)
+
+The reviewer checked head `b4d4133` against the base `feat/9-ios-skeleton`.
+- The delta `8a43ab2..b4d4133` was read line by line: S7b `d214f5b`, S7c `e40e0d4`, S7a `067b6a5`, plus the handoff commits. The whole PR was walked again.
+- Feature freeze applies: this review fixes nothing and does not un-draft the PR.
+
+**Gate**
+- Status is `completed`. Every task under § Round-2 findings is ticked, and its hash is on the branch:
+  - S7a `067b6a5`
+  - S7b `d214f5b`
+  - S7c `e40e0d4`
+  - nits and CI in `7b2ae05`, `8b07708`, `30572de`, `b4d4133`
+- Every delta commit maps to a task. No file in the delta is outside the tasks' files:
+  - `crates/scanner-escl2/src/session.rs`
+  - `crates/scanner-ffi/src/{lib,session}.rs`
+  - `crates/scanner-ffi/tests/session.rs`
+  - the handoff
+- Drift: issue #14's body and comments stop at the 2026-12-12 added scope (acceptance 11–15). S7a/b/c are not in the issue. See Should fix S8.
+- S7a's Question is answered (B), and the build matches the answer: a helper-thread connect, `shutdown(Both)` on a `try_clone`, and no new dependency (`Cargo.toml` and `Cargo.lock` are untouched in the delta).
+
+**Tests and lint**
+- B1 passed.
+  - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings` are green.
+  - `cargo test --workspace`: 155 passed, 0 failed.
+    - The three tests that bind a local port failed in the sandbox (EPERM): the two reachability tests and `cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down`.
+    - They were rerun outside it. `scanner-ffi --test session` ran 3 times in a row, 19/19 each run, with no flake.
+- CI: `30572de` (the S7a code) is green, Rust run 49001800092 and iOS run 49001800031. `b4d4133` changes only the handoff, so Rust is green there and the iOS gate correctly skips.
+- The full PR touches FOUNDATIONAL_PATHS (`Cargo.toml`, `Cargo.lock`), so the full suite ran.
+
+**Correctness of the delta**
+- **S7b** (`scanner-escl2/src/session.rs:349-356`):
+  - `Drop` sends FIN once through `command_once`, and `close` keeps `BusyRetry`.
+  - The test `a_dropped_scanner_tries_its_finish_once_even_when_busy` is valid. RED was 4 FINs, GREEN is 1.
+- **S7c** (`scanner-ffi/src/session.rs:320-323, 335-341, 418-426`):
+  - `abandon_if_lost` takes the dead scanner out of `open` on `ConnectionLost`, both from `scan()` and after the last reconnect, so `finish()` sends no FIN to it.
+  - Other problems still leave the session for `finish`.
+  - Both tests are valid. RED was 1 FIN, GREEN is 0.
+- **S7a, phase 1** (`session.rs:159-193`):
+  - The connector is taken under the `source` lock, which is released before the spawn.
+  - The wait polls the cancel flag every `poll_interval`: 500 ms in the app, 5 ms in tests.
+  - A connection that finishes after the wait gave up goes to a dropped receiver. `send` fails, and the `Connection` drops with both fds (the stream and its clone), so nothing leaks.
+  - The TCP connect sends nothing to the scanner. The welcome and lock are in `greeting`, which runs only on the session thread.
+  - A failed spawn maps to `NotReachable`. `RecvTimeoutError::Disconnected` (a panicking connector) maps to `NotReachable`.
+- **S7a, phase 2** (`session.rs:197-227, 362-367`):
+  - The `arm`/`cancel` race is sound. `arm` holds the interrupt lock across the flag check and the store. `cancel` stores the flag (SeqCst) before it takes the lock. So either `arm` sees the flag and cuts at once, or `cancel` finds the armed interrupt. No interleaving loses the cut.
+  - Neither path holds another lock while it calls the interrupt. `shutdown` does not block, so there is no deadlock with `open`, `source` or `interrupt`.
+  - `Mutex<Option<Box<dyn Fn() + Send>>>` keeps `ScanSession` `Sync` for UniFFI.
+  - The interrupt is cleared on every path after `greet`, which drops the clone's fd. While waiting for paper the interrupt is not armed, so FIN still goes over the live connection (test `cancelling_an_open_session_leaves_its_connection_for_the_finish`).
+  - After `shutdown(Both)`, `NetworkTransport::read_frame`'s `read_exact` gets EOF and fails at once. `Err(_) if cancelled` maps to `Cancelled`.
+- **Swift**: `NetworkScanner` already handles `Cancelled` from `open`, so no Swift change is needed. The FFI surface is unchanged (`Connect` and its companions are not `uniffi`-exported).
+
+**Test validity (S7a)**
+- `cancelling_while_the_scanner_is_being_connected_returns_at_once`: the connector blocks for 5 s, and the test asserts a return under 1 s. An inline connect would fail it.
+- `cancelling_while_the_scanner_is_locked_and_asked_returns_at_once`: the first exchange is the ESC/I-2 lock inside `greet`, so this is phase 2. Without the interrupt it blocks for 5 s. The test also asserts `socket.is_cut()`.
+- `cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down`: a real loopback socket with a 30 s reply timeout. Without the shutdown the 10 s `recv_timeout` fails. The handoff reports that RED was observed. See Nits for what it does not assert.
+- The loopback listener follows the reachability tests' precedent, and no real scanner or external network is reached (R4).
+
+**Rule walk**
+- B1: passed (above).
+- B2: passed with S8 (issue drift) and a nit (the Commit log's "(this commit)").
+- B3: passed. There are no secrets in the delta.
+- B4: passed. There is one branch and one PR (#15) for #14, and nothing went to `main`.
+- R1: not triggered. No lifecycle, journal or upload change.
+- R2: not triggered. Nothing writes receipt data.
+- R3: not triggered. `receipt-core` is untouched.
+- R4: passed. The new seam (`Connect`/`Connection`) keeps the network behind closures. Tests use fakes (`SilentScanner`, `Socket`, `TimedOutConnection`) and loopback only.
+- R5: passed.
+  - No `unwrap`/`expect` outside tests in the delta.
+  - Identifiers are full words (`connection`, `interrupt`, `greeting`, `connectors`).
+  - fmt and clippy are green.
+- R6: not triggered. No user-facing text changed.
+- R7: passed with a nit. The PR body's `## What changed` covers S7b/S7c, but not that Zrušit now works while connecting.
+- R8: not triggered.
+- R9: passed. The `scanner-escl2` change is `Drop` → `command_once` plus a test. No SANE code, and no hard-coded limit.
+- Debt: nothing new leans on known debt. Round-2 S7 is resolved in the branch, not ticketed.
+
+**Blockers**
+- None.
+
+**Should fix**
+- S8: issue #14 does not carry the round-2 scope.
+  - The issue's "Change approved by the operator (2026-12-12)" lists only S1–S4 and the debt items, with acceptance 11–15.
+  - S7a/b/c, the operator's "fixed here rather than ticketed", appear only in the handoff (§ Round-2 findings).
+  - Add them to the issue as added scope and acceptance 16–18, so the contract matches the handoff.
+  - Cite: B2 (gate: handoff and issue Scope drift).
+
+**Nits**
+- Doc accuracy, `crates/scanner-ffi/src/session.rs:156-158` and handoff § Round-2 fixes notes. The comment says "an abandoned attempt ends within its connect timeout".
+  - `address::connect` (`crates/scanner-ffi/src/address.rs:9-22`) resolves without a timeout. It then tries each resolved address for 5 s.
+  - For the default IP literal the attempt ends within 5 s. For a host name edited in Nastavení it can take resolution time plus 5 s per address.
+  - It is still bounded, and nothing leaks. Cite: R5 (accuracy of doc comments on the seam).
+- Cancel landing just after a successful greet (`session.rs:200-201`). If `cancel` runs after `greet` returned Ok but before the interrupt is cleared, it shuts down a socket that is live and locked, and `connect_scanner` returns Ok.
+  - The next step sees the flag and returns `Cancelled`. `finish`'s FIN then fails at once instead of hanging (std sets `SO_NOSIGPIPE` on Apple and `MSG_NOSIGNAL` on Linux), and the scanner sees only the TCP close.
+  - The same holds for any cancel after the lock was granted and before CAPA ended: no ESC/I-2 FIN reaches the scanner.
+  - Verify in UAT that a Zkusit znovu right after such a cancel is not refused while the scanner still holds the lock. Cite: PROJECT_NOTES (hardware behaviour verified in UAT).
+- Test name `cancelling_while_a_silent_scanner_is_greeted_shuts_the_socket_down` (`crates/scanner-ffi/tests/session.rs:614`) does not assert the shutdown it names.
+  - Asserting that a read on `_silent` (`:625`) returns 0 (EOF) would pin it.
+  - It is still valid as a timing test. Cite: B1.
+- The Commit log in the handoff (line 123) ends with "(this commit)" with no hash again, the third round running. Cite: B2.
+- Handoff § Questions (line 80): the stale "Choice for the design session … Nothing for S7a is built." paragraph now follows the A: answer, so it reads as current. Strike it. Cite: B2.
+- R7: the PR body's `## What changed` could say that Zrušit now also interrupts connecting and greeting. Left for after the freeze. Cite: R7.
+
+**Verdict: clean pass.** There are no blockers and no open security finding.
+- The label stays `status:ready-for-uat`; the transition is a no-op.
+- The PR body is left as it is (feature freeze).
+- The PR stays a draft on the operator's instruction.
+- S8 and the nits are at the operator's call.
