@@ -17,6 +17,8 @@ final class MicrosoftSignIn {
   private let now: @MainActor () -> Date
   private var tokens: StoredTokens?
   private var refreshing: Task<StoredTokens, any Error>?
+  /// Counts sign-outs; a refresh started before one keeps nothing it gets back.
+  private var signOuts = 0
 
   init(
     configuration: OneDriveConfiguration,
@@ -114,16 +116,23 @@ final class MicrosoftSignIn {
     return try await task.value.accessToken
   }
 
-  /// Forgets the tokens, here and in the keychain.
+  /// Forgets the tokens, here and in the keychain. Final: a refresh still in
+  /// flight does not bring them back.
   func signOut() {
+    signOuts += 1
     tokens = nil
+    refreshing?.cancel()
     refreshing = nil
     tokenStore.clear()
   }
 
   private func refreshed(_ current: StoredTokens) async throws -> StoredTokens {
+    let signOutsBefore = signOuts
     do {
       var fresh = try await redeem([("grant_type", "refresh_token"), ("refresh_token", current.refreshToken)])
+      guard signOuts == signOutsBefore else {
+        throw MicrosoftSignInError.notSignedIn
+      }
       fresh.account = current.account
       if fresh.refreshToken.isEmpty {
         fresh.refreshToken = current.refreshToken
