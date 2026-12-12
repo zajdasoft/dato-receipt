@@ -102,6 +102,58 @@ Design session record: `docs/sessions/2026-12-12-ios-stack.md` (PR #29). On the 
 
 (reviewer appends a dated entry per run)
 
+## Review (2026-12-12)
+
+Reviewed the head `d9b38a8` against the base `feat/14-ios-scanner`: 59 files, +3051/−782. The operator approved this review in the design session (`docs/sessions/2026-12-12-ios-stack.md`). Feature freeze: review only. The PR stays a draft and nothing is merged.
+
+**Verdict: blocked.** One process blocker (B2) and one R1 blocker.
+
+### Gate
+- Status is `in-progress`. The last Task ("CI green; TestFlight build") is unticked. **Blocker** (B2).
+- The Tasks match the commits on the branch: `d255854`, `c61df67` and `75fe3d7` (the fakes fix, which belongs to the Tests task). The other commits are handoff-only commits and merges. The Commit log section does not list `2a0080b`, `4366a72` or `9124b5a`.
+- The Scope matches the issue body. Every touched file falls under a Task. No scope creep.
+- The issue asked for a "can rename" capability. The handoff drops it, and the operator confirmed that in the Resolution of 2026-12-12. Not a deviation.
+- "Notes back to analysis" said the iOS side was unverified. CI has since run on the head: iOS run 48972660845 on `d9b38a8` succeeded, covering the build, the light tests and the dark walk. That note is now stale.
+
+### Core rules
+- **B1:** `cargo test --workspace` is green locally; no Rust changed. iOS CI is green on the head (run 48972660845). There are new tests for the contract, for OneDrive over `FakeMicrosoftCloud`, for the registry, the library over providers and the storage choice, and UI tests for the choice. No test covers the R1 case below.
+- **B2:** blocker (see the Gate).
+- **B3:** clean. The client id and tenant id in `App/OneDriveConfiguration+Live.swift` are public identifiers. No client secret. The tokens in the tests are fakes.
+- **B4:** clean. One branch and one PR (#17) for #16. No commits on `main`.
+
+### Project rules
+- **R1: blocker.** The app can say "Uloženo" (and today "Papír můžeš vyhodit") when the provider holds a different PDF. Path:
+  1. A replaced scan (`DescribeViewModel` `.replacement` → `ReceiptLibrary.replaceScan`, `ReceiptLibrary.swift:72-79`) keeps the same file name. A correction whose ASCII name stays the same does too, for example "Benzín" → "Benzin". `isSameLocation` is true, so nothing is superseded (`:157-162`).
+  2. The OneDrive PUT then throws (offline, or signed out) or answers 409/423 (`OneDriveProvider.swift:75-76`). The receipt waits, with `reference == nil`.
+  3. The next `refresh` (`ReceiptLibrary.swift:121-124`) asks `OneDriveProvider.status` (`OneDriveProvider.swift:82-93`). A GET on the path answers 200 for the **previous** PDF, so the result is `.stored` and the state becomes `.uploaded`.
+  4. The new PDF is never uploaded. Uloženo turns to stored while it polls.
+
+  This breaks R1 as written, and also the restated rule from the Resolution: "never say stored before the provider confirmed". A GET 200 confirms that some file exists at the path, not this receipt's file. Cite: R1, `docs/design.md` (Verification), Resolution 2026-12-12.
+- **R2:** clean. `storeAndUpload` writes the PDF and the record before the upload, and saves the reference and state after it. Same as in #9.
+- **R3:** not triggered (no change to `receipt-core`).
+- **R4:** clean. Graph goes through `HTTPTransport`, tokens through `TokenStore`, the sign-in sheet through `WebSignIn`. The tests use `FakeMicrosoftCloud`, `FakeTokenStore` and `FakeWebSignIn`. No test reaches Microsoft.
+- **R5:** not triggered (no Rust diff).
+- **R6:** clean. The new `storage.*`, `done.*` and `upload.state.*` strings are complete in `cs` and `en`, kind, and never say "chyba".
+- **R7: should fix.** The PR body shows no result. The `ios-screenshots` artifact of run 48972660845 has the Úložiště and storage-choice screens; the body should show or link them.
+- **R8:** not triggered.
+- **R9:** not triggered.
+- **The paper message** is not flagged, per the Resolution 2026-12-12 (a later ticket). Apart from the R1 blocker above, no path says stored before the provider confirmed:
+  - `confirmable` maps a `.stored` from a provider without `confirmsStorage` to `.unconfirmed`.
+  - `UploadOutcome.init` maps `.uploading` and `.waitingForUpload` to `.pending`.
+
+### Should fix
+1. **Odhlásit can be undone by a refresh already in flight.** `MicrosoftSignIn.signOut` (`MicrosoftSignIn.swift:118-122`) sets `refreshing = nil` but does not stop the task. That task then runs `keep(fresh)` (`:131`), which writes the tokens back to the keychain after the sign-out. The list polls every 3 s, so a refresh can be in flight when the user taps Odhlásit. Cite: Acceptance 5.
+2. **Odstranit fails as a whole when one remote delete throws** (`ReceiptLibrary.swift:94-99`), for example offline or signed out of OneDrive. The receipt then cannot be removed from the phone. The behaviour is carried over from #9, but a OneDrive delete throws on every offline attempt, where the old folder store rarely failed. Cite: Acceptance 2.
+3. **A corrected receipt from before providers is polled forever.** Its old file (`providerId == nil`) goes into `supersededRemoteFiles`. `removeSupersededFiles` keeps it as "remaining" for good (`ReceiptLibrary.swift:189-191`). `refreshUploads` (`:105`) then picks that receipt on every tick and asks its provider each time; for OneDrive that is a Graph GET every 3 s with no end. Cite: R4 (upload queue), handoff Questions ("left where they are").
+
+### Nits
+- `ASWebAuthenticationSession(url:callbackURLScheme:)` is deprecated as of iOS 17.4 (`WebAuthenticationSignIn.swift:15`). The implementer already noted it.
+- The Commit log section is missing the handoff commits listed in the Gate.
+
+### Labels and PR
+- Label `status:in-progress` → `status:reviewer-blocked`.
+- The PR stays a draft and its body is unchanged.
+
 ## UAT
 
 (after review)
