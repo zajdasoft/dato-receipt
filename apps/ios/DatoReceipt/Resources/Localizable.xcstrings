@@ -1027,13 +1027,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skener neodpovídá. Zapni ho a nech telefon na stejné Wi-Fi, zapni hotspot iPhonu, nebo v Nastavení iPhonu → Wi-Fi vyber síť skeneru DIRECT-…. Pak klepni na Zkusit znovu."
+            "value" : "Skener neodpovídá. Zapni ho a připoj telefon ke stejné Wi-Fi jako skener, nebo v Nastavení iPhonu → Wi-Fi vyber síť skeneru DIRECT-…. Pak klepni na Zkusit znovu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The scanner isn't answering. Switch it on and keep the phone on the same Wi-Fi, turn on the iPhone's hotspot, or pick the scanner's DIRECT-… network in the iPhone's Settings → Wi-Fi. Then tap Try again."
+            "value" : "The scanner isn't answering. Switch it on and connect the phone to the same Wi-Fi as the scanner, or pick the scanner's DIRECT-… network in the iPhone's Settings → Wi-Fi. Then tap Try again."
           }
         }
       }
@@ -1197,13 +1197,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skener najdu sám na jeho Wi-Fi DIRECT-…, na hotspotu iPhonu i na společné Wi-Fi."
+            "value" : "Skener najdu sám na jeho Wi-Fi DIRECT-… i na Wi-Fi, na které je s telefonem."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I find the scanner by myself on its DIRECT-… Wi-Fi, on the iPhone's hotspot or on a shared Wi-Fi."
+            "value" : "I find the scanner by myself on its DIRECT-… Wi-Fi or on the Wi-Fi it shares with the phone."
           }
         }
       }
@@ -1367,13 +1367,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skener hledám sám na Wi-Fi i na hotspotu iPhonu."
+            "value" : "Skener hledám sám na Wi-Fi telefonu i na Wi-Fi skeneru."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I look for the scanner on Wi-Fi and on the iPhone's hotspot."
+            "value" : "I look for the scanner on the phone's Wi-Fi and on the scanner's own Wi-Fi."
           }
         }
       }
@@ -1452,13 +1452,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wi-Fi nebo hotspot"
+            "value" : "Wi-Fi"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wi-Fi or hotspot"
+            "value" : "Wi-Fi"
           }
         }
       }
