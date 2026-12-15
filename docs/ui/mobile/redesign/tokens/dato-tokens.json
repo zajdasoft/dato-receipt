@@ -1,0 +1,1050 @@
+{
+  "name": "Dato",
+  "version": 1,
+  "color": {
+    "themes": [
+      {
+        "id": "light",
+        "name": "Den – svítání"
+      },
+      {
+        "id": "dark",
+        "name": "Noc – hory"
+      }
+    ],
+    "tokens": [
+      {
+        "name": "page",
+        "value": {
+          "light": "#e8ebea",
+          "dark": "#10231f"
+        },
+        "usage": "Pozadí stránky pod obsahem. Krajina do něj přechází."
+      },
+      {
+        "name": "paper",
+        "value": {
+          "light": "#f6faf8",
+          "dark": "#17312c"
+        },
+        "usage": "Papír: karta, která si zaslouží pozornost (např. faktura po splatnosti). Nikdy čistě bílá, bílá je jen světlo."
+      },
+      {
+        "name": "paper-edge",
+        "value": {
+          "light": "#dcefe8",
+          "dark": "#24463f"
+        },
+        "usage": "Volitelný 2px rámeček papíru ve světlém režimu. V tmavém se nepoužívá, hranu tam drží odlesk."
+      },
+      {
+        "name": "ink",
+        "value": {
+          "light": "#10302a",
+          "dark": "#e6f4ef"
+        },
+        "usage": "Hlavní text na page i paper."
+      },
+      {
+        "name": "ink-muted",
+        "value": {
+          "light": "#3f6b62",
+          "dark": "#9cc7bb"
+        },
+        "usage": "Doprovodný text (popisky, souhrny) na page."
+      },
+      {
+        "name": "ink-done",
+        "value": {
+          "light": "#3c6159",
+          "dark": "#8fb5ab"
+        },
+        "usage": "Text vyřízených položek. Ztichne polohou a velikostí, ne vybledlostí; drží ≥5,7:1 na page."
+      },
+      {
+        "name": "accent",
+        "value": {
+          "light": "#176b5b",
+          "dark": "#125e4a"
+        },
+        "usage": "Výplň jediné hlavní akce na obrazovce."
+      },
+      {
+        "name": "on-accent",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#f2fbf8"
+        },
+        "usage": "Text na accent."
+      },
+      {
+        "name": "accent-ink",
+        "value": {
+          "light": "#176b5b",
+          "dark": "#7fe0c2"
+        },
+        "usage": "Odkazy, vedlejší akce a oslovení jménem na page."
+      },
+      {
+        "name": "trail",
+        "value": {
+          "light": "#2f7f6c",
+          "dark": "#4a8f80"
+        },
+        "usage": "Čárkovaná stezka: let vlaštovky v ilustraci, který pokračuje jako osa seznamu."
+      },
+      {
+        "name": "mark-done",
+        "value": {
+          "light": "#2f8a71",
+          "dark": "#2a6b5e"
+        },
+        "usage": "Kroužek vyřízené zastávky na stezce."
+      },
+      {
+        "name": "overdue",
+        "value": {
+          "light": "#ff8f6b",
+          "dark": "#ff8f6b"
+        },
+        "usage": "Kroužek a halo položky, která hoří (po splatnosti). Jen značka, nikdy text."
+      },
+      {
+        "name": "overdue-ink",
+        "value": {
+          "light": "#a33a1a",
+          "dark": "#e38062"
+        },
+        "usage": "Text stavu „po splatnosti“ na paper."
+      },
+      {
+        "name": "waiting",
+        "value": {
+          "light": "#e0a72e",
+          "dark": "#e9b949"
+        },
+        "usage": "Obrys kroužku čekající položky."
+      },
+      {
+        "name": "waiting-ink",
+        "value": {
+          "light": "#7a5a12",
+          "dark": "#ffd77a"
+        },
+        "usage": "Text stavu „čeká“ na page."
+      },
+      {
+        "name": "edge-light",
+        "value": {
+          "light": "#ffffff",
+          "dark": "rgba(234, 246, 239, 0.14)"
+        },
+        "usage": "Odlesk: 1px světla na horní hraně papíru, tlačítka a hřebenů krajiny. Hrana smí světlo chytat, plocha nesmí být průhledná."
+      },
+      {
+        "name": "sky-top",
+        "value": {
+          "light": "#cdeee6",
+          "dark": "#0a1c19"
+        },
+        "usage": "Obloha nahoře (ráno / noc)."
+      },
+      {
+        "name": "sky-horizon",
+        "value": {
+          "light": "#ffd8b4",
+          "dark": "#18403a"
+        },
+        "usage": "Obloha u obzoru."
+      },
+      {
+        "name": "mountain-far",
+        "value": {
+          "light": "#b7ddd2",
+          "dark": "#23514a"
+        },
+        "usage": "Vzdálené hory."
+      },
+      {
+        "name": "hill",
+        "value": {
+          "light": "#7cc2ad",
+          "dark": "#1b453f"
+        },
+        "usage": "Zalesněný kopec."
+      },
+      {
+        "name": "forest",
+        "value": {
+          "light": "#3f9c80",
+          "dark": "#153a34"
+        },
+        "usage": "Zadní řada lesa."
+      },
+      {
+        "name": "forest-deep",
+        "value": {
+          "light": "#1f6b58",
+          "dark": "#0f2b27"
+        },
+        "usage": "Přední řada lesa, nejtmavší plán."
+      },
+      {
+        "name": "snow",
+        "value": {
+          "light": "#ffffff",
+          "dark": "#bcd9d0"
+        },
+        "usage": "Sníh na vrcholcích."
+      },
+      {
+        "name": "light-source",
+        "value": {
+          "light": "#ffb26b",
+          "dark": "#eaf6ef"
+        },
+        "usage": "Zdroj světla scény: slunce ráno, měsíc v noci."
+      },
+      {
+        "name": "success",
+        "value": {
+          "light": "{les-700}",
+          "dark": "{les-300}"
+        },
+        "usage": "Text a ikony úspěchu na page a paper (5,3:1 / 9,4:1). Vždy i se slovem nebo tvarem."
+      },
+      {
+        "name": "success-bg",
+        "value": {
+          "light": "{les-100}",
+          "dark": "{les-800}"
+        },
+        "usage": "Podklad hlášky o úspěchu."
+      },
+      {
+        "name": "success-on-bg",
+        "value": {
+          "light": "{les-800}",
+          "dark": "{les-200}"
+        },
+        "usage": "Text na success-bg."
+      },
+      {
+        "name": "warning",
+        "value": {
+          "light": "{jantar-700}",
+          "dark": "{jantar-300}"
+        },
+        "usage": "Text a ikony upozornění na page (6,6:1 / 9,0:1)."
+      },
+      {
+        "name": "warning-bg",
+        "value": {
+          "light": "{jantar-100}",
+          "dark": "{jantar-900}"
+        },
+        "usage": "Podklad upozornění."
+      },
+      {
+        "name": "warning-on-bg",
+        "value": {
+          "light": "{jantar-800}",
+          "dark": "{jantar-200}"
+        },
+        "usage": "Text na warning-bg."
+      },
+      {
+        "name": "danger",
+        "value": {
+          "light": "{koral-700}",
+          "dark": "{koral-300}"
+        },
+        "usage": "Text a ikony chyby na page (6,8:1 / 8,7:1). Úspěch a chyba mají podobný jas, proto stav nikdy jen barvou."
+      },
+      {
+        "name": "danger-bg",
+        "value": {
+          "light": "{koral-100}",
+          "dark": "{koral-900}"
+        },
+        "usage": "Podklad chybové hlášky."
+      },
+      {
+        "name": "danger-on-bg",
+        "value": {
+          "light": "{koral-800}",
+          "dark": "{koral-200}"
+        },
+        "usage": "Text na danger-bg."
+      },
+      {
+        "name": "border-subtle",
+        "value": {
+          "light": "{mlha-200}",
+          "dark": "#24463f"
+        },
+        "usage": "Jemný oddělovač, jen když nestačí mezera nebo papír."
+      },
+      {
+        "name": "border-strong",
+        "value": {
+          "light": "{mlha-600}",
+          "dark": "{mlha-400}"
+        },
+        "usage": "Obrys vstupních polí a ovládacích prvků (≥4:1 na page)."
+      },
+      {
+        "name": "field-border",
+        "value": {
+          "light": "#678d83",
+          "dark": "#4a8f80"
+        },
+        "usage": "Rámeček pole v klidu, 2px jako linka v ilustraci. Drží 3:1 proti stránce i papíru. Při psaní ho nahradí accent-ink, při chybě overdue-ink."
+      },
+      {
+        "name": "focus-ring",
+        "value": {
+          "light": "{les-700}",
+          "dark": "{les-300}"
+        },
+        "usage": "Plný prstenec focusu, 2px s 2px mezerou v barvě podkladu."
+      },
+      {
+        "name": "surface-raised",
+        "value": {
+          "light": "{mlha-50}",
+          "dark": "#1d3a34"
+        },
+        "usage": "Plocha nad papírem: menu, dialog. Nikdy čistě bílá."
+      },
+      {
+        "name": "surface-sunken",
+        "value": {
+          "light": "#dfe5e3",
+          "dark": "#0c1c19"
+        },
+        "usage": "Zapuštěná plocha: vstupní pole, studna pro přetažení souboru."
+      },
+      {
+        "name": "disabled-bg",
+        "value": {
+          "light": "{mlha-200}",
+          "dark": "{mlha-800}"
+        },
+        "usage": "Podklad vypnutého prvku. Raději prvek nevypínat a vysvětlit proč."
+      },
+      {
+        "name": "disabled-ink",
+        "value": {
+          "light": "{mlha-600}",
+          "dark": "{mlha-500}"
+        },
+        "usage": "Text vypnutého prvku."
+      },
+      {
+        "name": "selection-bg",
+        "value": {
+          "light": "{les-100}",
+          "dark": "{les-800}"
+        },
+        "usage": "Podklad výběru a označeného řádku."
+      },
+      {
+        "name": "scrim",
+        "value": {
+          "light": "rgba(16, 48, 42, 0.45)",
+          "dark": "rgba(0, 0, 0, 0.6)"
+        },
+        "usage": "Ztmavení pod dialogem."
+      },
+      {
+        "name": "data-1",
+        "value": {
+          "light": "{les-700}",
+          "dark": "{les-300}"
+        },
+        "usage": "Grafy: 1. řada."
+      },
+      {
+        "name": "data-2",
+        "value": {
+          "light": "{koral-500}",
+          "dark": "{koral-300}"
+        },
+        "usage": "Grafy: 2. řada."
+      },
+      {
+        "name": "data-3",
+        "value": {
+          "light": "{jantar-400}",
+          "dark": "{jantar-300}"
+        },
+        "usage": "Grafy: 3. řada."
+      },
+      {
+        "name": "data-4",
+        "value": {
+          "light": "{les-400}",
+          "dark": "{les-500}"
+        },
+        "usage": "Grafy: 4. řada."
+      },
+      {
+        "name": "data-5",
+        "value": {
+          "light": "{mlha-500}",
+          "dark": "{mlha-400}"
+        },
+        "usage": "Grafy: 5. řada, ostatní a průměr."
+      },
+      {
+        "name": "info",
+        "value": {
+          "light": "{obloha-700}",
+          "dark": "{obloha-300}"
+        },
+        "usage": "Text a ikony informační hlášky na page (6,3:1 / 9,3:1)."
+      },
+      {
+        "name": "info-bg",
+        "value": {
+          "light": "{obloha-100}",
+          "dark": "{obloha-900}"
+        },
+        "usage": "Podklad informační hlášky."
+      },
+      {
+        "name": "info-on-bg",
+        "value": {
+          "light": "{obloha-800}",
+          "dark": "{obloha-200}"
+        },
+        "usage": "Text na info-bg."
+      },
+      {
+        "name": "les-50",
+        "value": "#e4fdf6",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stejná v obou režimech; v UI používej sémantické role, ne stupnici přímo."
+      },
+      {
+        "name": "les-100",
+        "value": "#d3f6ec",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 100."
+      },
+      {
+        "name": "les-200",
+        "value": "#b2e6d8",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 200."
+      },
+      {
+        "name": "les-300",
+        "value": "#89d2c0",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 300."
+      },
+      {
+        "name": "les-400",
+        "value": "#58b9a3",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 400."
+      },
+      {
+        "name": "les-500",
+        "value": "#239e88",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 500."
+      },
+      {
+        "name": "les-600",
+        "value": "#017e6b",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 600."
+      },
+      {
+        "name": "les-700",
+        "value": "#176b5b",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 700."
+      },
+      {
+        "name": "les-800",
+        "value": "#04453a",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 800."
+      },
+      {
+        "name": "les-900",
+        "value": "#0b2721",
+        "usage": "Les: hlavní zelenotyrkysová rodina. Akce, úspěch, krajina. Stupeň 900."
+      },
+      {
+        "name": "mlha-50",
+        "value": "#f3f8f7",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stejná v obou režimech; v UI používej sémantické role, ne stupnici přímo."
+      },
+      {
+        "name": "mlha-100",
+        "value": "#e8efed",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 100."
+      },
+      {
+        "name": "mlha-200",
+        "value": "#d2dcd9",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 200."
+      },
+      {
+        "name": "mlha-300",
+        "value": "#b7c4c1",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 300."
+      },
+      {
+        "name": "mlha-400",
+        "value": "#98a9a4",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 400."
+      },
+      {
+        "name": "mlha-500",
+        "value": "#7c8e89",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 500."
+      },
+      {
+        "name": "mlha-600",
+        "value": "#5f706c",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 600."
+      },
+      {
+        "name": "mlha-700",
+        "value": "#485652",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 700."
+      },
+      {
+        "name": "mlha-800",
+        "value": "#333d3a",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 800."
+      },
+      {
+        "name": "mlha-900",
+        "value": "#1e2322",
+        "usage": "Mlha: neutrální šedá s nádechem lesa. Okraje, vypnuté stavy, plochy. Stupeň 900."
+      },
+      {
+        "name": "koral-50",
+        "value": "#fff4f1",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stejná v obou režimech; v UI používej sémantické role, ne stupnici přímo."
+      },
+      {
+        "name": "koral-100",
+        "value": "#ffe7df",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 100."
+      },
+      {
+        "name": "koral-200",
+        "value": "#feccbc",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 200."
+      },
+      {
+        "name": "koral-300",
+        "value": "#fca98e",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 300."
+      },
+      {
+        "name": "koral-400",
+        "value": "#ff8f6b",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 400."
+      },
+      {
+        "name": "koral-500",
+        "value": "#d26440",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 500."
+      },
+      {
+        "name": "koral-600",
+        "value": "#ae4725",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 600."
+      },
+      {
+        "name": "koral-700",
+        "value": "#883518",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 700."
+      },
+      {
+        "name": "koral-800",
+        "value": "#612612",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 800."
+      },
+      {
+        "name": "koral-900",
+        "value": "#35180f",
+        "usage": "Korál: hoří, chyba, po splatnosti. Stupeň 900."
+      },
+      {
+        "name": "jantar-50",
+        "value": "#fff6e6",
+        "usage": "Jantar: čeká, upozornění. Stejná v obou režimech; v UI používej sémantické role, ne stupnici přímo."
+      },
+      {
+        "name": "jantar-100",
+        "value": "#feeac9",
+        "usage": "Jantar: čeká, upozornění. Stupeň 100."
+      },
+      {
+        "name": "jantar-200",
+        "value": "#f4d49f",
+        "usage": "Jantar: čeká, upozornění. Stupeň 200."
+      },
+      {
+        "name": "jantar-300",
+        "value": "#e4ba6e",
+        "usage": "Jantar: čeká, upozornění. Stupeň 300."
+      },
+      {
+        "name": "jantar-400",
+        "value": "#ce9b31",
+        "usage": "Jantar: čeká, upozornění. Stupeň 400."
+      },
+      {
+        "name": "jantar-500",
+        "value": "#af8019",
+        "usage": "Jantar: čeká, upozornění. Stupeň 500."
+      },
+      {
+        "name": "jantar-600",
+        "value": "#8a640f",
+        "usage": "Jantar: čeká, upozornění. Stupeň 600."
+      },
+      {
+        "name": "jantar-700",
+        "value": "#6b4c04",
+        "usage": "Jantar: čeká, upozornění. Stupeň 700."
+      },
+      {
+        "name": "jantar-800",
+        "value": "#4d3601",
+        "usage": "Jantar: čeká, upozornění. Stupeň 800."
+      },
+      {
+        "name": "jantar-900",
+        "value": "#2e1f01",
+        "usage": "Jantar: čeká, upozornění. Stupeň 900."
+      },
+      {
+        "name": "obloha-50",
+        "value": "#edf9ff",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stejná v obou režimech; v UI používej role."
+      },
+      {
+        "name": "obloha-100",
+        "value": "#d7f2fe",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 100."
+      },
+      {
+        "name": "obloha-200",
+        "value": "#b6e1f4",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 200."
+      },
+      {
+        "name": "obloha-300",
+        "value": "#90cbe5",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 300."
+      },
+      {
+        "name": "obloha-400",
+        "value": "#65b0d0",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 400."
+      },
+      {
+        "name": "obloha-500",
+        "value": "#3c95b8",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 500."
+      },
+      {
+        "name": "obloha-600",
+        "value": "#1b7697",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 600."
+      },
+      {
+        "name": "obloha-700",
+        "value": "#0e5b75",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 700."
+      },
+      {
+        "name": "obloha-800",
+        "value": "#0d4053",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 800."
+      },
+      {
+        "name": "obloha-900",
+        "value": "#0f252e",
+        "usage": "Obloha: studená modrá. Informace a obloha krajin. Stupeň 900."
+      },
+      {
+        "name": "drevo-50",
+        "value": "#fff5ec",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stejná v obou režimech; v UI používej role."
+      },
+      {
+        "name": "drevo-100",
+        "value": "#f8eade",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 100."
+      },
+      {
+        "name": "drevo-200",
+        "value": "#ead5c3",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 200."
+      },
+      {
+        "name": "drevo-300",
+        "value": "#d7bba3",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 300."
+      },
+      {
+        "name": "drevo-400",
+        "value": "#bf9d80",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 400."
+      },
+      {
+        "name": "drevo-500",
+        "value": "#a68161",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 500."
+      },
+      {
+        "name": "drevo-600",
+        "value": "#866446",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 600."
+      },
+      {
+        "name": "drevo-700",
+        "value": "#684c34",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 700."
+      },
+      {
+        "name": "drevo-800",
+        "value": "#4a3625",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 800."
+      },
+      {
+        "name": "drevo-900",
+        "value": "#291f17",
+        "usage": "Dřevo: teplá hnědá. Krajina truhlárny. Stupeň 900."
+      },
+      {
+        "name": "cihla-50",
+        "value": "#fff4f2",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stejná v obou režimech; v UI používej role."
+      },
+      {
+        "name": "cihla-100",
+        "value": "#ffe7e2",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 100."
+      },
+      {
+        "name": "cihla-200",
+        "value": "#facdc5",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 200."
+      },
+      {
+        "name": "cihla-300",
+        "value": "#ebb0a6",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 300."
+      },
+      {
+        "name": "cihla-400",
+        "value": "#d69084",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 400."
+      },
+      {
+        "name": "cihla-500",
+        "value": "#bd7165",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 500."
+      },
+      {
+        "name": "cihla-600",
+        "value": "#9b554a",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 600."
+      },
+      {
+        "name": "cihla-700",
+        "value": "#794037",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 700."
+      },
+      {
+        "name": "cihla-800",
+        "value": "#562e27",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 800."
+      },
+      {
+        "name": "cihla-900",
+        "value": "#301b18",
+        "usage": "Cihla: tlumená cihlová. Krajina starého města (střechy, kostel). Stupeň 900."
+      },
+      {
+        "name": "med-50",
+        "value": "#fff5ef",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stejná v obou režimech; v UI používej role."
+      },
+      {
+        "name": "med-100",
+        "value": "#ffe8da",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 100."
+      },
+      {
+        "name": "med-200",
+        "value": "#ffcdb0",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 200."
+      },
+      {
+        "name": "med-300",
+        "value": "#f4af85",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 300."
+      },
+      {
+        "name": "med-400",
+        "value": "#e18d58",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 400."
+      },
+      {
+        "name": "med-500",
+        "value": "#c96e2d",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 500."
+      },
+      {
+        "name": "med-600",
+        "value": "#a55109",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 600."
+      },
+      {
+        "name": "med-700",
+        "value": "#813c00",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 700."
+      },
+      {
+        "name": "med-800",
+        "value": "#5c2b05",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 800."
+      },
+      {
+        "name": "med-900",
+        "value": "#331b0b",
+        "usage": "Měď: sytá oranžová. Krajina PCB (měděné cesty) a kovárny (žhavé železo). Stupeň 900."
+      }
+    ]
+  },
+  "type": {
+    "fonts": [],
+    "families": {
+      "sans": "Helvetica, Arial, sans-serif",
+      "voice": "Georgia, serif",
+      "numbers": "\"Fraunces\", Georgia, serif",
+      "brand": "\"Atkinson Hyperlegible Next\", \"Atkinson Hyperlegible\", Helvetica, sans-serif"
+    },
+    "groups": [
+      {
+        "name": "Značka",
+        "family": "brand",
+        "styles": [
+          {
+            "name": "wordmark",
+            "fontSize": "16px",
+            "lineHeight": 1.2,
+            "fontWeight": 400,
+            "sample": "Dato",
+            "usage": "Jen wordmark „Dato“ vedle znaku. Nikde v textu rozhraní."
+          }
+        ]
+      },
+      {
+        "name": "Oslovení",
+        "family": "voice",
+        "styles": [
+          {
+            "name": "greeting",
+            "fontSize": "35px",
+            "lineHeight": 1.05,
+            "fontWeight": 400,
+            "sample": "Dobré ráno,",
+            "usage": "Pozdrav podle denní doby. Jméno pod ním kurzívou v accent-ink."
+          }
+        ]
+      },
+      {
+        "name": "Čísla",
+        "family": "numbers",
+        "styles": [
+          {
+            "name": "amount-hero",
+            "fontSize": "36px",
+            "lineHeight": 1.1,
+            "fontWeight": 400,
+            "letterSpacing": "-0.5px",
+            "sample": "14 550 Kč",
+            "usage": "Souhrn, na který se obrazovka ptá jako první. Měna o krok menší."
+          },
+          {
+            "name": "amount",
+            "fontSize": "22px",
+            "lineHeight": 1.2,
+            "fontWeight": 400,
+            "sample": "12 400 Kč",
+            "usage": "Částka položky."
+          },
+          {
+            "name": "amount-done",
+            "fontSize": "18px",
+            "lineHeight": 1.2,
+            "fontWeight": 400,
+            "sample": "4 980 Kč",
+            "usage": "Částka vyřízené položky."
+          }
+        ]
+      },
+      {
+        "name": "Rozhraní",
+        "family": "sans",
+        "styles": [
+          {
+            "name": "name",
+            "fontSize": "17px",
+            "lineHeight": 1.3,
+            "fontWeight": 400,
+            "sample": "Dodavatel s.r.o.",
+            "usage": "Název položky. Tučně (600) jen u položky na papíře."
+          },
+          {
+            "name": "name-done",
+            "fontSize": "16px",
+            "lineHeight": 1.3,
+            "fontWeight": 400,
+            "sample": "Kovárna Lomnice",
+            "usage": "Název vyřízené položky."
+          },
+          {
+            "name": "action",
+            "fontSize": "16px",
+            "lineHeight": 1.25,
+            "fontWeight": 600,
+            "sample": "Schválit 2 faktury",
+            "usage": "Text hlavní akce: sloveso + co přesně."
+          },
+          {
+            "name": "body",
+            "fontSize": "15px",
+            "lineHeight": 1.35,
+            "fontWeight": 400,
+            "sample": "Ke schválení",
+            "usage": "Popisky a vedlejší odkazy."
+          },
+          {
+            "name": "meta",
+            "fontSize": "12px",
+            "lineHeight": 1.4,
+            "fontWeight": 400,
+            "sample": "splatnost 20. 12. · za 7 dní",
+            "usage": "Stav a datum pod názvem. Helvetica, ne monospace: žádná přeškrtnutá nula."
+          }
+        ]
+      }
+    ]
+  },
+  "spacing": {
+    "tokens": [
+      {
+        "name": "space-meta",
+        "value": "6px",
+        "usage": "Mezi názvem a stavem."
+      },
+      {
+        "name": "space-paper-top",
+        "value": "12px",
+        "usage": "Horní padding papíru (opticky menší než spodní)."
+      },
+      {
+        "name": "space-paper",
+        "value": "18px",
+        "usage": "Boční padding papíru; spodní 16px."
+      },
+      {
+        "name": "space-trail",
+        "value": "20px",
+        "usage": "Mezi zastávkami stezky."
+      },
+      {
+        "name": "space-screen",
+        "value": "22px",
+        "usage": "Okraj obrazovky."
+      },
+      {
+        "name": "space-summary",
+        "value": "24px",
+        "usage": "Pod souhrnem, nad stezkou."
+      },
+      {
+        "name": "space-action",
+        "value": "30px",
+        "usage": "Nad hlavní akcí: oddělí rozhodnutí od přehledu."
+      }
+    ]
+  },
+  "radius": {
+    "tokens": [
+      {
+        "name": "radius-paper",
+        "value": "7px",
+        "usage": "Papír, tlačítka, okno formuláře v ilustraci."
+      },
+      {
+        "name": "radius-mark",
+        "value": "50%",
+        "usage": "Zastávky na stezce, slunce, měsíc."
+      }
+    ]
+  },
+  "shadow": {
+    "tokens": [
+      {
+        "name": "shadow-paper",
+        "value": {
+          "light": "inset 0 1px 0 #ffffff, 0 6px 18px rgba(16, 70, 58, 0.12)",
+          "dark": "inset 0 1px 0 rgba(234, 246, 239, 0.12), 0 6px 18px rgba(0, 0, 0, 0.35)"
+        },
+        "usage": "Papír: odlesk horní hrany + měkký stín."
+      },
+      {
+        "name": "shadow-action",
+        "value": {
+          "light": "inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px rgba(23, 107, 91, 0.32)",
+          "dark": "inset 0 1px 0 rgba(234, 246, 239, 0.22), 0 6px 16px rgba(0, 0, 0, 0.35)"
+        },
+        "usage": "Hlavní akce v klidu. Ve tmě stín, ne záře."
+      },
+      {
+        "name": "shadow-pressed",
+        "value": {
+          "light": "0 1px 3px rgba(16, 70, 58, 0.25)",
+          "dark": "0 1px 3px rgba(0, 0, 0, 0.4)"
+        },
+        "usage": "Stisk: stín se zmenší a prvek klesne o 2px."
+      },
+      {
+        "name": "shadow-field",
+        "value": {
+          "light": "inset 0 5px 6px -2px rgba(16, 70, 58, 0.22)",
+          "dark": "inset 0 5px 6px -2px rgba(0, 0, 0, 0.55)"
+        },
+        "usage": "Pole je vtisknuté: stín uvnitř pod horní hranou. Obrácená karta, nikdy vnější stín."
+      }
+    ]
+  },
+  "line": {
+    "tokens": [
+      {
+        "name": "line-trail",
+        "value": "1.6px",
+        "usage": "Čárkovaná stezka (dash 3/5)."
+      },
+      {
+        "name": "line-edge",
+        "value": "1px",
+        "usage": "Odlesk hrany."
+      },
+      {
+        "name": "line-paper",
+        "value": "2px",
+        "usage": "Volitelný rámeček papíru ve dne."
+      }
+    ]
+  }
+}

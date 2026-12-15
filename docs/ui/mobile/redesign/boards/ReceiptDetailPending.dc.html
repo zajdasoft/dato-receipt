@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Receipt – detail, čeká na signál</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.rc-ln{color:#176b5b;text-underline-offset:4px}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 760px; box-sizing: border-box; overflow: hidden; background: #e8ebea; color: #10302a; font-family: Helvetica, Arial, sans-serif; padding: 18px 22px 0 22px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<a class="rc-ln" href="#" style="font-size: 15px; text-decoration: none; padding: 4px 0">‹ Účtenky</a>
+<button type="button" aria-label="Další volby" style="border: 0; padding: 0; width: 44px; height: 44px; border-radius: 50%; background: #f6faf8; box-shadow: inset 0 1px 0 #ffffff, 0 4px 12px rgba(16, 70, 58, 0.10); cursor: pointer; line-height: 0"><svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><circle cx="15" cy="22" r="2" fill="#3f6b62"></circle><circle cx="22" cy="22" r="2" fill="#3f6b62"></circle><circle cx="29" cy="22" r="2" fill="#3f6b62"></circle></svg></button>
+</div>
+<p style="margin: 14px 0 10px 0; font-size: 13px; color: #3f6b62">Dnes v 18:21</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600"><span>Co jsi koupil a k čemu</span>
+<span style="display: block; box-sizing: border-box; padding: 12px 14px; min-height: 76px; border-radius: 7px; background: #f6faf8; box-shadow: inset 0 0 0 2px #678d83, inset 0 5px 6px -2px rgba(16,70,58,.22); font-size: 17px; font-weight: 400; line-height: 1.4">Lana a karabiny na zakázku Novák</span>
+<span style="font-size: 12px; font-weight: 400; color: #3f6b62">Klepni a oprav. Uloží se samo.</span></label>
+<div style="margin-top: 16px; padding: 12px 14px; border-radius: 7px; background: #f6faf8; box-shadow: inset 0 1px 0 #ffffff, 0 6px 18px rgba(16, 70, 58, 0.12)">
+<p style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 50%; background: #e0a72e"></span><span style="color: #7a5a12">Čeká na signál</span></p>
+<p style="margin: 4px 0 10px 17px; font-size: 12px; color: #3f6b62">V telefonu, pak OneDrive › Účtenky › 2026 › 10</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="padding: 5px 10px; border-radius: 999px; background: #e8ebea; font-size: 13px">IČO 15044980</span><span style="padding: 5px 10px; border-radius: 999px; background: #e8ebea; font-size: 13px">29. 10. 2026</span><span style="padding: 5px 10px; border-radius: 999px; background: #e8ebea; font-size: 13px">4 347,85 Kč</span></div>
+</div>
+<p style="margin: 20px 0 8px 0; font-size: 12px; letter-spacing: .06em; color: #3f6b62">ÚČTENKA · 33 CM</p>
+<div style="position: relative; flex: 1; min-height: 0; overflow: hidden">
+<div style="margin: 0 auto; width: 270px; box-shadow: inset 0 1px 0 #ffffff, 0 6px 18px rgba(16, 70, 58, 0.12); line-height: 0">
+<img src="assets/preview.jpg" alt="Náhled účtenky ze Schramy" style="width: 270px; height: auto; display: block">
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 90px; background: linear-gradient(to bottom, #e8ebea00, #e8ebea)"></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
