@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Receipt – skener na vlastní Wi-Fi, noc</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.rc-ln{color:#7fe0c2;text-underline-offset:4px}
+.bt{transition:transform .08s,box-shadow .08s}
+.bt:active{transform:translateY(2px);box-shadow:0 1px 3px rgba(0, 0, 0, 0.4)}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 760px; box-sizing: border-box; overflow: hidden; background: #10231f; color: #e6f4ef; font-family: Helvetica, Arial, sans-serif; padding: 22px 22px 28px 22px; display: flex; flex-direction: column">
+<a class="rc-ln" href="#" style="align-self: flex-start; font-size: 15px; text-decoration: none; padding: 4px 0">‹ Zpět</a>
+<h1 style="margin: 22px 0 8px 0; font-family: Georgia, serif; font-weight: 400; font-size: 30px; line-height: 1.12">Který skener<br>chceš připojit?</h1><p style="margin: 0 0 22px 0; font-size: 15px; line-height: 1.4; color: #9cc7bb">Jsi na síti <b style="color: #e6f4ef">WtfPlus</b>. Žádný ze skenerů tu teď nevidím.</p>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px"><li style="padding: 16px 18px 18px 18px; border-radius: 7px; background: #17312c; box-shadow: inset 0 1px 0 rgba(234, 246, 239, 0.12), 0 6px 18px rgba(0, 0, 0, 0.35)"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 17px; font-weight: 600">Skener v Octavii</span><span style="font-size: 12px; color: #9cc7bb">Epson DS-80W</span></div><p style="margin: 6px 0 0 0; font-size: 13px; line-height: 1.4; color: #9cc7bb">Naposledy spojený včera v 7:45</p><div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #24463f"><p style="margin: 0; font-size: 15px; line-height: 1.45">Naposledy ses k němu připojil přes jeho vlastní Wi-Fi <b>DIRECT-DS80W-4F2A</b>. Teď jsi na síti <b>WtfPlus</b>, kde ho nevidím.</p><button class="bt" type="button" style="width: 100%; margin-top: 16px; border: 0; border-radius: 7px; padding: 15px; background: #125e4a; color: #f2fbf8; font-family: inherit; font-size: 16px; font-weight: 600; box-shadow: inset 0 1px 0 rgba(234, 246, 239, 0.22), 0 6px 16px rgba(0, 0, 0, 0.35); cursor: pointer">Připojit k DIRECT-DS80W-4F2A</button><p style="margin: 10px 0 0 0; font-size: 12px; line-height: 1.4; color: #9cc7bb; text-align: center">iPhone se tě zeptá, jestli se smí připojit. Internet na chvíli nepůjde.</p></div></li><li style="padding: 14px 18px; border-radius: 7px; background: #17312c; box-shadow: inset 0 1px 0 rgba(234, 246, 239, 0.12), 0 6px 18px rgba(0, 0, 0, 0.35)"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 17px; font-weight: 600">Skener v dodávce</span><span style="font-size: 12px; color: #9cc7bb">Epson DS-80W</span></div><p style="margin: 6px 0 0 0; font-size: 13px; line-height: 1.4; color: #9cc7bb">Naposledy 2. 12. · přes síť Dílna</p></li><li style="padding: 14px 18px; border-radius: 7px; background: #17312c; box-shadow: inset 0 1px 0 rgba(234, 246, 239, 0.12), 0 6px 18px rgba(0, 0, 0, 0.35)"><div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 17px; font-weight: 600">Kmotřin skener</span><span style="font-size: 12px; color: #9cc7bb">Brother</span></div><p style="margin: 6px 0 0 0; font-size: 13px; line-height: 1.4; color: #9cc7bb">Ještě nespojený</p></li></ul>
+<a class="rc-ln" href="#" style="margin-top: auto; text-align: center; font-size: 15px; padding: 6px">Připojit nový skener</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
