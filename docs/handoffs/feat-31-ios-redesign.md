@@ -2,7 +2,7 @@
 
 **Branch:** `feat/31-ios-redesign` (stacked on `feat/21-demo-connect`, PR #22)
 **Issue:** #31 — https://github.com/zajdasoft/dato-receipt/issues/31
-**Pull request:** (draft, see the issue)
+**Pull request:** #32 (draft) — https://github.com/zajdasoft/dato-receipt/pull/32
 **Started:** 2026-12-15 (handover written; no code yet)
 **Status:** not started
 
